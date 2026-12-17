@@ -654,3 +654,31 @@ far renders and some section cuts, and for most angles the "kit" pane showed a p
   - Dentro do grupo, os vértices não vêm em ordem. Ordenar cada anel pelas próprias arestas, depois virar e girar o início para seguir o anel anterior.
   - Não reordenar os anéis pelo centro mais próximo: as voltas do nó se tocam, a ordem se embaralha e aparece magenta. A ordem do arquivo já é a sequência.
   Resultado: 0 px magenta em 10 vistas (`mu/gong4.py`).
+- **Almofadas B medidas** (2026-12-17, `mu/pillowb.py`): cada peça cortada em seções perpendiculares ao seu eixo principal, com estações mais juntas nas pontas (espaçamento em cosseno).
+  - **Bastão e travessas** (seção convexa): raios a partir do centro da seção.
+  - **Barco** (oco, área/casco ≈ 0,33): os raios perdem o oco, porque pegam a interseção mais distante. Em vez disso, o contorno é reamostrado por comprimento a partir da quilha (o cruzamento mais baixo da linha do meio). As tampas são triângulos nossos (H1), feitos por recorte de orelhas.
+  - **Almofada:** os raios a partir do centro escalonavam a costura do canto. Reamostrar o contorno por comprimento, como no barco, a deixou lisa.
+  - Resto: no casco do barco, a reamostragem uniforme não segue as quinas do kit. A forma bate com o kit, mas o sombreamento sai quadriculado perto da popa.
+- **Tapete A medido** (2026-12-17, `mu/ruga.py`):
+  - **O pano:** cloth G de 65×65 nós sobre o próprio retângulo do kit (4,59 × 2,53 m, girado ~40° em relação ao antigo, que também era maior). Cada nó tem a altura da folha naquele ponto, tirada dos triângulos dela. Os nós logo fora da borda ondulada recebem a altura do vizinho mais próximo.
+  - **As três almofadas:** cortadas de canto a canto, entre os dois pontos mais distantes. Na almofada inclinada, o eixo principal seguia uma aresta, e os cortes pegavam a parede lateral de uma vez: o perímetro saltava de 1,2 para 2,3 m.
+  - **A malha do kit atravessa a si mesma** numa dobra funda da almofada inclinada. Os cortes ali se cruzam, e as paredes da dobra se cruzam também entre dois cortes, o que aparece como rasgo magenta. Detecção automática: anel que cruza a si mesmo, ou quadra com normal contra a de duas vizinhas. Esses anéis, mais os vizinhos (±3 e ±1), viram a interpolação dos bons por estação.
+  - **Cuidado no localizador de raios:** o y da tela cresce para baixo (yn negativo para cima). Com o sinal trocado, ele apontou anéis errados.
+  - **Nos cantos:** contas medidas por seções, franjas como placas P pelo próprio contorno.
+- **Peças repetidas dos tapetes** (2026-12-17, `mu/rugs.py <Grupo> --apply`): Tapete A e B, Tapetes A, B e C e Almofadas B.
+  - **O que é tratado:** almofada (pano fechado, CarpetTrim/TentPattern), pano (CarpetTrim com borda, chato), conta (Decals fechada) e franja (Decals aberta). Tenda, madeira, pedras, cordas e metal ficam como estavam.
+  - **Almofadas simples, por pedido:** 32 pontos por corte e 20 cortes, só o volume. As dobras que se cruzam continuam interpoladas.
+  - **Substituição:** cada peça nova troca os itens antigos do mesmo tipo com centro dentro da caixa dela (+5 cm). Velas (M) nunca contam como almofada: o centro da vela da tenda (Fw M) cai dentro da caixa de uma almofada e ela sumia. O pano troca o G antigo, ou a vela M cujo contorno cabe na caixa dele.
+  - **Grade do pano:** alinhar pelo menor retângulo da borda, não pelo eixo principal. Nos panos simplificados (Tapetes A, B e C), o eixo principal sai ~38° fora e a borda fica serrilhada. Nós vazios só recebem altura de um vizinho direto; os demais ficam null.
+  - **Tamanho:** 47 almofadas a 96×64 levaram o build de 10,7 para 18 MB.
+- **Tapetes A, B e C sem volumes antigos** (2026-12-17):
+  - **Repetições achadas por assinatura** (`mu/sig.py`: material, triângulos, borda, extensões a 5 cm, em todos os grupos do kit):
+    - harpa deitada = Harpas A–D e Tambores C (simplificada aqui);
+    - barco e bastão = Almofadas B e Tambor A;
+    - haste de metal = Harpa D, Caixotes A e Mesa.
+  - **Trazidas prontas** (`mu/transfer.py` + `mu/bring.py`): a peça do kit de origem encaixada na de destino por registro rígido. O início é o PCA; testam-se as 4 viradas próprias dos eixos (sem espelho); depois ICP. A mesma transformação move os nossos itens. Distância média do encaixe: harpa 1,7 cm, barco 7 mm, bastão 2 mm, haste 4 mm. Caem os itens antigos com centro na caixa de algum item novo (+5 cm), exceto panos (chave F, M ou G).
+  - **Pedras:** medidas por seções (sem repetição em outro grupo).
+  - **Panos de tenda** (`mu/tents.py`): vela M de 48×40. Cada linha é perpendicular ao menor retângulo do pano e vai de uma borda à outra do contorno. A borda sai exata, sem o serrilhado de uma grade G recortada.
+- **Tábuas B: uma peça só** (2026-12-17, `mu/planks.py <Grupo> --apply`). No kit é uma peça de três tábuas juntas, com sulcos. Eram três itens nossos emendados (X, S, X), com costura no pé. Agora é um X de 64 pontos por 32 cortes, com o contorno reamostrado pelo comprimento, o que guarda quinas e sulcos.
+  - **Pontas cortadas em diagonal:** o último corte pega só parte da seção, com os sulcos fora do lugar. As quadras desse trecho ficam viradas contra as do trecho de dentro, e isso não aparece na comparação com as vizinhas laterais. Esses anéis da ponta caem, e a tampa é refeita no anel seguinte.
+  - **`ears()`:** todo triângulo sai com o giro do contorno, inclusive os do caso de reserva.
