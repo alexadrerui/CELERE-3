@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = path.join(here, '..', '..', 'src'), root = path.join(here, '..', '..', '..');
 const REF = path.join(root, 'reference', 'kb3d', 'pyramid_detail');
-const PROJECT = ['math.js', 'layout.js', 'meshes.js'];
+const PROJECT = ['math.js', 'layout.js', 'meshes.js', 'plants.js']; // (plants.js: the project's plants, for the kit buildings' planters)
 
 function build() {
   // the scene's material ids live with its shaders; only that table is taken from there
@@ -38,7 +38,7 @@ function build() {
     (kitShots[j.part] = kitShots[j.part] || []).push({ dir: `../../../reference/kb3d/${d.name}/`, shots: j.shots.map((s) => ({ f: s.file, note: s.view, cam: s.cam || closeCam(j.box, s.file) })) }); }
   const parts = [stub + `
 const KIT_LARGE = ${kitLarge}; // (before the workbench, which reads it)
-const KIT_SHOTS = ${JSON.stringify(kitShots)};`, ...PROJECT.map((f) => `// ---- src/${f} (project, read-only here)\n` + readFileSync(path.join(src, f), 'utf8')),
+const KIT_SHOTS = ${JSON.stringify(kitShots)};`, 'const LT = { OLIVE: 0, BROAD: 1, PINE: 2, CYPRESS: 3, BLOSSOM: 4, HYDRANGEA: 5, TRAIL: 6, LAVENDER: 7, VLEAF: 8, VBLOSSOM: 9, FROND: 10 }; // (the leaf tiles, as in src/sh_scene.js, for plants.js)', ...PROJECT.map((f) => `// ---- src/${f} (project, read-only here)\n` + readFileSync(path.join(src, f), 'utf8')),
     '// ---- tools/kitlab/workbench.js\n' + readFileSync(path.join(here, 'workbench.js'), 'utf8'),
     `const KIT_DIMS = ${kitDims};`, `const KIT_TOP = ${kitTop}, KIT_PYR = [-194.65, 315.28];`, readFileSync(path.join(here, 'viewer.js'), 'utf8')];
   const js = `(() => {\n${parts.join('\n')}\n})();`;

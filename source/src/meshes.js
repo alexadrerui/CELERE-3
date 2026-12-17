@@ -369,6 +369,9 @@ const GLYPH = 255, COURSES = 100, WEATHERED = 60, PAINT = 204;
 // painted plaster (M.PLASTER, eb = PAINT), the pigment by ea: 0 red ochre, 1 Egyptian blue, 2 yellow ochre, 3 white, 4 black, 5 green
 const RED = 0, BLUE = 1, OCHRE = 2, WHITE = 3, BLACK = 4;
 const paint = (mb, k) => { mb.mat = M.PLASTER; mb.eb = PAINT; mb.ea = k * 51; };
+// a second set of pigments (eb = PAINT2): 0 turquoise, 1 teal-green dyed cloth, 2 madder red cloth
+const PAINT2 = 216, TURQ = 0, TEAL = 1, MADDER = 2;
+const paint2 = (mb, k) => { mb.mat = M.PLASTER; mb.eb = PAINT2; mb.ea = k * 51; };
 const unpaint = (mb, m = M.MARBLE) => { mb.mat = m; mb.eb = mb.ea = 0; }; // ea = WEATHERED (eb 0): coarse, pitted, wind-scoured stone // eb = COURSES: big stepped courses of weathered blocks (the pyramids)
 // four-sided block battered from half sizes (hx0, hz0) at y0 to (hx1, hz1) at y1 around (cx, cz); flat faces, no bottom
 function frustum(mb, cx, cz, hx0, hz0, hx1, hz1, y0, y1, top = true) {

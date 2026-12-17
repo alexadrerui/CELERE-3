@@ -479,7 +479,8 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     if (i.uv.y > .7 && i.uv.y < .9) {
       let k = u32(i.uv.x * 5. + .5); let mono = i.uv.x * 5. - f32(k) > .25; let pg = array<vec3f, 6>(vec3f(.42, .12, .07), vec3f(.1, .24, .34), vec3f(.62, .45, .17), vec3f(.78, .74, .64), vec3f(.07, .06, .05), vec3f(.16, .28, .17));
       // pigments sun-faded toward the stone, flaking where the noise wears through
-      let pgm = mix(pg[min(k, 5u)], vec3f(.7, .6, .46), select(.22, 0., k == 3u || k == 4u));
+      let pg2 = array<vec3f, 3>(vec3f(.12, .36, .32), vec3f(.13, .2, .16), vec3f(.36, .12, .09)); /* (eb = PAINT2: turquoise, teal cloth, madder cloth) */
+      let pgm = select(mix(pg[min(k, 5u)], vec3f(.7, .6, .46), select(.22, 0., k == 3u || k == 4u)), mix(pg2[min(k, 2u)], vec3f(.7, .6, .46), .15), i.uv.y > .82);
       o.alb = mix(pgm * (.85 + .3 * A.r), vec3f(.72, .6, .44), ss(.62, .8, B.r + (A.a - .5) * .4) * select(.7, .35, k == 3u)); o.rough = .85;
       // the white is limestone ashlar under limewash: 0.9 m courses of 1.8 m blocks, each its own tone, the joints
       // showing, iron / water streaks down from the top, dust and drift-sand stain rising from the foot of walls

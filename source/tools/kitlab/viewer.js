@@ -19,7 +19,7 @@ vec3 pig(float k) { int i = int(k / 51. + .5);
   return i == 0 ? vec3(${PIG[0]}) : i == 1 ? vec3(${PIG[1]}) : i == 2 ? vec3(${PIG[2]}) : i == 3 ? vec3(${PIG[3]}) : i == 4 ? vec3(${PIG[4]}) : vec3(${PIG[5]}); }
 vec3 base() { int mt = int(vm.x + .5); float ea = vm.y, eb = vm.z;
   if (mt == ${M.MARBLE}) { if (eb > 90. && eb < 110. && ea > 128.) return vec3(.05, .05, .055); /* (the far pyramid: polished black granite) */ return vec3(.8, .66, .47) * (eb > 250. ? .93 : 1.); }
-  if (mt == ${M.PLASTER}) return eb > 180. && eb < 230. ? pig(ea) : vec3(.8, .68, .52);
+  if (mt == ${M.PLASTER}) { if (eb > 210. && eb < 230.) { int j = int(ea / 51. + .5); return j == 0 ? vec3(.3, .62, .55) : j == 1 ? vec3(.3, .38, .3) : vec3(.55, .22, .17); } /* (PAINT2) */ return eb > 180. && eb < 230. ? pig(ea) : vec3(.8, .68, .52); }
   if (mt == ${M.GOLD}) return vec3(.92, .68, .26);
   if (mt == ${M.TRIM}) return vec3(.87, .79, .65);
   if (mt == ${M.PAVE} || mt == ${M.STEP}) return vec3(.78, .66, .5);
@@ -94,7 +94,7 @@ async function kitLoad() {
   const S = KIT_SCALE; let c, o;
   if (model.kitXform) { c = model.kitXform.c; o = model.kitXform.o; }
   else if (['complex', 'pyramid', 'wall'].includes(model.id)) { c = KIT_PYR; o = [0, 0, 0]; }
-  else if (alone) { const bx = (kitIndex[model.kitAsset + '/'] || P[0].e).box; c = [(bx[0][0] + bx[1][0]) / 2, (bx[0][1] + bx[1][1]) / 2]; o = [0, -bx[0][2] * S, 0]; } // (no model of ours: the kit alone, centred, on the ground)
+  else if (alone) { const bx = (model.parent ? P[0].e : kitIndex[model.kitAsset + '/'] || P[0].e).box; c = [(bx[0][0] + bx[1][0]) / 2, (bx[0][1] + bx[1][1]) / 2]; o = [0, -bx[0][2] * S, 0]; } // (no model of ours: the kit alone, centred, on the ground; a building's part by its own box)
   else { const bx = P[0].e.box; c = [(bx[0][0] + bx[1][0]) / 2, (bx[0][1] + bx[1][1]) / 2]; o = [(cur.lo[0] + cur.hi[0]) / 2, -bx[0][2] * S, (cur.lo[2] + cur.hi[2]) / 2]; }
   const nt = P.reduce((s, q) => s + q.e.tris, 0), buf = new ArrayBuffer(nt * 3 * 24), f = new Float32Array(buf), sb = new Int8Array(buf), u8 = new Uint8Array(buf);
   let v = 0;

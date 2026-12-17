@@ -11,6 +11,8 @@ import bpy, math, os, sys, json, re
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1:]
+ONLY = args[args.index("--only") + 1].split(",") if "--only" in args else None  # (--only P1,P2: just these parts, each its own set; no whole-asset views)
+if ONLY: args = args[:args.index("--only")]
 OUT = os.path.abspath(args[0]); ASSET = args[1]; HEROES = args[2:]
 os.makedirs(OUT, exist_ok=True)
 ROOT = f"KB3D_AOE_{ASSET}_grp"; PRE = f"KB3D_AOE_{ASSET}_"
@@ -80,6 +82,12 @@ def closeups(prefix, objs, label, grid=False):
                 aim(loc, tgt, 40); shot(f"{prefix}_close_{nm}_{hn}" + (f"_{cn}" if grid else ""), f"{label}: close-up, {nm} face, {hn}" + (f", {cn}" if grid else ""))
 
 everything = [root] + list(root.children_recursive)
+if ONLY:  # just the listed parts: 4 azimuths at 22 deg and the 5 elevations each, as the Kit Lab's part entries expect
+    for p in ONLY:
+        objs = [parts[p]] + list(parts[p].children_recursive); show(objs)
+        orbit(f"part_{p}", objs, [45, 135, 225, 315], 22, f"Part {p}"); elevations(f"part_{p}", objs, f"Part {p}")
+    json.dump({"asset": ROOT, "renders": manifest, "parts": {p: [round(x, 2) for x in (bbox([parts[p]])[1] - bbox([parts[p]])[0])] for p in ONLY}}, open(os.path.join(OUT, "manifest_parts.json"), "w"), indent=1)
+    print("DONE", len(manifest)); sys.exit(0)
 show(everything)
 orbit("complex", everything, list(range(0, 360, 45)), 30, "Whole asset")
 orbit("complex", everything, list(range(0, 360, 45)), 12, "Whole asset", lens=28, margin=0.8)
