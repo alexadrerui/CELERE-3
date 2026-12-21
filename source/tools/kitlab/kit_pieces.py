@@ -2,9 +2,9 @@
 # obbItem: each connected piece (per material) as an oriented box, a flat piece by its outline (split when its outline
 # is hollow), a disc, a ring, a turned piece or a curved piece swept along its centre line. Only these measurements go
 # into the code, never the kit's triangles.
-#   python tools/kitlab/kit_pieces.py <Part,Part,...> <out.json>      (the Musician's frame: edit A / CX / CY below)
-import json, numpy as np
-R='D:/VSCode/atlantis/reference/kb3d/mesh/'; j=json.load(open(R+'index.json')); A='BldgMdMusician_A'
+#   python tools/kitlab/kit_pieces.py <Part,Part,...> <out.json>      (the Musician's frame; KIT_ASSET=<asset> for another)
+import json, os, numpy as np
+R='D:/VSCode/atlantis/reference/kb3d/mesh/'; j=json.load(open(R+'index.json')); A=os.environ.get('KIT_ASSET','BldgMdMusician_A')  # (KIT_ASSET: another asset's frame, its own centre)
 B=np.array([e['box'] for k,e in j.items() if k.startswith(A+'/') and k!=A+'/']); CX=(B[:,0,0].min()+B[:,1,0].max())/2; CY=(B[:,0,1].min()+B[:,1,1].max())/2
 def load(part, mat=None):
   e=j[A+'/'+part]; d=open(R+e['file'],'rb').read(); n=e['tris']

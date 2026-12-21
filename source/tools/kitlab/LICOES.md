@@ -682,3 +682,127 @@ far renders and some section cuts, and for most angles the "kit" pane showed a p
 - **Tábuas B: uma peça só** (2026-12-17, `mu/planks.py <Grupo> --apply`). No kit é uma peça de três tábuas juntas, com sulcos. Eram três itens nossos emendados (X, S, X), com costura no pé. Agora é um X de 64 pontos por 32 cortes, com o contorno reamostrado pelo comprimento, o que guarda quinas e sulcos.
   - **Pontas cortadas em diagonal:** o último corte pega só parte da seção, com os sulcos fora do lugar. As quadras desse trecho ficam viradas contra as do trecho de dentro, e isso não aparece na comparação com as vizinhas laterais. Esses anéis da ponta caem, e a tampa é refeita no anel seguinte.
   - **`ears()`:** todo triângulo sai com o giro do contorno, inclusive os do caso de reserva.
+- **Tábuas A e B: medição** (2026-12-17, `mu/devi.py <Grupo>`: distância de superfície nos dois sentidos, por faixa do comprimento). O corpo ficou a 3–5 mm do kit, e a média abaixo de 1 mm. O erro está todo nas pontas: o canto mais longo do corte inclinado ficava fora do último anel. Com 64 cortes em vez de 32, os anéis apertam nas pontas pelo espaçamento em cosseno, e o pior erro caiu de 24 para 14 mm (A) e de 43 para 21 mm (B).
+  - **Não funcionou:** voltar à última seção cheia e levar cada ponto por um raio até a face da ponta do kit. As pontas do kit são quebras irregulares, não um plano, e o erro piorou (A: 44 mm).
+
+## Pirâmide em construção (BldgLgPyramidConstruction_A), início em 2026-12-17
+
+- **Malha do kit completa antes de medir.** A primeira exportação tinha sido reduzida a 12,7 % dos triângulos para caber no orçamento de 400 mil. Reexportei inteira com `kit_mesh.py ... BldgLgPyramidConstruction_A --budget 100000000`: são 3,1 milhões de triângulos, só no disco local. No Kit Lab, a entrada do prédio carrega apenas as peças da sua lista (`kitKeys`), e não o asset inteiro.
+- **Medir em outro asset:** `KIT_ASSET=<asset>` no ambiente de `kit_pieces.py`. Sem a variável, vale o Músico.
+- **Peças já prontas noutra cena.** Comparei no Blender o número de vértices e o tamanho de cada objeto. Banco (2×), banquinho (2×) e potes A, B e D são a mesma malha de itens do Músico. Encaixam por Kabsch com erro de 0,04 mm e diferem só por deslocamento e giro, então ficaram em `PC_REUSE`, que reaproveita o modelo do Músico movido.
+- **Blocos de pedra (A–D): 81 peças de apenas 6 tipos.** As cópias encaixam no seu tipo com erro de 0,07 mm, aplicando Kabsch aos triângulos na ordem do arquivo. Cada tipo é medido uma vez (`pc/py/blockgrid.py 0.6 --cos`): uma grade sobre as faces da caixa do bloco, mais densa nas quinas, e cada ponto levado por um raio do centro até a superfície do kit. O erro médio fica entre 2 e 7 mm, com picos de 5 a 11 cm nas lascas.
+  - **A caixa vem das faces, não do PCA.** Num bloco de seção quase quadrada, o PCA gira os eixos à toa, e a grade deixa de cair nas quinas (o erro chegava a 59 cm). Girar cada par de eixos até a menor área resolveu.
+  - **Normais:** soma das faces vizinhas a até 25°. Assim as faces planas ficam lisas e as quinas continuam vivas.
+- **Bloco no trenó A/B** (`pc/py/sled.py <mu> <out> <Grupo>`): bloco, gaiola de 8 vigas, 32 escoras, a amarração, o anel da frente e a corda de puxar. O A e o B têm o mesmo bloco (Kabsch, 0,05 mm), mas as escoras de um lado têm inclinações diferentes; por isso cada grupo é medido inteiro no seu lugar.
+  - **Escoras de 8 lados:** os 8 pontos de cada ponta não vêm em ordem no arquivo. Ordená-los pelo ângulo e alinhar a segunda ponta com a primeira (giro e sentido) zerou 2.800 px de magenta.
+  - **Cordas abertas:** os primeiros "anéis" do arquivo são as duas pontas misturadas, o que abria um buraco na amarração. Os anéis passaram a ser tirados pela topologia: distância em arestas a partir do laço da ponta. O anel fechado, sem borda, continua na ordem do arquivo.
+  - **Vigas cortadas em seções:** a quadra da ponta torcida, com os dois triângulos virados um contra o outro ou contra a quadra de dentro, não aparecia no teste das tábuas. O teste agora olha triângulo por triângulo, e o anel da ponta cai.
+  - **Auditoria por tipo de peça:** `look2.mjs <id> <câmeras> block|beam|peg|R` liga o filtro de depuração `__pcOnly` e mostra quem faz o magenta.
+- **Andaime C** (`pc/py/members.py <mu> <Grupo> <out>`, em `PC_MEM`): 37 peças do kit, que viraram 42 nossas (25 tábuas, 12 peças maciças e 5 dentes de tábua rachada). Medido contra o kit com `pc/py/devi_mem.py`: desvio médio de 1 mm e 2 mm no p90.
+  - **Peças maciças** (troncos, postes, calços): cortadas nas estações dos vértices do próprio kit, cada seção com os seus cantos (`polyring`). Os raios em ângulos fixos cortavam os cantos dos chanfros em até 8 cm, e os chanfros do kit mudam de uma estação para outra.
+  - **Pontas:** cortar logo depois do vértice mais interno do grupo da ponta. Um corte a 2 mm da ponta atravessa a face final, que se espalha por alguns mm, e a seção sai torta (10 cm de erro).
+  - **Calço aberto numa face** (a que encosta no tronco): fechar o laço pela corda da face que falta. Os raios a partir do centro escapavam pela abertura e a seção encolhia.
+  - **Tábua com a ponta rachada em dois dentes:** os dentes ficam ligados pela raiz, então formam uma peça só, mas o corte guarda um laço só e abria uma fresta de 18 cm no deck. Tirar os triângulos do dente da peça estraga a face de cima da tábua. O certo é deixar a tábua inteira como está e acrescentar o dente como peça própria, montada dos laços menores nas estações dos vértices.
+  - **Reduzir seções** (`thinrings`, 2 mm): conferir contra todos os anéis originais entre os dois que ficam, não só contra os vizinhos que restam, porque o erro se acumula. Peças com menos de 2 m ficam com todas as seções.
+  - **Pontas em viés das tábuas:** o último anel inteiro é levado ao longo da peça até a face de corte do kit (`endface`).
+  - **O medidor também mente:** o `devi` precisa somar as tampas em leque que o `obbItem` desenha. Nas pontas que o kit deixa abertas (troncos enterrados, postes WoodE), a nossa tampa aparece como desvio de "nosso→kit" mas não se vê.
+- **Andaime B/E:** o E é o B girado meia volta em torno do eixo vertical. Como a ordem de arquivo difere (os materiais foram reagrupados), o Kabsch direto falha. O certo é parear as peças pela forma (triângulos e extensões), ajustar pelos centros e refinar com vértice mais próximo: desvio de 0,1 mm. O B é medido com `members.py` (53 peças, média 0,9 mm) e o E sai em `PC_MEM_XF` (fonte, R, t) via `addXf`.
+- **Andaime A:** `members.py` sem mudança: 102 peças (64 tábuas, 28 maciças e 10 dentes de tábua rachada), média de 1 mm e 2,8 mm no p90.
+- **Andaime D:** 206 peças (121 tábuas, 48 maciças, 20 dentes de tábua rachada e 17 peças torneadas: 7 martelos com cabo e cabeça, e 3 maços). As torneadas (`roundpiece`) usam 48 seções espaçadas em cosseno, cada uma amostrada por 32 raios. Contra o kit dão de 0,7 a 1,2 mm em média.
+  - **Estações dos vértices não servem para malha triangulada irregular** (o maço): saem 225 seções tortas. E o agrupamento a 5 mm se encadeia e engole uma cúpula inteira.
+  - **Laço externo:** a cabeça do martelo tem o olho, um laço interno. Raios a partir do centro de todos os laços, ficando com o ponto mais distante de cada raio. A ponta do cabo tem a fenda da cunha (duas metades); um laço só perdia metade.
+  - **Raio que cai num furo da superfície** (saída do olho): interpolar pelos vizinhos 3 mm para dentro, embaixo da face do cabo que o kit mostra ali. Raio curto só conta como furo em seção quase redonda; numa seção achatada, as faces planas também são "curtas".
+  - **Dente de tábua rachada:** procurar só em tábuas. O olho e a fenda também dão dois laços e criavam peças falsas, que brigavam com a cabeça.
+- **Rampa de madeira A (e D = A girada 180°):** 156 peças (87 bambus e 69 vigas maciças). Contra o kit: 0,1 mm em 90% dos pontos. A D sai da A pelo `PC_MEM_XF`; o ajuste dos vértices na ordem do arquivo dá erro de 0,1 mm.
+  - **Tubo aberto (bambu):** todos os vértices ficam nos dois laços de borda (8 + 8). As seções são esses dois laços, cada um em ordem de volta e alinhados entre si. Não há nada a medir entre eles.
+- **Rampa B** (a mesma estrutura da A, mais um monte de 16 tábuas no chão) e **Rampa C** (a mesma estrutura, mais 435 tábuas de piso e 54 dentes de tábua rachada): medidas pelos mesmos métodos.
+  - **Marcas em cunha no piso** (gravatas-borboleta "><"): estão na geometria do kit, um vértice afundado uns 3 cm no tampo. O kit 3D as esconde porque usa normais suavizadas; o painel de arame (sombreamento plano) mostra as mesmas cunhas que o nosso. Antes de corrigir uma marca, conferir no arame.
+- **Escadas de bambu F–K** (2026-12-18, `pc/py/ladder.py <mu> <Grupo> <out>`): só duas formas. A I é a F girada, e H, J e K são a G girada (Kabsch, 0,1 mm); vão em `PC_MEM_XF`. Cada escada tem 97 peças: 2 montantes, 19 degraus e 76 amarrações. O `members.py` errava aqui (2 cm de média e até 30 cm), porque tratava o montante curvo como bloco e a corda como peça torneada.
+  - **Bambu:** tubo fechado de 12 lados com um polo em cada ponta. Os anéis são os vértices à mesma distância em arestas do polo, ordenados pela volta. São os pontos do próprio kit: 0,1 mm.
+  - **Corda:** toro fechado (19 × 8), sem borda e sem polo. As quadras saem dos pares de triângulos na ordem do arquivo (a regra da aresta mais longa falha em 8 de 152). Anda-se reto pela grade: a linha maior, e de cada vértice dela um anel menor. As 152 quadras batem uma a uma com as do kit.
+  - **O medidor rápido (`devi_kd.py`)** escolhe os triângulos candidatos pelo limite inferior (distância ao centro menos o alcance do triângulo), e não pelo centro mais próximo. Com triângulos compridos (1,7 m nos montantes), o centro mais próximo deixava o triângulo certo de fora e inventava 10 cm de erro.
+- **Escadas, nova medição** (com o medidor corrigido): F e G ficam a menos de 1 mm do kit em todos os pontos. Os 5 cm que eu tinha registrado nas cordas eram erro do medidor.
+- **Rodas de pisar A e B** (2026-12-18): a A não é cópia da B. As peças são do mesmo tipo, mas mudam de tamanho, e a A tem 11 cordas em vez de 6. Por isso cada roda foi medida inteira: `ladder.py` para as cordas (toros 48 × 8), `members.py` para o resto (com `MEM_SKIP` = as peças já pegas) e `merge.py` para juntar. Contra o kit: 0,4 mm de média e 8 a 12 mm em 99% dos pontos; 0 magenta.
+  - **Dentes de tábua rachada falsos:** na roda, o detector do `members.py` ligava pontos de lados opostos do aro e enchia o interior de fios. A roda não tem tábua rachada, e a tábua original fica inteira de qualquer forma; por isso o `merge.py` descarta esses dentes. Para achar a origem dos fios, montei cada tipo de peça sozinho num grupo de teste.
+  - **Material pela peça do kit:** o `members.py` chama de madeira toda tábua, e os 30 parafusos de metal saíam como madeira. O `merge.py` repinta cada peça pelo material do kit.
+  - **Vigas chanfradas não são prismas nem pilhas de anéis:** as quinas são triângulos. Elas ficam com o `members.py`.
+  - **Medidor (`devi_kd.py`) exato:** primeiro os 48 triângulos de menor limite inferior, depois todo triângulo cujo limite inferior seja menor que a melhor distância achada. Sem essa segunda passada, as faces enormes das vigas de 10 m ocupavam todas as vagas e o erro saía em metros.
+- **Guindastes A e B** (2026-12-18): cada um traz uma roda de pisar própria, além do braço, das polias, das cordas e do gancho. O pipeline é o mesmo das rodas: B com 300 peças, 1,8 mm de média; A com 349 peças, 0,9 mm. 0 magenta.
+  - **Corda pendurada:** é um tubo aberto nas duas pontas. Os anéis saem pela distância em arestas a partir da borda aberta (`opentube`, 31 × 8). O `members.py` a fazia como bloco e errava 2 m.
+  - **Pedra pendurada (A):** é um bloco próprio, que não encaixa em nenhum dos 6 tipos já medidos (Kabsch, 3 m de erro). Foi medida como um tipo novo do `blockgrid` (`pc/py/stonepiece.py`, que filtra só os triângulos de pedra) e entrou em `PC_BLOCKS` (tipo 6, `inst.CraneA`), com 5 mm de média. O `merge.py` tira as peças de pedra do `members.py`. O `devi_kd` mede só o `PC_MEM`, então na A o "kit→nosso" sai alto por causa da pedra.
+  - **Peças torneadas com flanges planas** (tambor, polias: tubos com polo de valência maior que 16) ficam com o `members.py`. Pelos anéis exatos, as faces planas das flanges ficam perpendiculares à linha da peça, o `obbItem` não sabe de que lado é fora e aparecia magenta (133 px).
+- **Galpões A e B** (2026-12-20): o B é o A girado ~93,7° em torno do vertical, só a posição muda (usuário). A ordem dos arquivos difere, então Kabsch em ordem de arquivo e por índice de vértice não serve; casar as peças únicas pela assinatura (material, nº de triângulos e de vértices, autovalores) e fazer Kabsch nos centros: 0,1 mm. Os 6 toldos e as 18 ferragens são a mesma peça, cada um com posição e inclinação próprias (~1,3°): medidos à parte em cada galpão. Corpo em `PC_MEM._ShedBody`, posto por `PC_MEM_XF` (A identidade, B a rotação); toldos em `PC_MEM.BuildingA/B`.
+  - **Cascas de barro esculpidas** (malha irregular, valências misturadas, sem grade): novo tipo `N` (pontos nossos na superfície do kit e triângulos nossos, duas faces). Medidor `pc/py/hfield.py`, chamado por `pc/py/shed.py`:
+    - partes crescidas a partir do triângulo mais alinhado a um eixo, para os vizinhos com normal·eixo > 0,3; cada parte é um campo de alturas sobre o plano do eixo;
+    - alturas amostradas a cada 4 cm nos triângulos do próprio kit; borda pelas arestas de borda do kit (pontas e passo de 0,5 m);
+    - Delaunay nosso, crescendo com o pior ponto de cada triângulo até tudo ficar a 1 cm, erro medido na altura (não na mesma coordenada, que conta deslizar como erro).
+    - Recusar triângulo nosso que cubra célula fora da parte (máscara dilatada 1 célula) **e** triângulo mais íngreme que a parte (componente no eixo < 0,2): lascas em pé na borda não cobrem amostra e passavam com 0,8 m de erro.
+  - O que não deu certo: cortes por planos com reamostragem por arco (2,6 M pontos; um plano paralelo a uma face grande faz o perfil saltar de 0,8 a 19 m) e grade com Douglas-Peucker conjunto (370 mil pontos no telhado). Uma grade regular não comprime calombo irregular; a TIN sim (66 mil pontos no galpão, 3 MB).
+  - Cinta das paredes = tubo aberto (`opentube`) que é um anel em volta do prédio: sem tampas (`[[],[]]`), senão o leque do `obbItem` faz um piso do tamanho do galpão (2 m de erro).
+  - `K.cls` recebe o nome sem o prefixo `KB3D_AOE_`; com ele, MudDamage cai como madeira.
+  - Toldos = grade de quads 33×33 exata (pares de triângulos em ordem de arquivo, andando reto de um canto) -> vela M.
+  - Pontas de viga (30 tris, abertas onde entram na parede): o `members.py` fazia bloco com até 21 cm; pelo campo de alturas ficam a 1 cm.
+  - Resultado: A e B com 0,6 mm de média nos dois sentidos, p99 ~6 mm; magenta 0 (mas N e M têm as duas faces, o magenta não pega buraco nelas: medir com `devi_kd`, que agora lê M e N).
+- **Tendas A e B** (2026-12-20): a A tem quase as mesmas peças da B em escala ~1,46, mais 3 amarras; medi cada uma inteira (`pc/py/tent.py`). B 1,9 mm e A 1,6 mm de média nos dois sentidos, p99 ~7 mm; magenta 0.
+  - Exatos pelo `ladder.py`: nós de corda (toros 16×8 e 45×8, na A também 12×8) e o mastro (tubo aberto 7×8, **sem tampas**, como no kit: o leque punha um disco de 7 cm a mais).
+  - Cordas de amarra: tubos abertos de 2 anéis de 8 (16 tris), abaixo do limite de 40 do `ladder.py`: `opentube` sem limite para Rope.
+  - Estacas: um polo no topo, boca aberta embaixo (enterrada). Anéis pela distância em arestas a partir do polo. O anel do polo repetido como primeiro anel deixa o giro indefinido e a face de cima pode sair virada (magenta): sem ele, e o topo plano fechado por uma tampa do próprio anel (`ears`). A boca enterrada fica aberta, como no kit (uma tampa ali ficava 14 cm fora do kit).
+  - Pano (14 856 tris irregulares), disco e calço de madeira: campo de alturas (`hfield.py`, tipo N).
+  - Ajustes no `hfield.py`: amostra descoberta é buraco se estiver a mais de meia célula da **borda real** da parte (arestas de borda do kit), não da máscara erodida: uma tira estreita não tinha miolo e ficava um furo de 9 cm no pano; partes com menos de 50 triângulos usam grade de 2 cm; uma dobra de 1-2 triângulos planos (pequena demais para amostrar) entra pelos seus cantos. Juntar essas dobras a uma parte vizinha piorou (a sobreposição abre buraco): não fazer.
+  - `exec` do preâmbulo do `ladder.py` redefine `M, G, OUT`: guardar a saída em outro nome antes.
+
+## Cozinha (FirePitA) — 2026-12-20
+- Antes de medir, procure a peça já medida: casar por peça (assinatura material+tris+verts+autovalores, depois Kabsch nos vértices, ICP se a ordem diferir). 61 de 198 peças (158 mil tris) eram do Músico movidas; `PC_MUXF` desenha o item do Músico recortado por peças inteiras soldadas (caixas) e movido por R,t.
+- Cuidado com a duplicata: o jarro do Músico já traz a alça; a alça do kit, peça separada, ficou manchada (desenhada duas vezes). Tirada da medição.
+- Campo de altura só serve para lâminas (panos, tapetes). Em peça fechada as costuras entre partes vazam.
+  - Bloco estrelado (pedra, tora): raio a partir do centro, crescido guloso nas direções (Delaunay esférica por projeção estereográfica). ~90 pontos por pedra de 218 vértices.
+  - Demais peças (gancho, alças, panela, jarros ocos, abertos com borda fixa): colapso de meia-aresta por quádrica, cada colapso aceito só se os pontos do kit da região e 4 pontos de cada triângulo novo ficam a 1 cm. Fechado e econômico.
+  - Tutte esférico colapsa em peça comprida: não usar.
+- Validar com 7 pontos por triângulo, não só o centro: poste visto do meio (radial) e triângulo comprido na borda côncava do pano escapam do teste pelo centro.
+- Tubo exato cuja peça no kit é fechada leva tampas (ears); toro não.
+- Resultado: 1,2 mm de média nos dois sentidos, máximo 10,5 mm, 0 magenta em 8 vistas.
+
+## Base da pirâmide (BuildingC) — 2026-12-20
+- 410 pedras e só 73 formas: medir cada forma uma vez e pôr as cópias por Kabsch (1 mm). Forma com a mesma assinatura que não casa rigidamente abre tipo novo (o blockgrid abortava).
+- A grade de raios (blockgrid) serve para blocos quase cúbicos, não para lajes longas esculpidas: 1 m de erro e 4× os triângulos do kit. O colapso de arestas (decim.py) deu 0 mm nas faces planas e 84 mil tris contra 125 mil.
+- `PC_INST` no workbench: tipos (itens N) construídos uma vez e copiados por addXf.
+- Resultado: 0,1 mm de média, máximo 8 mm, 0 magenta.
+
+## Guindastes A e B: o pegador (2026-12-20)
+- As tenazes do pegador (barras de 3 anéis de 4, uma ponta fechada) tinham ficado cortadas em seções e perderam as pontas: até 21 cm, e um vão visível entre a argola e a barra. Refeitas exatas pelos anéis do kit (pc/py/tongs.py), 0,3 mm.
+- Lição: a média baixa esconde isso. Checar por peça do kit o vértice mais longe do nosso (pc/py/devi por peça), não só a média do grupo.
+
+## Tendas do obelisco (2026-12-20)
+- Mesmo número de triângulos não quer dizer mesma tenda: o pano trocou de material (outra ordem no arquivo) e as ancoragens mudaram de lugar (A: 6, B: 8). Casar peça a peça ignorando o material, achar R,t pelos centros das peças únicas, e separar o que coincide (corpo) do que não (ancoragens).
+- O corpo da tenda da pirâmide virou `_TentBody`; cada tenda o copia por `PC_MEM_XF` com a lista dos itens que tem de fato (4º campo). Só as ancoragens foram medidas de novo.
+- **Rodas de pisar do obelisco A–E** (2026-12-20): as peças são as mesmas das rodas da pirâmide, mas a roda é 1,36 × maior (aro de raio 3,72 m contra 2,74 m) e os 6 aros estão espaçados de outro jeito. Por isso não é cópia movida e foi medida de novo, com a receita das rodas da pirâmide.
+  - **Roda B:** medida inteira pela receita da pirâmide (`ladder.py` para as cordas 48 × 8, `members.py` para o resto, sem as pontas soltas).
+  - **Corpo:** as 5 rodas têm o mesmo corpo (192 itens, `PC_MEM._ObWheelBody`), copiado em cada uma por `PC_MEM_XF`. Só as cordas mudam (6, 10, 9, 10 e 12), e são medidas por roda (`PC_MEM.ob_HamsterWheel*`).
+  - **Encaixe:** a roda é simétrica, então quase nenhuma peça é única e o Kabsch em peças únicas falha. Usei RANSAC em trios de centroides com a mesma chave (tris, vértices), com teste de distâncias (`pc/py/rigidfit.py`); qualquer rotação 3D.
+  - **Teste de item copiado:** não pode ser a distância ao vértice do kit, porque os itens do `members.py` não ficam nos vértices. O certo é ver se cada peça do kit do destino tem todos os vértices iguais (até 1 mm) aos da origem movida (`pc/py/skipcopied.py`).
+  - **Resultado:** média de 0,3–0,4 mm, p99 de 8 mm; magenta 0 em 6 vistas × 5 rodas.
+- **Rampa de madeira do obelisco (WoodWalkup, 2026-12-20):** passarela de 114 m, 134 mil triângulos, 1706 peças (938 de madeira e 768 pregos). Usa as tábuas e vigas da rampa C da pirâmide, mas em outra montagem: não há módulo para copiar (`pc/py/multifit.py` não achou nenhuma cópia rígida).
+  - **`members.py` não serve aqui:** deu 1,8 mm de média, mas 1654 de 1706 peças tinham algum vértice a mais de 1 cm, e as longarinas de 31 e 80 m erravam até 14 cm. As pontas em cunha saíam curtas, com uma face virada, e ainda sobrava um JSON de 12 MB.
+  - **Madeira inteira pela via da cozinha** (`tent.py`, dizimação por peça, `--tol=0.005`): 0,1 mm de média nos dois sentidos, p99 de 3 mm, 1,5 MB. Para peças de poucos triângulos e cantos vivos (tábuas, vigas), a dizimação conferida vence o ajuste por anéis.
+  - **Pregos:** 2 formas × 384, medidas uma vez cada (`basetypes.py WoodWalkup Metal`, 1,8 mm) e postas por `PC_INST.ob_WoodWalkup`. O `members.py` não os pegava.
+  - **Conferência peça por peça:** a versão rápida é `pc/py/perpiece2.py`, que mede todos os vértices de cada peça só contra os triângulos nossos cuja caixa toca a dela. Amostrar 16 vértices por peça (`perpiece.py`) foi lento e deixou passar defeitos.
+  - Magenta 0 em 7 vistas.
+- **Guindaste de madeira do obelisco (WoodenCrane, 2026-12-20):** torre de 74 m, 237 mil triângulos, 2108 peças. Não há cópia rígida de nada da pirâmide (`multifit.py`). Foi medido pela mesma via da rampa:
+  - **Exatos pelo `ladder.py`:** 486 cordas (toros 19×8, 20×8 e 48×8) e 46 bambus (tubo de 12 lados, com tampas).
+  - **Madeira (244 peças):** `tent.py`, dizimação com `--tol=0.005`; 2 delas saíram como estacas.
+  - **Metal (1332 peças, 14 formas):** `PC_INST.ob_WoodenCrane`.
+  - **Resultado:** nosso→kit p99 de 0,7 mm e máximo de 4 mm. Kit→nosso médio de 0,5 mm; os pontos piores (até 27 cm) são todos de metal, que está nas instâncias (0,0 mm). O `perpiece2` deu madeira e cordas a menos de 1 cm em todos os vértices. Magenta 0 em 7 vistas.
+- **Topo das tendas (correção, 2026-12-20):** o pano medido por casca (`hfield.py`, tipo N) tinha buracos e faces soltas no chapéu do mastro, onde o pano dobra quase na vertical: a casca vê a superfície como altura e o corte (`trim`) jogava fora triângulos da dobra. Afetava as 4 tendas, porque as do obelisco usam o corpo da TentA da pirâmide movido.
+  - **Correção:** o pano medido por dizimação da própria malha do kit (`pc/py/cloth.py`, `--tol=0.003`): a topologia do kit fica, e não há buraco possível. TentA 4942 pontos (antes 4782), TentB 4662 (antes 2731). Magenta 0 em 5 vistas do pico de cada tenda.
+  - **Regra:** pano com dobra forte (mastro, prega, borda virada) vai por dizimação, não por casca. A casca só serve para folha quase plana.
+- **Objetos pequenos dos dois prédios (2026-12-20):** 79 grupos (22 do obelisco e 57 da pirâmide: caixotes, pilhas de lenha, tapetes, fogueiras, sacos, potes, escadinhas...), 23.113 peças. Medidos por uma **biblioteca de formas**: cada forma de peça medida uma vez só, no primeiro grupo em que aparece, e cada peça vira [forma, rotação, translação].
+  - **No workbench:** `PC_LIB` tem 343 formas (itens comuns) e `PC_LINST[chave]` guarda as peças do grupo. As chaves são `ob_<Grupo>` para o obelisco e `<Grupo>` para a pirâmide.
+  - **Tipagem** (`pc/py/libtype.py`): eixos PCA, 4 inversões de sinal e 24 giros quando dois eixos empatam, depois 3 iterações de Kabsch nos vértices mais próximos. A peça é aceita se todos os vértices ficam a menos de 1 mm.
+  - **Medição dos representantes:** `ladder.py`, depois `tent.py --tol=0.002 --decsheet`, depois `libitems.py`. Os dados ficam em `pc/lib2`, e a injeção é feita por `pc/py/libinject.py`.
+  - **Resultado:** do kit para o nosso, o pior ponto fica a 4,7 mm, e a média vai de 0,0 a 0,3 mm. Os 4 painéis batem nas amostras (sacos, tapetes, caixotes).
+  - **Erros que custaram tempo:**
+    - O `ladder.py` não tinha `ears`.
+    - O `tent.py` quebrava com uma parte de casca vazia.
+    - O `tent.py` reescreve `sys.argv` no começo, então a opção nova precisa ser lida antes disso.
+    - A casca é lenta e rasga nas dobras: os sacos chegavam a 8 cm de erro e ficaram em 3 mm com dizimação.
+  - **Pendente (cor):** a forma leva a classe de cor do grupo onde apareceu primeiro (sacos verdes, pote vermelho). Fica para a etapa de cores.

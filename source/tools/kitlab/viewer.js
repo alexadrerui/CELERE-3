@@ -79,6 +79,7 @@ async function kitPart(key) { if (kitCache.has(key)) return kitCache.get(key);
   const r = { pos: new Float32Array(buf, 0, e.tris * 9), mat: new Uint8Array(buf, e.tris * 36, e.tris), e }; kitCache.set(key, r); return r; }
 // which kit parts a model compares with
 function kitParts(m) { if (!m || !m.kit) return []; const A = m.kitAsset || 'BldgLgPyramid_A';
+  if (m.kitKeys) return m.kitKeys.map((p) => `${A}/${p}`); // (a building whose kit is too heavy whole: the parts listed)
   if (m.kit === 'complex' || m.kit === A) return Object.keys(kitIndex).filter((k) => k.startsWith(A + '/') && !k.endsWith('/'));
   return [`${A}/${m.kit}`]; }
 async function kitLoad() {
