@@ -806,3 +806,18 @@ far renders and some section cuts, and for most angles the "kit" pane showed a p
     - O `tent.py` reescreve `sys.argv` no começo, então a opção nova precisa ser lida antes disso.
     - A casca é lenta e rasga nas dobras: os sacos chegavam a 8 cm de erro e ficaram em 3 mm com dizimação.
   - **Pendente (cor):** a forma leva a classe de cor do grupo onde apareceu primeiro (sacos verdes, pote vermelho). Fica para a etapa de cores.
+- **Doca (Dock A, `BldgSmDock_A`, 2026-12-22):** 61 partes, 12.575 peças, 2,41 milhões de triângulos. Exportei a malha inteira (`kit_mesh.py --budget 100000000`) e medi tudo pela biblioteca de formas, que foi de 343 para 1.991 formas; o resto veio da pirâmide e do obelisco.
+  - **No workbench:** `DK_XF` (centro -189,35949, -71,90284), `DK_ST` com 21 estruturas e `DK_OB` com 40 objetos pequenos. As chaves são `dk_<Grupo>`.
+  - **Mais rápido:** `pc/py/libpar.sh` roda a tipagem em fila (uma só `lib.json`) e a medição e a conferência em paralelo.
+  - **Três defeitos achados e corrigidos:**
+    1. **Tipagem só por vértices:** uma caixa sem uma face (tábua do convés, 8 vértices e 10 triângulos) casava girada 180°. Os vértices batem, mas a face que falta vai para cima: o barco tinha um buraco de 6,8 cm. O `perpiece2` não pega isso, porque confere só vértices; o `devi` pega, pelos pontos do kit. A peça vira forma própria (`pc/py/ownshape.py`).
+    2. **Tábuas tortas e vigas de 4 lados medidas como tubo exato** (`ladder.py`), com erro de 1 a 5 cm. Foram medidas de novo pela dizimação da própria malha (`fixshapes.py` e `decreps.py`, guardadas em `lib2/fixed.json`, que o `libitems` aplica por cima).
+    3. **Aro de buraco medido como tubo:** os anéis têm o mesmo centro, então o lado da face (escolhido pela direção de ponta a ponta) sai errado e aparece magenta. Na injeção, o tubo curto vira malha N, desenhada dos dois lados (`libinject.py`, `x2n`).
+  - **Para achar um desvio:** os piores pontos do `devi`, depois a distância até os **triângulos** dos itens (até os vértices engana em tábua comprida), e daí o item, o rótulo e a forma.
+  - **Resultado:** todos os grupos ficam abaixo de 7,6 mm (máximo), com média de 0,0 a 0,1 mm.
+
+## Cores do Dock A: medidas nas texturas do kit, em material parado (2026-12-22)
+- **BARK e ALLOY se movem na cena** (sh_scene.js, linhas 98-104): material 7 (BARK) balança com o vento como as árvores; material 8 (ALLOY) gira/flutua como as embarcações. Madeira e metal de prédio não podem usar esses materiais. As peças com cor medida usam PLASTER com `eb = KITC` (240) e `ea` = índice em `KIT_PAL`; ao levar para a cena, o sh_scene.js precisa aprender esse código (hoje só o viewer.js do Lab o conhece).
+- **Cor de cada peça medida, não por classe:** os materiais do kit ligam a basecolor direto ao BSDF (sem tinta). Os "Atlas/Trim" (AtlasProps, JugsTrim, CarpetTrim, RocksTrim, WoodHeartwoodAtlas) têm muitas cores numa textura: a média do atlas não serve. Por isso: UVs por triângulo exportados do Blender (pc/py/kit_uv.py, na ordem do kit_mesh.py) e a basecolor amostrada nos cantos e no centro de cada triângulo, pesada por área e opacidade (pc/py/labcols.py -> lib2/<grupo>.cols.json). libinject.py agrupa as cores numa grade de 0,03 (212 cores) e põe o índice como 4º campo em PC_LINST.
+- **O painel "kit 3D" do Lab não é a cor do kit:** ele pinta por classe (ex.: FabricTentB vermelho, mas a textura é bege). Para conferir cor, renderizar o kit texturizado no Blender da mesma câmera do Lab (pc/py/kit_shot.py).
+- **Pendente:** palha (PalmThatch, 72% opaca) e rede de pesca (FishingNet, 27% opaca) são recortes por opacidade; aqui saem lençóis sólidos. Faixas e padrões dentro de uma peça (casco pintado, tendas listradas) viram uma cor média: isso é textura, ainda adiada.

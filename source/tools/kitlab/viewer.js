@@ -15,10 +15,12 @@ void main() { vn = n.xyz; vp = p; vm = m; ao = n.w; gl_Position = VP * vec4(p, 1
 const fs = `#version 300 es
 precision highp float;
 in vec3 vn; in vec3 vp; flat in vec4 vm; in float ao; uniform vec3 eye; uniform int backs; uniform int mode; uniform vec4 clip; out vec4 o;
+${KIT_PAL.length ? `const vec3 KP[${KIT_PAL.length}] = vec3[${KIT_PAL.length}](${KIT_PAL.map((c) => `vec3(${c.map((x) => x.toFixed(3)).join(', ')})`).join(', ')});` : ''}
 vec3 pig(float k) { int i = int(k / 51. + .5);
   return i == 0 ? vec3(${PIG[0]}) : i == 1 ? vec3(${PIG[1]}) : i == 2 ? vec3(${PIG[2]}) : i == 3 ? vec3(${PIG[3]}) : i == 4 ? vec3(${PIG[4]}) : vec3(${PIG[5]}); }
 vec3 base() { int mt = int(vm.x + .5); float ea = vm.y, eb = vm.z;
   if (mt == ${M.MARBLE}) { if (eb > 90. && eb < 110. && ea > 128.) return vec3(.05, .05, .055); /* (the far pyramid: polished black granite) */ return vec3(.8, .66, .47) * (eb > 250. ? .93 : 1.); }
+  if (mt == ${M.PLASTER} && eb > ${KITC - 5}. && eb < ${KITC + 5}.${KIT_PAL.length ? '' : ' && false'}) return KP[int(ea + .5)]; /* (the kit's measured colours) */
   if (mt == ${M.PLASTER}) { if (eb > 210. && eb < 230.) { int j = int(ea / 51. + .5); return j == 0 ? vec3(.3, .62, .55) : j == 1 ? vec3(.3, .38, .3) : vec3(.55, .22, .17); } /* (PAINT2) */ return eb > 180. && eb < 230. ? pig(ea) : vec3(.8, .68, .52); }
   if (mt == ${M.GOLD}) return vec3(.92, .68, .26);
   if (mt == ${M.TRIM}) return vec3(.87, .79, .65);
