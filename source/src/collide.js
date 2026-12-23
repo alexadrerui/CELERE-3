@@ -1,6 +1,6 @@
 // collision: what the camera cannot fly into
 // solid: land, water, city ground and quays, podium, bridge decks and pier (passable under arches), harbour quays,
-// west quay, crystal, towers, domes, halls, villas. Trees, bushes, rocks, lotus, farmsteads and piers are not.
+// west quay, crystal, towers, domes, halls, villas, the bell over the far pyramid and its arms. Trees, bushes, rocks, lotus, farmsteads and piers are not.
 // surfaceAt(x, z, y): the floor and ceiling (under a bridge) the camera must keep between. The heights mirror the
 // numbers the meshes are built from (layout.js, meshes.js, city.js): change both together. Runs every frame; no allocation.
 const CLEAR = 0.9, CLEAR_W = 0.55; // clearance above solid ground, and above water
@@ -112,11 +112,39 @@ function surfaceAt(x, z, y0) {
   if (h < w) COL[0] = w + CLEAR_W; else COL[0] = h + CLEAR;
   COL[2] = nat;
 }
+// the bell over the far pyramid and the slime arms holding it (bellSolid, meshes.js): volumes, not heights. The camera, a
+// ball, is pushed out of them the shortest way and keeps the speed it has along them.
+let BE = null; const BELL_GAP = 1.1; // the ball's radius; the bell gets a little more, for its swing
+function setBell(b) { BE = b; }
+const byBell = (x, y, z) => BE !== null && abs(x) < 112 && abs(z - BE.z) < 112 && y < BE.y + 200;
+function pushBy(nx, ny, nz, d) { // out along a unit direction
+  F[CX] += nx * d; F[CY] += ny * d; F[CZ] += nz * d;
+  const v = F[VX] * nx + F[VY] * ny + F[VZ] * nz; if (v < 0) { F[VX] -= nx * v; F[VY] -= ny * v; F[VZ] -= nz * v; }
+}
+function bellPush() {
+  const C = BE.caps, W = BE.rows;
+  for (let it = 0; it < 4; it++) { // the deepest first; again, where two meet
+    const x = F[CX], y = F[CY] - BE.y, z = F[CZ] - BE.z; let deep = 0.001, nx = 0, ny = 0, nz = 0;
+    for (let i = 0; i < C.length; i += 8) {
+      const bx = C[i + 3] - C[i], by = C[i + 4] - C[i + 1], bz = C[i + 5] - C[i + 2], px = x - C[i], py = y - C[i + 1], pz = z - C[i + 2];
+      let t = (px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz + 1e-9); t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const qx = px - bx * t, qy = py - by * t, qz = pz - bz * t, r = C[i + 6] + (C[i + 7] - C[i + 6]) * t + BELL_GAP, d2 = qx * qx + qy * qy + qz * qz;
+      if (d2 < r * r) { const d = sqrt(d2) + 1e-6; if (r - d > deep) { deep = r - d; nx = qx / d; ny = qy / d; nz = qz / d; } }
+    }
+    const g = BELL_GAP + 0.6, h = y - BELL_Y, H = BELL_TOP * BELL_K;
+    if (h > -g && h < H + g) {
+      const f = max(0, min(BELL_ROWS - 0.001, h / H * BELL_ROWS)), i = floor(f) * 2, k = f - floor(f), rx = (W[i] + (W[i + 2] - W[i]) * k) * BELL_K + g, rz = (W[i + 1] + (W[i + 3] - W[i + 1]) * k) * BELL_K + g, e = sqrt(x * x / (rx * rx) + z * z / (rz * rz)), d = sqrt(x * x + z * z) + 1e-6;
+      if (e < 1) { const out = e > 0.01 ? d / e - d : min(rx, rz), foot = h + g, top = H + g - h, m = min(out, foot, top); if (m > deep) { deep = m; nx = ny = nz = 0; if (m === foot) ny = -1; else if (m === top) ny = 1; else { nx = x / d; nz = z / d; } } }
+    }
+    if (nx === 0 && ny === 0 && nz === 0) return;
+    pushBy(nx, ny, nz, deep);
+  }
+}
 // move the camera from (px, py, pz) towards F[CX..CZ] (velocity F[VX..VZ]), correcting both in place. Natural ground
 // lifts it; anything built higher than a stair step is a wall it slides along per axis. Long steps go in <= 2 m pieces.
 function collide(px, py, pz) {
   if (!landY) return;
-  const tx = F[CX], ty = F[CY], tz = F[CZ], n = min(16, ceil(hypot(tx - px, tz - pz) / 2));
+  const tx = F[CX], ty = F[CY], tz = F[CZ], n = min(16, ceil(hypot(tx - px, tz - pz, byBell(tx, ty, tz) ? ty - py : 0) / 2));
   if (n < 2) { collide1(px, py, pz); return; }
   let cx = px, cy = py, cz = pz, dx = (tx - px) / n, dz = (tz - pz) / n; const dy = (ty - py) / n;
   for (let i = 0; i < n; i++) {
@@ -140,4 +168,5 @@ function collide1(px, py, pz) {
   }
   if (y < COL[0]) { y = COL[0]; if (F[VY] < 0) F[VY] = 0; } else if (y > COL[1]) { y = COL[1]; if (F[VY] > 0) F[VY] = 0; }
   F[CX] = x; F[CY] = y; F[CZ] = z;
+  if (byBell(x, y, z)) bellPush();
 }

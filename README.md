@@ -49,7 +49,7 @@ Nothing to install, and it works offline. It needs a browser with **WebGPU**. If
 | Performance stats | `H` |
 | Detail level | **Low**, **Medium** or **High** in the menu (reloads the page) |
 
-The ground, the water, quays, bridges (you can fly under their arches), the podium, the great obelisk, the tower obelisks, the temples and the buildings are solid: you glide along them instead of flying into them. Trees, bushes and rocks you can fly through. Press `C` to switch collision off when you want to pass through something.
+The ground, the water, quays, bridges (you can fly under their arches), the podium, the great obelisk, the tower obelisks, the temples, the buildings and the bell over the far pyramid with its arms are solid: you glide along them instead of flying into them. Trees, bushes and rocks you can fly through. Press `C` to switch collision off when you want to pass through something.
 
 **On a touchscreen:** hold one finger down to fly forward and slide it to steer. Put a second finger down to go faster. The `≡` button in the corner opens the menu. A phone held upright shows the scene turned on its side, so it is always landscape.
 

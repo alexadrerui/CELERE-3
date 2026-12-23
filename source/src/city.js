@@ -443,6 +443,12 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     // on the -x side where the wall bays out round it, with its banners, torches and pots
     const P0 = F.pyr, [tx, tz] = KP.terrace;
     put(type([meshPyramidCased()], K.SOLID), 0, F.y, P0);
+    // over its head the horned bell, hung by its ring from two hands of black slime, with three words circling it
+    put(type([meshHornedBell(0), meshHornedBell(1)], K.SOLID, 420, 1e9, 1e9), 0, F.y + BELL_Y, P0, BELL_K, Q0, 0xfeffffff); // (tint's alpha 254: it swings)
+    put(type([meshSlimeArms(0), meshSlimeArms(1)], K.SOLID, 420, 1e9, 1e9), 0, F.y, P0);
+    put(type([meshSigils()], K.SIGIL, 1e9, 1e9, 1e9, 0, NO_MIRROR | NO_SHADOW | ALWAYS), 0, F.y + 134, P0); hard.bell = { ...bellSolid(), y: F.y, z: P0 };
+    const handSigils = type([meshSigils(true)], K.SIGIL, 1e9, 1e9, 1e9, 0, NO_MIRROR | NO_SHADOW | ALWAYS); // and round each hand, turning the other way
+    for (const a of SLIME_ARMS) put(handSigils, a.side * (61.5 + a.out + 6 * sin(a.tilt * DEG)), F.y + a.wrist + 6, P0);
     put(type([meshEnclosure(0), meshEnclosure(1)], K.SOLID, 600, 1e9, 1e9), 0, F.y, P0);
     put(type([meshKitEntrance(0), meshKitEntrance(1)], K.SOLID, 500, 1e9, 1e9), 0, F.y, P0 + KP.entranceZ);
     put(type([meshKitCauseway(-133.6)], K.SOLID, 600, 1e9, 1e9), 0, F.y, P0);

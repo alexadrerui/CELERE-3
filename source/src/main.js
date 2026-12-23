@@ -147,7 +147,7 @@ await say('Raising the city…', 0.2);
 keep('atlantisLoad', 1);
 addEventListener('pagehide', () => keep('atlantisLoad', ''));
 const Wd = buildWorld();
-landY = Wd.ground; setHard(Wd.hard); // collision ground: the terrain as this level draws it near the camera; and the buildings
+landY = Wd.ground; setHard(Wd.hard); setBell(Wd.hard.bell); // collision ground: the terrain as this level draws it near the camera; and the buildings
 await say('Planting gardens…', 0.7);
 let nV = 0, nIx = 0;
 for (const m of Wd.meshes) { m.v0 = nV; m.i0 = nIx; m.ni = m.ib.length; nV += m.nv; nIx += m.ni; }
@@ -179,7 +179,7 @@ const NG_R = ceil(slots.length / 64), NG_C = ceil(Wd.nI / 64);
 const listOf = (kind, skip = 0, need = 0) => new Uint32Array(slots.map((s, i) => (s.kind === kind && !(s.flags & skip) && (s.flags & need) === need ? i : -1)).filter((i) => i >= 0));
 // all / mir: main and mirror views without the ground; gnd / gndMir: the ground, drawn last so covered pixels
 // are never shaded; near / cast: camera cascade and baked maps
-const LS = [K.SOLID, K.LEAF, K.CRYSTAL, K.GLASS, K.WATER, K.CASCADE].map((k) => ({ all: listOf(k, DRAW_LAST), mir: listOf(k, NO_MIRROR | DRAW_LAST), gnd: listOf(k, 0, DRAW_LAST), gndMir: listOf(k, NO_MIRROR, DRAW_LAST), near: listOf(k, NO_NEAR | NO_SHADOW), cast: listOf(k, NO_SHADOW | NO_BAKE) }));
+const LS = [K.SOLID, K.LEAF, K.CRYSTAL, K.GLASS, K.WATER, K.CASCADE, K.SIGIL].map((k) => ({ all: listOf(k, DRAW_LAST), mir: listOf(k, NO_MIRROR | DRAW_LAST), gnd: listOf(k, 0, DRAW_LAST), gndMir: listOf(k, NO_MIRROR, DRAW_LAST), near: listOf(k, NO_NEAR | NO_SHADOW), cast: listOf(k, NO_SHADOW | NO_BAKE) }));
 // main-view crystal in two steps: solid bodies, then the thin petals and panels
 const lsSolidX = listOf(K.CRYSTAL, THIN), lsThinX = listOf(K.CRYSTAL, 0, THIN);
 const tMap = tex(MAPPX, MAPPX, 'rgba8unorm', RT | TU.COPY_DST, { mips: 5 });
@@ -195,8 +195,11 @@ Q.writeTexture({ texture: tMap }, mapOf(Wd.MAP), { bytesPerRow: MAPPX * 4 }, [MA
 { const e = device.createCommandEncoder(); genMips(e, tMap); genMips(e, tLand); Q.submit([e.finish()]); }
 await ck('ground maps');
 
+const tSigil = tex(768, 64, 'rgba8unorm', RT | TU.COPY_DST, { mips: 4 }); Q.writeTexture({ texture: tSigil }, sigilAtlas(), { bytesPerRow: 3072 }, [768, 64]);
+{ const e = device.createCommandEncoder(); genMips(e, tSigil); Q.submit([e.finish()]); }
+
 // scene pipelines
-const lScene = layout('ussrrttttt'), lFx = layout('tdttkddddtc', SS.FRAGMENT), plScene = plOf(lScene), plFx = plOf(lScene, lFx);
+const lScene = layout('ussrrttttt'), lFx = layout('tdttkddddtct', SS.FRAGMENT), plScene = plOf(lScene), plFx = plOf(lScene, lFx);
 const bgScene = [0, 1, 2].map((v) => group(lScene, [ubo[v], sRep, sLin, bInst, bVis[v], tNoiseA, tNoiseN, tLeaf, tMap, tLand]));
 const A = (shaderLocation, offset, format) => ({ shaderLocation, offset, format });
 const vbLay = [{ arrayStride: 20, attributes: [A(0, 0, 'float32x3'), A(1, 12, 'snorm8x4'), A(2, 16, 'unorm8x4')] }];
@@ -222,7 +225,7 @@ const shPipes = (f) => [shPipe(f, null, 'back'), shPipe(f, 'fsLeaf', 'none'), sh
 const PREMUL = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } };
 const fxPipe = (entry, cull, write, blend) => device.createRenderPipeline({ layout: plFx, vertex: { module: mFx, entryPoint: 'vs', buffers: vbLay },
   fragment: { module: mFx, entryPoint: entry, targets: [{ format: HDR, blend }] }, primitive: { cullMode: cull }, depthStencil: { format: DEPTH, depthWriteEnabled: write, depthCompare: 'greater' } });
-const pCrystal = fxPipe('fsCrystal', 'back', true), pWater = fxPipe('fsWater', 'none', true), pGlassB = fxPipe('fsGlass', 'front', false, PREMUL), pGlassF = fxPipe('fsGlass', 'back', false, PREMUL), pCascade = fxPipe('fsCascade', 'none', false, PREMUL);
+const pCrystal = fxPipe('fsCrystal', 'back', true), pWater = fxPipe('fsWater', 'none', true), pGlassB = fxPipe('fsGlass', 'front', false, PREMUL), pGlassF = fxPipe('fsGlass', 'back', false, PREMUL), pCascade = fxPipe('fsCascade', 'none', false, PREMUL), pSigil = fxPipe('fsSigil', 'none', false, PREMUL);
 
 // shadow maps: three baked, one following the camera
 await ck('scene pipelines');
@@ -352,7 +355,7 @@ function resize() {
   passX1 = cPass(tA, g[3], POLISH ? undefined : tsB(7)); passX1b = cPass(tA, g[3]); passWater = cPass(tA, g[3]); passX2 = cPass(tA, g[3], tsE(7)); if (MIRROR) passXm = cPass(tMA, gm[3], tsE(3));
   const lightBG = (u, g, ao, vol) => group(lLight, [u, sLin, sRep, sCmp, g[0], g[1], g[2], g[3], ao, tSky, cubeView(tEnv), cubeView(tIrr), tSh[0], tSh[1], tSh[2], tSh[3], tWater, tNoiseA, tTop, vol]);
   bgLight = lightBG(ubo[V_MAIN], g, tAO, tVol); if (MIRROR) bgLightM = lightBG(ubo[V_MIR], gm, tWhite, tWhite);
-  const fxBG = (sc, d, rf) => group(lFx, [sc, d, rf, tSky, cubeView(tEnv), tSh[0], tSh[1], tSh[2], tSh[3], tWater, sCmp]);
+  const fxBG = (sc, d, rf) => group(lFx, [sc, d, rf, tSky, cubeView(tEnv), tSh[0], tSh[1], tSh[2], tSh[3], tWater, sCmp, tSigil]);
   bgFx = fxBG(tB, tDc, tMA); if (MIRROR) bgFxM = fxBG(tDummyC, tDummyD, tDummyC);
   passTAA = [0, 1].map((i) => ({ colorAttachments: [colorAtt(hist[i].createView(), true)], timestampWrites: tsBE(8) }));
   bgTAA = [0, 1].map((i) => group(lTAA, [ubo[V_MAIN], sLin, tA, hist[1 - i], g[3]]));
@@ -491,7 +494,8 @@ function render() {
     r.setPipeline(pCrystal); drawList(r, V_MAIN, lsThinX); r.setPipeline(pWater); drawList(r, V_MAIN, LS[K.WATER].all);
   }
   r.setPipeline(pCascade); drawList(r, V_MAIN, LS[K.CASCADE].all);
-  r.setPipeline(pGlassB); drawList(r, V_MAIN, LS[K.GLASS].all); r.setPipeline(pGlassF); drawList(r, V_MAIN, LS[K.GLASS].all); r.end();
+  r.setPipeline(pGlassB); drawList(r, V_MAIN, LS[K.GLASS].all); r.setPipeline(pGlassF); drawList(r, V_MAIN, LS[K.GLASS].all);
+  r.setPipeline(pSigil); drawList(r, V_MAIN, LS[K.SIGIL].all); r.end();
   // TAA into this frame's history, bloom from it, then tone mapping
   r = e.beginRenderPass(passTAA[par]); r.setPipeline(pTAA); r.setBindGroup(0, bgTAA[par]); r.draw(3); r.end();
   for (let i = 0; i < bloomPass.length; i++) { r = e.beginRenderPass(bloomPass[i]); r.setPipeline(i === 0 ? pDown0 : i < NB ? pDown : pUp); r.setBindGroup(0, bloomBG[par][i]); r.draw(3); r.end(); }

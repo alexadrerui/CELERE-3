@@ -10,11 +10,15 @@ if (!gl) throw new Error('WebGL2 is not available in this browser.');
 const PIG = [[.66, .26, .18], [.2, .38, .5], [.8, .63, .3], [.88, .85, .78], [.16, .14, .12], [.3, .45, .3]];
 const vs = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec4 n; layout(location=2) in vec4 m;
-uniform mat4 VP; out vec3 vn; out vec3 vp; flat out vec4 vm; out float ao;
-void main() { vn = n.xyz; vp = p; vm = m; ao = n.w; gl_Position = VP * vec4(p, 1.); }`;
+uniform mat4 VP; uniform float time; out vec3 vn; out vec3 vp; flat out vec4 vm; out float ao;
+/* the slime (workbench.js): swellings creep down it */
+void main() { vn = n.xyz; vp = p; vm = m; ao = n.w; int mt = int(m.x + .5);
+  if (mt == 18) { float a = m.y / 60., s = pow(.5 + .5 * sin(p.y * .75 + time * 1.5 + 2.2 * sin(p.x * .21 + p.z * .33)), 3.) + .5 * pow(.5 + .5 * sin(p.y * 1.7 + time * 2.6 + p.z * .6 - p.x * .4), 2.);
+    vp = p + vn * min(.34 * a, .5) * (s - .45); }
+  gl_Position = VP * vec4(vp, 1.); }`;
 const fs = `#version 300 es
 precision highp float;
-in vec3 vn; in vec3 vp; flat in vec4 vm; in float ao; uniform vec3 eye; uniform int backs; uniform int mode; uniform vec4 clip; out vec4 o;
+in vec3 vn; in vec3 vp; flat in vec4 vm; in float ao; uniform vec3 eye; uniform int backs; uniform int mode; uniform vec4 clip; uniform float time; out vec4 o;
 ${KIT_PAL.length ? `const vec3 KP[${KIT_PAL.length}] = vec3[${KIT_PAL.length}](${KIT_PAL.map((c) => `vec3(${c.map((x) => x.toFixed(3)).join(', ')})`).join(', ')});` : ''}
 vec3 pig(float k) { int i = int(k / 51. + .5);
   return i == 0 ? vec3(${PIG[0]}) : i == 1 ? vec3(${PIG[1]}) : i == 2 ? vec3(${PIG[2]}) : i == 3 ? vec3(${PIG[3]}) : i == 4 ? vec3(${PIG[4]}) : vec3(${PIG[5]}); }
@@ -22,7 +26,8 @@ vec3 base() { int mt = int(vm.x + .5); float ea = vm.y, eb = vm.z;
   if (mt == ${M.MARBLE}) { if (eb > 90. && eb < 110. && ea > 128.) return vec3(.05, .05, .055); /* (the far pyramid: polished black granite) */ return vec3(.8, .66, .47) * (eb > 250. ? .93 : 1.); }
   ${KIT_PAL.length ? `if (mt == ${M.PLASTER} && eb > ${KITC - 5}. && eb < ${KITC + 5}.) return KP[int(ea + .5)]; /* (the kit's measured colours) */` : ''}
   if (mt == ${M.PLASTER}) { if (eb > 210. && eb < 230.) { int j = int(ea / 51. + .5); return j == 0 ? vec3(.3, .62, .55) : j == 1 ? vec3(.3, .38, .3) : vec3(.55, .22, .17); } /* (PAINT2) */ return eb > 180. && eb < 230. ? pig(ea) : vec3(.8, .68, .52); }
-  if (mt == ${M.GOLD}) return vec3(.92, .68, .26);
+  if (mt == 18) return vec3(.022, .021, .026); /* (slime) */
+  if (mt == ${M.GOLD}) return eb > 128. ? vec3(.115, .108, .1) /* (dark metal) */ : vec3(.92, .68, .26);
   if (mt == ${M.TRIM}) return vec3(.87, .79, .65);
   if (mt == ${M.PAVE} || mt == ${M.STEP}) return vec3(.78, .66, .5);
   if (mt == ${M.GROUND}) return vec3(.76, .62, .44);
@@ -41,13 +46,19 @@ void main() {
   vec3 N = normalize(gl_FrontFacing || mode == 2 ? vn : -vn); /* (mode 2: the ground, one-sided) */ vec3 L = normalize(vec3(-.45, .78, -.43)); vec3 V = normalize(eye - vp);
   float d = max(dot(N, L), 0.); float hemi = .5 + .5 * N.y;
   vec3 c = base(); vec3 col = c * (vec3(1., .96, .88) * d * .78 + mix(vec3(.24, .22, .2), vec3(.42, .46, .52), hemi) * (.55 + .45 * ao));
-  if (int(vm.x + .5) == ${M.GOLD}) col += vec3(1., .85, .5) * pow(max(dot(reflect(-L, N), V), 0.), 24.) * .5;
+  int sm = int(vm.x + .5); if (sm == 18) { /* wet: ripples running down it, a clear mirror of sky and sand, the sun sharp */
+    vec3 q = vp * vec3(1.1, .55, 1.1); float t = time; vec3 g = vec3(cos(q.x * 1.7 + 2. * sin(q.y * 1.1 + t * 1.3)), .5 * cos(q.y * 2.3 + t * 1.9 + q.x), cos(q.z * 1.9 + 2. * sin(q.y * 1.3 + t * 1.1 + q.x)));
+    vec3 n = normalize(N + (g - N * dot(g, N)) * .16); vec3 R = reflect(-V, n); float fr = .05 + .75 * pow(1. - max(dot(n, V), 0.), 4.);
+    vec3 env = R.y > 0. ? mix(vec3(.78, .74, .68), vec3(.3, .42, .6), smoothstep(0., .8, R.y)) : mix(vec3(.55, .43, .3), vec3(.2, .15, .1), smoothstep(0., .7, -R.y));
+    float sp = max(dot(R, L), 0.); col = c * (.4 + d) + env * fr + vec3(1., .93, .82) * (pow(sp, 90.) * 1.1 + pow(sp, 12.) * .1); }
+  if (int(vm.x + .5) == ${M.GOLD} && vm.z > 128.) { vec3 R = reflect(-V, N); col += mix(vec3(.2, .17, .13), vec3(.5, .56, .64), smoothstep(-.3, .8, R.y)) * .2 + vec3(1., .95, .87) * pow(max(dot(reflect(-L, N), V), 0.), 18.) * .4; } /* dark metal's sheen */
+  else if (int(vm.x + .5) == ${M.GOLD}) col += vec3(1., .85, .5) * pow(max(dot(reflect(-L, N), V), 0.), 24.) * .5;
   if (int(vm.x + .5) == ${M.MARBLE} && vm.z > 90. && vm.z < 110. && vm.y > 128.) { vec3 R = reflect(-V, N); col += mix(vec3(.25, .27, .3), vec3(.55, .65, .8), clamp(R.y * .5 + .5, 0., 1.)) * .35 + vec3(1., .95, .85) * pow(max(dot(reflect(-L, N), V), 0.), 60.) * .6; } /* its polish: sky and sun mirrored */
   if (mode != 2 && dot(clip.xyz, clip.xyz) > .5 && cd > -.06) col = vec3(1., .45, .1); /* our cut edge: orange */
   o = vec4(pow(col, vec3(.95)), 1.); }`;
 function sh(t, s) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
 const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog);
-const U = (n) => gl.getUniformLocation(prog, n), uVP = U('VP'), uEye = U('eye'), uBacks = U('backs'), uMode = U('mode'), uClip = U('clip');
+const U = (n) => gl.getUniformLocation(prog, n), uVP = U('VP'), uEye = U('eye'), uBacks = U('backs'), uMode = U('mode'), uClip = U('clip'), uTime = U('time');
 
 // ---- the kit's own mesh, for comparing in 3D (tools/kitlab/kit_mesh.py exports it to reference/kb3d/mesh/, local only:
 // it is read here at run time and never written into the page or the project)
@@ -101,7 +112,7 @@ async function kitLoad() {
   else { const bx = P[0].e.box; c = [(bx[0][0] + bx[1][0]) / 2, (bx[0][1] + bx[1][1]) / 2]; o = [(cur.lo[0] + cur.hi[0]) / 2, -bx[0][2] * S, (cur.lo[2] + cur.hi[2]) / 2]; }
   const nt = P.reduce((s, q) => s + q.e.tris, 0), buf = new ArrayBuffer(nt * 3 * 24), f = new Float32Array(buf), sb = new Int8Array(buf), u8 = new Uint8Array(buf);
   let v = 0;
-  for (const q of P) { const col = q.e.mats.map(kitColour);
+  for (const q of P) { const col = q.e.cols || q.e.mats.map(kitColour); /* (cols: a loose piece's own colours, glb_ref.py) */
     for (let t = 0; t < q.e.tris; t++) { const A = [], cc = col[q.mat[t]] || [.7, .7, .7];
       for (const k of [0, 2, 1]) { /* (the mirror in x would turn the faces inside out) */ const x = q.pos[t * 9 + k * 3], y = q.pos[t * 9 + k * 3 + 1], z = q.pos[t * 9 + k * 3 + 2]; A.push([-(x - c[0]) * S + o[0], z * S + o[1], (y - c[1]) * S + o[2]]); }
       const nn = vnorm(vcross([A[1][0] - A[0][0], A[1][1] - A[0][1], A[1][2] - A[0][2]], [A[2][0] - A[0][0], A[2][1] - A[0][1], A[2][2] - A[0][2]]));
@@ -165,6 +176,48 @@ function upload(mesh) {
   cur = { vao, vb, ib, eb, n: mesh.ib.length, nl: ln.length, nv: mesh.nv, lo, hi, f, idx: mesh.ib }; secKey = '';
 }
 
+// words circling a model (its `sigils`, a list of rings: centre `at`, radius r, half height h; hand: a hand's ring, as in
+// the scene (sigilAt, src/sh_scene.js): its own words, turning the other way), each letter a glowing sign that comes and
+// goes, with sparks rising among them. Two triangles a sign, all placed in the vertex shader
+const SG = { P: 14, W: 8, N: 12, SP: 90 };
+const svs = `#version 300 es
+layout(location=0) in vec4 a; layout(location=1) in vec4 b; /* a: corner, word slot, place in it; b: word length, sign, word, spark */
+uniform mat4 VP; uniform float time; uniform vec3 at, right, up; uniform vec2 rh; uniform float hand; out vec3 uv; out float al;
+float h(float x) { return fract(sin(x * 127.1 + 11.7) * 43758.5453); }
+void main() { float k = a.z + (hand > .5 && at.x > 0. ? 40. : 0.), i = a.w, m = rh.x / 27., z = hand > .5 ? 1.04 : 1., turn = hand > .5 ? -.24 : .15, sg = sign(turn);
+  if (b.w > .5) { float P = 5. + 4. * h(k), t = time / P + h(k + .3), u = fract(t), s = k + 31. * floor(t), w = h(s) * 6.2832, r = rh.x * (.5 + .7 * h(s + .1));
+    vec3 c = at + vec3(cos(w + u * sg) * r, (h(s + .2) * 2. - 1.2) * rh.y + u * rh.y * .88, sin(w + u * sg) * r); al = .9 * smoothstep(0., .15, u) * smoothstep(1., .5, u); uv = vec3(a.xy, -1.); gl_Position = VP * vec4(c + (right * a.x + up * a.y) * .28 * sqrt(z), 1.); return; }
+  float t = time / ${SG.P}. + a.z / (hand > .5 ? 6. : ${SG.W}.), u = fract(t) * ${SG.P}., s = k + 17. * floor(t), n = b.x, j = s * 3.1 + i * 7.7;
+  /* each word on a ring of its own round the bell, tipped a little, its letters strung along the curve and turning with it */
+  float lv = fract(k * .618 + h(s + .7) * .1), r = rh.x + (7. * lv + 3. * h(s + .4)) * m, sz = 2.7 * z * (.75 + .55 * h(j)), w = k * 2.4 + floor(t) * .9 + time * turn - (i - (n - 1.) * .5 + (h(j + .2) - .5) * .5) * 7.4 * z / r, tl = h(s + .5) * 6.2832;
+  vec3 c = at + vec3(cos(w) * r, (lv * 2. - 1.) * rh.y + ((h(j + .4) - .5) * 7. + sin(w + tl) * 5. + sin(time * .5 + j) * .6) * m, sin(w) * r);
+  vec3 tg = vec3(sin(w), 0., -cos(w)); vec3 rt = normalize(tg * (dot(tg, right) < 0. ? -1. : 1.) + right * .45); /* it lies along the ring, never quite edge-on */
+  float in0 = i * .22 + h(j + .6) * .5; al = smoothstep(in0, in0 + 1.3, u) * (1. - smoothstep(${SG.P}. - 4.6 + in0 * .8, ${SG.P}. - 3. + in0 * .8, u));
+  float q = (h(j + .8) - .5) * .6 + .12 * sin(time * .7 + j); vec2 e = mat2(cos(q), sin(q), -sin(q), cos(q)) * a.xy * sz; uv = vec3(a.xy, b.y); gl_Position = VP * vec4(c + rt * e.x + up * e.y, 1.); }`;
+const sfs = `#version 300 es
+precision highp float; in vec3 uv; in float al; uniform sampler2D sg; out vec4 o;
+void main() { if (uv.z < -.5) { float d = max(0., 1. - length(uv.xy)); o = vec4(vec3(1., .8, .45) * d * al, d * al * .6); return; }
+  vec2 q = vec2((uv.x * .5 + .5 + floor(uv.z + .5)) / ${SG.N}., .5 - uv.y * .5); vec2 s = texture(sg, q).rg; float core = smoothstep(.34, .62, s.r), glow = s.g;
+  o = vec4((vec3(1., .8, .46) * core + vec3(1., .55, .16) * glow * .55 * (1. - core)) * al, (core * .95 + glow * .3 * (1. - core)) * al); }`;
+const sprog = gl.createProgram(); gl.attachShader(sprog, sh(gl.VERTEX_SHADER, svs)); gl.attachShader(sprog, sh(gl.FRAGMENT_SHADER, sfs)); gl.linkProgram(sprog); if (!gl.getProgramParameter(sprog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(sprog));
+const SU = (n) => gl.getUniformLocation(sprog, n); let sgVao = null, sgTex = null, sgN = 0, sgN0 = 0;
+function sigilsInit() {
+  const by = Uint8Array.from(atob(SIGIL_BITS), (c) => c.charCodeAt(0)), W = 64 * SG.N, px = new Float32Array(W * 64); for (let g = 0; g < SG.N; g++) for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) px[y * W + g * 64 + x] = by[g * 512 + y * 8 + (x >> 3)] >> (7 - (x & 7)) & 1;
+  const blur = (s, r) => { let a = s; for (const [dx, dy] of [[1, 0], [0, 1], [1, 0], [0, 1]]) { const o = new Float32Array(a.length); for (let y = 0; y < 64; y++) for (let x = 0; x < W; x++) { let v = 0; const g = x >> 6; for (let k = -r; k <= r; k++) { const X = x + k * dx, Y = y + k * dy; if (X >> 6 === g && Y >= 0 && Y < 64) v += a[Y * W + X]; } o[y * W + x] = v / (2 * r + 1); } a = o; } return a; };
+  const A = blur(px, 1), B = blur(px, 4), T = new Uint8Array(W * 64 * 2); for (let i = 0; i < A.length; i++) { T[i * 2] = A[i] * 255; T[i * 2 + 1] = min(1, B[i] * 1.3) * 255; }
+  for (let g = 0; g < SG.N; g++) for (let i = 0; i < 64; i++) for (const [x, y] of [[0, i], [63, i], [i, 0], [i, 63]]) { const q = (y * W + g * 64 + x) * 2; T[q] = T[q + 1] = 0; }
+  sgTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sgTex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, W, 64, 0, gl.RG, gl.UNSIGNED_BYTE, T); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LOD, 3);
+  const v = [], quad = (...r) => { for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) v.push(x, y, ...r); };
+  for (const [k0, nw, ns] of [[0, SG.W, SG.SP], [16, 6, 24]]) { sgN0 = v.length / 8; for (let k = k0; k < k0 + nw; k++) { const w = SIGIL_WORDS[k % SIGIL_WORDS.length]; [...w].forEach((c, i) => quad(k, i, w.length, SIGIL_LETTERS.indexOf(c), k % SIGIL_WORDS.length, 0)); } for (let k = k0; k < k0 + ns; k++) quad(k, 0, 0, 0, 0, 1); } // (the bell's, then a hand's)
+  sgN = v.length / 8; sgVao = gl.createVertexArray(); gl.bindVertexArray(sgVao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  for (const l of [0, 1]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, l * 16); } gl.bindVertexArray(null); }
+function drawSigils(rings, VP, eye, time) {
+  if (!sgVao) sigilsInit(); const f = vnorm([cam.tgt[0] - eye[0], cam.tgt[1] - eye[1], cam.tgt[2] - eye[2]]), r = vnorm(vcross(f, abs(f[1]) > 0.999 ? [0, 0, 1] : [0, 1, 0])), u = vcross(r, f);
+  gl.useProgram(sprog); gl.uniformMatrix4fv(SU('VP'), false, VP); gl.uniform1f(SU('time'), time); gl.uniform3fv(SU('right'), r); gl.uniform3fv(SU('up'), u); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sgTex); gl.uniform1i(SU('sg'), 0);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(sgVao);
+  for (const s of rings) { gl.uniform3fv(SU('at'), s.at); gl.uniform2f(SU('rh'), s.r, s.h); gl.uniform1f(SU('hand'), s.hand ? 1 : 0); gl.drawArrays(gl.TRIANGLES, s.hand ? sgN0 : 0, s.hand ? sgN - sgN0 : sgN0); }
+  gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.BLEND); gl.useProgram(prog); }
+
 // camera: orbit around a target, perspective or orthographic
 const cam = { tgt: [0, 0, 0], yaw: 0.6, pit: 0.35, dist: 50, ortho: false, oscale: 50, fovY: 2 * Math.atan(13.5 / 35) };
 const camEye = () => { const cp = cos(cam.pit); return [cam.tgt[0] + cam.dist * cp * sin(cam.yaw), cam.tgt[1] + cam.dist * sin(cam.pit), cam.tgt[2] - cam.dist * cp * cos(cam.yaw)]; };
@@ -190,15 +243,15 @@ function groundAt(y, s) {
   gl.bindVertexArray(null);
 }
 
-let dirty = true;
+let dirty = true, clock = null; // (clock: a fixed time, for photos)
 function draw() {
-  if (!dirty) return; dirty = false;
+  if (!dirty && !(model && model.live)) return; const moved = dirty; dirty = false; const time = clock === null ? performance.now() / 1000 % 3600 : clock;
   const w = canvas.clientWidth * devicePixelRatio | 0, h = canvas.clientHeight * devicePixelRatio | 0; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   gl.viewport(0, 0, w, h); gl.clearColor(.62, .69, .78, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
   if (!cur) return;
   const { VP, eye } = matrices(w / h), clip = cutPlane(), km0 = +$('kitMode').value, km = model && !model.build ? (km0 === 2 ? 2 : 3) : km0, band = $('cutProfile').checked && clip[0] + clip[1] + clip[2] !== 0;
   if (band) { gl.clearColor(.1, .09, .08, 1); gl.clear(gl.COLOR_BUFFER_BIT); drawSection(VP, clip, w, h, km); info(); return; }
-  gl.useProgram(prog); gl.uniform4fv(uClip, clip); gl.uniformMatrix4fv(uVP, false, VP); gl.uniform3fv(uEye, eye); gl.uniform1i(uBacks, $('backs').checked ? 1 : 0); gl.uniform1i(uMode, 0);
+  gl.useProgram(prog); gl.uniform4fv(uClip, clip); gl.uniformMatrix4fv(uVP, false, VP); gl.uniform3fv(uEye, eye); gl.uniform1i(uBacks, $('backs').checked ? 1 : 0); gl.uniform1i(uMode, 0); gl.uniform1f(uTime, time);
   if ($('ground').checked) { const s = hypot(cur.hi[0] - cur.lo[0], cur.hi[2] - cur.lo[2]) * 3 + 20; groundAt(-0.02, s); gl.bindVertexArray(gvao); gl.uniform1i(uBacks, 0); gl.uniform1i(uMode, 2); gl.drawArrays(gl.TRIANGLE_FAN, 0, 4); gl.uniform1i(uMode, 0); gl.uniform1i(uBacks, $('backs').checked ? 1 : 0); }
   // front faces first, then back faces pushed a little away in depth: a back face shows (magenta) only where no front
   // face covers it, i.e. a real hole, not a thin plate's far side winning a depth tie from afar (the game culls back
@@ -217,8 +270,8 @@ function draw() {
     gl.useProgram(prog); gl.bindVertexArray(cur.vao); }
   gl.enable(gl.DEPTH_TEST);
   if ($('wire').checked && cur.n) { gl.uniform1i(uMode, 1); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, cur.eb); gl.drawElements(gl.LINES, cur.nl, gl.UNSIGNED_INT, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, cur.ib); gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); }
-  gl.bindVertexArray(null);
-  info();
+  gl.bindVertexArray(null); if (model && model.sigils && km !== 3) drawSigils(model.sigils, VP, eye, time);
+  if (moved) info();
 }
 const loop = () => { draw(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
 const redraw = () => { dirty = true; };
@@ -316,7 +369,7 @@ function pick(m) {
   if (m.scene) { cur = null; kitFree(); fr.src = '../../../dev.html'; $('info').textContent = 'Cena principal (dev.html, feita de source/src a cada mudança) · F: voo · B: voo com medição de desempenho'; return; }
   if (fr.getAttribute('src')) fr.removeAttribute('src');
   if (!m.build) { // a kit building with no model yet: its photos, size and parts
-    cur = null; $('noModel').style.display = 'flex'; $('ourTag').textContent = (m.archived ? 'Kit em 3D · nosso modelo em localhost:8130/acervo · ' : 'Kit em 3D · ainda sem o nosso modelo · ') + m.name; const a = m.kitInfo, k = (x) => (x * KIT_SCALE).toFixed(0), RL = { high: 'alta', medium: 'média', low: 'baixa' };
+    cur = null; $('noModel').style.display = 'flex'; $('ourTag').textContent = (m.archived ? 'Kit em 3D · nosso modelo em localhost:8130/acervo · ' : 'Kit em 3D · ainda sem o nosso modelo · ') + m.name; const a = m.kitInfo, k = (x) => (x * KIT_SCALE).toFixed(m.loose ? 2 : 0), RL = { high: 'alta', medium: 'média', low: 'baixa' };
     $('noModel').textContent = `${m.name}\n${m.archived ? 'já medido: o nosso modelo está em localhost:8130/acervo' : 'ainda sem modelo procedural'}\n\nkit ×${KIT_SCALE}: ${k(a.dims[0])} × ${k(a.dims[2])} × ${k(a.dims[1])} m (largura × altura × profundidade)\n${a.parts} peças · relevância: ${RL[a.rel] || '—'}`;
     $('info').innerHTML = `<b>${m.name}</b> (${m.kit}) · kit ×${KIT_SCALE}: <b>${k(a.dims[0])} × ${k(a.dims[2])} × ${k(a.dims[1])} m</b> · ${a.parts} peças · ${a.tris.toLocaleString()} triângulos no kit\npeças: ${[...new Set(a.names.map((n) => n.replace(/[A-Z]$/, '')))].join(', ')}`;
     setView(['front', 'top'].includes(view) ? view : 'az045'); redraw(); kitFree(); kitLoad(); return; // (the kit stands in for ours: built afresh)
@@ -332,13 +385,13 @@ function pick(m) {
 let openP = null; try { openP = localStorage.kitlabOpen || null; } catch {}
 function listModels() {
   const K = MODELS.some((m) => m.archived) ? 'Falta criar · ' : 'Kit · '; // (the archive's page lists made and unmade together)
-  const G = { scene: 'Cena de referência', complex: 'Complexo da pirâmide · no jogo', large: K + 'prédios grandes', medium: K + 'prédios médios', small: K + 'prédios pequenos', archived: 'Já medidos · no acervo, fora da cena' }, RL = { high: 'alta', medium: 'média', low: 'baixa' }; let h = '', g = '';
+  const G = { scene: 'Cena de referência', loose: 'Peças avulsas · a desenhar', complex: 'Complexo da pirâmide · no jogo', large: K + 'prédios grandes', medium: K + 'prédios médios', small: K + 'prédios pequenos', archived: 'Já medidos · no acervo, fora da cena' }, RL = { high: 'alta', medium: 'média', low: 'baixa' }; let h = '', g = '';
   for (const m of MODELS) {
     if (m.parent && m.parent !== openP) continue;
     if (m.group !== g) { g = m.group; h += `<h3>${G[g] || g} (${MODELS.filter((c) => c.group === g && !c.parent && !c.scene).length || 1})</h3>`; }
     const r = m.kitInfo && m.kitInfo.rel, tag = r ? `<span class="tag ${r}">${RL[r]}</span>` : '';
     const kids = MODELS.filter((c) => c.parent === m.id).length, fold = kids ? `<span class="fold">${openP === m.id ? '▾' : '▸'} ${kids} peças</span>` : '';
-    const sub = m.scene ? 'a página real, com todos os elementos' : m.kitInfo ? `${(m.kitInfo.dims[0] * KIT_SCALE).toFixed(0)} × ${(m.kitInfo.dims[1] * KIT_SCALE).toFixed(0)} m · ${m.kitInfo.parts} peças` : m.kit ? 'kit: ' + m.kit : 'sem peça no kit';
+    const sub = m.scene ? 'a página real, com todos os elementos' : m.kitInfo ? m.loose ? `${m.kitInfo.dims.map((x) => (x * KIT_SCALE).toFixed(2)).join(' × ')} m` : `${(m.kitInfo.dims[0] * KIT_SCALE).toFixed(0)} × ${(m.kitInfo.dims[1] * KIT_SCALE).toFixed(0)} m · ${m.kitInfo.parts} peças` : m.kit ? 'kit: ' + m.kit : 'sem peça no kit';
     h += `<button data-id="${m.id}" class="${m.build ? '' : 'todo'}${m.parent ? ' child' : ''}${model && model.id === m.id ? ' on' : ''}">${tag}${fold}${m.name}<small>${sub}</small></button>`;
   }
   $('models').innerHTML = h;
@@ -412,7 +465,7 @@ function sectionSegs(ax, v) { const n = [0, 0, 0]; n['xyz'.indexOf(ax)] = 1; con
   const ours = cur && cur.n ? seg((t, P) => { for (let k = 0; k < 3; k++) { const i = cur.idx[t * 3 + k] * 5; P[k][0] = cur.f[i]; P[k][1] = cur.f[i + 1]; P[k][2] = cur.f[i + 2]; } }, cur.idx.length / 3) : [];
   const kit = kitGPU ? seg((t, P) => { for (let k = 0; k < 3; k++) { const i = (t * 3 + k) * 6; P[k][0] = kitGPU.f[i]; P[k][1] = kitGPU.f[i + 1]; P[k][2] = kitGPU.f[i + 2]; } }, kitGPU.n / 3) : [];
   return { ours, kit, lo: cur && cur.lo, hi: cur && cur.hi }; }
-window.__kitlab = { sections: sectionSegs, cutAt: (ax, v) => { const k = 'xyz'.indexOf(ax), lo = cur.lo[k] - 2, hi = cur.hi[k] + 2; $('cutAxis').value = ax; $('cutPos').value = (v - lo) / (hi - lo) * 1000; cutSign = 1; $('cutLook').onclick(); }, bounds: () => cur && [cur.lo, cur.hi, cur.n, kitGPU && kitGPU.n, $("kitInfo").textContent], kit: async (m) => { $('kitMode').value = String(m); await kitLoad(); redraw(); return $('kitInfo').textContent; }, profile: (on) => { $('cutProfile').checked = !!on; redraw(); }, cut: (ax, f, s = 1) => { $('cutAxis').value = ax; $('cutPos').value = f * 1000; cutSign = s; redraw(); return $('cutVal').textContent; }, cutLook: () => $('cutLook').onclick(),
+window.__kitlab = { build: (id, l) => MODELS.find((m) => m.id === id).build(l), clock: (t) => { clock = t; redraw(); }, sections: sectionSegs, cutAt: (ax, v) => { const k = 'xyz'.indexOf(ax), lo = cur.lo[k] - 2, hi = cur.hi[k] + 2; $('cutAxis').value = ax; $('cutPos').value = (v - lo) / (hi - lo) * 1000; cutSign = 1; $('cutLook').onclick(); }, bounds: () => cur && [cur.lo, cur.hi, cur.n, kitGPU && kitGPU.n, $("kitInfo").textContent], kit: async (m) => { $('kitMode').value = String(m); await kitLoad(); redraw(); return $('kitInfo').textContent; }, profile: (on) => { $('cutProfile').checked = !!on; redraw(); }, cut: (ax, f, s = 1) => { $('cutAxis').value = ax; $('cutPos').value = f * 1000; cutSign = s; redraw(); return $('cutVal').textContent; }, cutLook: () => $('cutLook').onclick(),
   pick: (id) => pick(MODELS.find((m) => m.id === id)), build: (id, l = 0) => MODELS.find((m) => m.id === id).build(l), /* (for the audits: a model's mesh) */ setView, look, photo: (f) => { refreshRef(f); $('refSel').value = f; pickRef(f); return !!REFS.get(f); }, models: MODELS.map((m) => m.id) };
 
 let start = null; try { start = MODELS.find((m) => m.id === localStorage.kitlabModel); } catch {}

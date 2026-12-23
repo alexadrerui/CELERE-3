@@ -1,5 +1,5 @@
 // the world: which meshes exist and where every instance stands
-const K = { SOLID: 0, LEAF: 1, CRYSTAL: 2, GLASS: 3, WATER: 4, CASCADE: 5 };
+const K = { SOLID: 0, LEAF: 1, CRYSTAL: 2, GLASS: 3, WATER: 4, CASCADE: 5, SIGIL: 6 };
 // flags: not in the camera cascade / mirror / any shadow map / baked shadows (moving things); never culled; drawn
 // last (ground); thin crystal, drawn after the solid crystals so they show through
 const NO_NEAR = 1, NO_MIRROR = 2, NO_SHADOW = 4, NO_BAKE = 8, ALWAYS = 16, DRAW_LAST = 32, THIN = 64;

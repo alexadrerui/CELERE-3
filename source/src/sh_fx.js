@@ -11,6 +11,7 @@ const W_FX = W_SCENE_VS + /*wgsl*/`
 @group(1) @binding(8) var tSh3: texture_depth_2d;
 @group(1) @binding(9) var tWater: texture_2d<f32>;
 @group(1) @binding(10) var sCmp: sampler_comparison;
+@group(1) @binding(11) var tSigil: texture_2d<f32>; // the words' signs: r sharp, g blurred
 ` + W_SKY + W_SHADOWLIB + W_SHADE + /*wgsl*/`
 fn viewZ(uv: vec2f) -> f32 { return view.fwd.w / max(textureLoad(tDepth, vec2i(clamp(uv, vec2f(0.), vec2f(.9999)) * view.res.xy), 0), 1e-7); }
 fn worldAt(uv: vec2f, z: f32) -> vec3f { let ndc = uv * vec2f(2., -2.) + vec2f(-1., 1.) - view.jit.xy; return view.cam.xyz + (view.fwd.xyz + view.right.xyz * ndc.x * view.right.w + view.up.xyz * ndc.y * view.up.w) * z; }
@@ -336,6 +337,15 @@ fn behind(pe: vec3f, d: vec3f, zf: f32, disp: f32, far: f32) -> vec3f {
   bg += view.sunc.rgb * (.03 + .1 * veil) * pow(sat(dot(rd, L)), 5.) * (.4 + .6 * sh);
   col += bg * (1. - F);
   return FO(vec4f(aerial(col, view.cam.xyz, rd, dist), 1.));
+}
+// the words' signs: a hot gold stroke in an orange glow; sparks are soft dots
+@fragment fn fsSigil(i: VO) -> FO {
+  let sp = i.uv.z > 100.; let toC = view.cam.xyz - i.wp; let dist = length(toC);
+  let uv = vec2f((clamp(i.uv.x * .5 + .5, .01, .99) + floor(i.uv.z + .5)) / 12., .5 - i.uv.y * .5); let s = textureSample(tSigil, sLin, uv).rg;
+  let core = select(ss(.34, .62, s.r), sat(1. - length(i.uv.xy)), sp); let glow = select(s.g, 0., sp) * (1. - core);
+  let al = sat(core * .95 + glow * .3) * i.ao; if (al < .004) { discard; }
+  let col = (vec3f(1., .5, .1) * core * .37 + vec3f(1., .3, .04) * glow * .22) * view.sunc.g * i.ao;
+  return FO(vec4f(aerial(col / al, view.cam.xyz, -toC / dist, dist) * al, al));
 }
 // thin glass (domes): mirror at grazing angles, clear face-on
 @fragment fn fsGlass(i: VO) -> FO {

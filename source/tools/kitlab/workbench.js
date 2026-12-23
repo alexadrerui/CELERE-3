@@ -51,6 +51,17 @@ const MODELS = [ // group 'complex': the pyramid complex, in the scene
 ];
 for (const m of MODELS) if (!m.scene) { m.group = 'complex'; if (m.id !== 'complex') m.parent = 'complex'; } // (its parts fold under the complex)
 
+// ---- the horned bell and its support (src/meshes.js), over the pyramid's head
+// loose pieces to draw, not from the kit: a .glb brought in by tools/kitlab/glb_ref.py (its mesh and photos stay local, in
+// reference/kb3d/). The Lab enlarges references x2.4, so their sizes here are the file's / 2.4
+MODELS.splice(1, 0, { id: 'ankhbell', name: 'Sino dos chifres e ankhs', kit: 'AnkhHornedBell', kitAsset: 'AnkhHornedBell', group: 'complex', parent: 'complex', loose: true, refs: 'renders', kitXform: { c: [0, 0], o: [0, 0.952, 0] },
+  kitInfo: { dims: [1.343, 1.337, 1.903].map((v) => v / 2.4), parts: 1, names: ['Model'], tris: 1313346, rel: '' }, build: (l) => meshHornedBell(l) });
+
+const LAB_UP = -58; // (the Lab hides what is under y = 0: only the pyramid's head is shown)
+function kitBellSupport(lod) { const mb = new MB(1 << 17), b = meshHornedBell(lod); mb.add(meshPyramidCased(), 0, LAB_UP, 0); mb.add(meshSlimeArms(lod), 0, LAB_UP, 0); mb.add(b, 0, BELL_Y + LAB_UP, 0, 0, BELL_K); return mb.build(); }
+MODELS.splice(2, 0, { id: 'bellsupport', name: 'Suporte do sino · mãos de lodo', kit: '', group: 'complex', parent: 'complex', loose: true, live: true, sigils: [{ at: [0, 134 + LAB_UP, 0], r: 27, h: 25 }, ...SLIME_ARMS.map((a) => ({ at: [a.side * (61.5 + a.out + 6 * sin(a.tilt * DEG)), a.wrist + 6 + LAB_UP, 0], r: 17, h: 11, hand: true }))], build: kitBellSupport },
+  { id: 'slime', name: 'Só o lodo', kit: '', group: 'complex', parent: 'complex', loose: true, live: true, build: (l) => { const mb = new MB(1 << 16); mb.add(meshSlimeArms(l), 0, LAB_UP, 0); return mb.build(); } });
+
 // the kit's other buildings: what is still to be made, by size and relevance (its photos, size and parts, until it has a
 // model), then those already measured, whose models are in the local archive (/acervo) and not in the scene yet
 const KIT_PT = { BldgLgTempleOfAnubis_A: 'Templo de Anúbis', BldgLgPyramidConstruction_A: 'Pirâmide em construção', BldgLgObelisk_A: 'Grande obelisco',

@@ -1,6 +1,6 @@
 // shaders 2/4: instancing, GPU culling, materials (G-buffer) and shadow casters
 // material ids, shared by mesh generators and shaders
-const M = { MARBLE: 0, PAVE: 1, PLASTER: 2, GOLD: 3, QUAY: 4, FLOOR: 5, WINDOW: 6, BARK: 7, ALLOY: 8, TRIM: 9, TERRAIN: 10, CORE: 11, TERRACE: 12, GROUND: 13, STEP: 14, ROCK: 15, FALL: 16, SEA: 17, LEAF: 32 };
+const M = { MARBLE: 0, PAVE: 1, PLASTER: 2, GOLD: 3, QUAY: 4, FLOOR: 5, WINDOW: 6, BARK: 7, ALLOY: 8, TRIM: 9, TERRAIN: 10, CORE: 11, TERRACE: 12, GROUND: 13, STEP: 14, ROCK: 15, FALL: 16, SEA: 17, SLIME: 18, SIGIL: 19, LEAF: 32 };
 // leaf atlas tiles (material = M.LEAF + tile): crowns, then vines (TRAIL fringe, VLEAF / VBLOSSOM carpets)
 const LT = { OLIVE: 0, BROAD: 1, PINE: 2, CYPRESS: 3, BLOSSOM: 4, HYDRANGEA: 5, TRAIL: 6, LAVENDER: 7, VLEAF: 8, VBLOSSOM: 9, FROND: 10 };
 
@@ -78,6 +78,29 @@ fn seaWave(p: vec2f, fade: vec4f) -> vec3f {
   for (var k = 0; k < 4; k++) { let w = SEAW[k]; let ph = dot(w.xy, p) - w.w * t; let a = w.z * fade[k] * calm; o += vec3f(a * sin(ph), w.xy * (a * cos(ph))); }
   return o;
 }
+// the bell over the far pyramid hangs by its ring and swings a little (still while baking shadows); the ring gives with it
+fn bellShift() -> vec3f { let t = view.cam.w; return vec3f(.15 * sin(t * .43 + 1.), .1 * sin(t * 1.02), .45 * sin(t * .51 - .5)) * view.misc.w; }
+// the words circling the bell (meshSigils): each on a ring of its own, tipped a little, its letters strung along the curve,
+// turning with it, coming and going one by one; sparks rise among them. xyz: the card's corner, w: how much it shows
+fn sgH(x: f32) -> f32 { return fract(sin(x * 127.1 + 11.7) * 43758.5453); }
+fn sigilAt(at: vec3f, c2: vec2f, i: f32, k0: f32, n: f32, spark: bool) -> vec4f {
+  // the ring: radius, half height, share of the bell's size, letters' size, turn (rad/s; the hands' against the bell's)
+  let hand = k0 >= 16.; let R = select(27., 17., hand); let H = select(25., 11., hand); let m = R / 27.; let z = select(1., 1.04, hand); let turn = select(.15, -.24, hand);
+  let k = k0 + select(0., 40., hand && at.x > 0.); // the two hands differ
+  let tm = view.cam.w; let right = view.right.xyz; let up = view.up.xyz;
+  if (spark) {
+    let P = 5. + 4. * sgH(k); let t = tm / P + sgH(k + .3); let u = fract(t); let s = k + 31. * floor(t); let w = sgH(s) * 6.2832; let r = R * (.5 + .7 * sgH(s + .1));
+    let c = at + vec3f(cos(w + u * sign(turn)) * r, (sgH(s + .2) * 2. - 1.2) * H + u * H * .88, sin(w + u * sign(turn)) * r); return vec4f(c + (right * c2.x + up * c2.y) * .28 * sqrt(z), .9 * ss(0., .15, u) * (1. - ss(.5, 1., u)));
+  }
+  let t = tm / 14. + k0 / select(8., 6., hand); let u = fract(t) * 14.; let s = k + 17. * floor(t); let j = s * 3.1 + i * 7.7;
+  let lv = fract(k * .618 + sgH(s + .7) * .1); let r = R + (7. * lv + 3. * sgH(s + .4)) * m; let sz = 2.7 * z * (.75 + .55 * sgH(j));
+  let w = k * 2.4 + floor(t) * .9 + tm * turn - (i - (n - 1.) * .5 + (sgH(j + .2) - .5) * .5) * 7.4 * z / r;
+  let c = at + vec3f(cos(w) * r, (lv * 2. - 1.) * H + ((sgH(j + .4) - .5) * 7. + sin(w + sgH(s + .5) * 6.2832) * 5. + sin(tm * .5 + j) * .6) * m, sin(w) * r);
+  let tg = vec3f(sin(w), 0., -cos(w)); let rt = normalize(tg * select(1., -1., dot(tg, right) < 0.) + right * .45); // along the ring, never quite edge-on
+  let i0 = i * .22 + sgH(j + .6) * .5; let q = (sgH(j + .8) - .5) * .6 + .12 * sin(tm * .7 + j);
+  let e = vec2f(c2.x * cos(q) - c2.y * sin(q), c2.x * sin(q) + c2.y * cos(q)) * sz;
+  return vec4f(c + rt * e.x + up * e.y, ss(i0, i0 + 1.3, u) * (1. - ss(9.4 + i0 * .8, 11. + i0 * .8, u)));
+}
 fn transform(v: VI) -> VO {
   let e = vis[v.ii]; let it = inst[e & 0xffffffu];
   let mat = u32(v.ext.x * 255. + .5);
@@ -89,12 +112,24 @@ fn transform(v: VI) -> VO {
     let ph = org.x * .37 + org.z * .61; let t = view.cam.w * view.misc.w; let h = (t * .11 + ph) * .5;
     org.y += .85 + .5 * sin(t * .8 + ph) * view.misc.w; q = qmul(q, vec4f(0., sin(h), 0., cos(h)));
   }
+  if (mat == 3u && (it.tint >> 24u) == 254u) {
+    let t = view.cam.w; let a = vec2f(.013 * sin(t * .51), .006 * sin(t * .43 + 1.)) * view.misc.w; let w = normalize(vec4f(a.x, 0., a.y, 1.)); // half angles: 1.5 and .7 degrees
+    let ring = vec3f(0., 1.5665 * it.p.w, 0.); q = qmul(w, q); org += ring + bellShift() - qrot(w, ring);
+  }
   var wp = org + qrot(q, lp);
   if (mat == 17u) {
     // the sea's rings follow the camera; each train fades where the rings get too coarse
     wp = vec3f(lp.x + view.lodc.x, 0., lp.z + view.lodc.z);
     wp.y = seaWave(wp.xz, clamp(vec4f(2.) - length(lp.xz) * ${((SEA_GROW - 1) * SEAK).toFixed(4)} * vec4f(.1765, .2857, .4615, .75), vec4f(0.), vec4f(1.))).x;
   }
+  var sgA = 0.;
+  if (mat == 18u) {
+    // slime: swellings creep down it (ea: how far it swells)
+    let t = view.cam.w * view.misc.w; let p = wp; let a = v.ext.y * 4.25; let nn = qrot(q, v.nrm.xyz);
+    wp += nn * min(.34 * a, .5) * (pow(.5 + .5 * sin(p.y * .75 + t * 1.5 + 2.2 * sin(p.x * .21 + p.z * .33)), 3.) + .5 * pow(.5 + .5 * sin(p.y * 1.7 + t * 2.6 + p.z * .6 - p.x * .4), 2.) - .45);
+    wp += bellShift() * v.ext.z; // the rope goes with the bell's ring
+  }
+  if (mat == 19u) { let g = sigilAt(org, v.pos.xy, v.pos.z, floor(v.ext.y * 255. + .5), floor(v.ext.z * 255. + .5), v.ext.w > .99); wp = g.xyz; sgA = g.w; }
   if (mat == 7u || mat == 11u || mat >= 32u) { wp += sway(wp, lp.y, v.ext.w, mat >= 32u); }
   var n = qrot(q, v.nrm.xyz / s);
   if (mat == 8u) {
@@ -105,6 +140,7 @@ fn transform(v: VI) -> VO {
   }
   var o: VO;
   o.clip = view.vp * vec4f(wp, 1.); o.wp = wp; o.n = n; o.uv = v.ext.yzw; o.ao = v.nrm.w;
+  if (mat == 19u) { o.uv = vec3f(v.pos.xy, v.ext.w * 255.); o.ao = sgA; }
   o.tint = unpack4x8unorm(it.tint); o.mi = vec2u(mat, e >> 24u); o.lp = v.pos; o.q = q; o.sc = vec4f(s, it.rad);
   // Low: LODs swap at mid-fade instead of dissolving; the hidden one collapses to a point here, so no fragment shader
   // needs a discard (phone GPUs only reject hidden fragments early for shaders that never discard)
@@ -497,7 +533,10 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     // electrum: veined and unevenly burnished, so it reads as metal (tone and sheen vary) without hard glints
     let G = tri(tNoiseA, p, dx, dy, w, .6); let G2 = tri(tNoiseA, p, dx, dy, w, 3.);
     o.alb = vec3f(.9, .62, .17) * (.9 + .25 * G.r) * mix(vec3f(1.), vec3f(.8, .6, .42), ss(.6, .85, G2.a) * .4); o.metal = .3; o.rough = .24 + .3 * G2.r; // gilding: a saturated warm base (~#C9962E), little sky in it (sky x gold reads olive) // warmer, more diffuse: gold from afar, no glints // electrum, part burnished, part matte: it also takes the sun diffusely, never reads dark
- o.inlay = .14; } // electrum: pale gold; // gold answers the pulse a little
+ o.inlay = .14; // electrum: pale gold; // gold answers the pulse a little
+    // (eb = DARKMETAL: burnished dark metal, near-black, a cool base against the warm sun, its sheen clouded by handling)
+    if (i.uv.y > .5) { o.alb = vec3f(.05, .055, .065) * (.8 + .4 * G.r) * (1. - .25 * ss(.6, .85, G2.a)); o.metal = .8; o.rough = .24 + .22 * G2.r; o.inlay = 0.; }
+  }
   else if (mat == 5u) {
     let g = p.xz / 1.5; let f = min(fract(g), 1. - fract(g)) * 1.5; let A = tri(tNoiseA, p, dx, dy, w, .31); let B = tri(tNoiseA, p, dx, dy, w, 1.7);
     // canal floor slabs barely differ, or their grid shows through the water
@@ -550,6 +589,11 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
   } else if (mat == 7u) {
     let s = vec3f(1., .22, 1.); let A = tri(tNoiseA, i.lp * s, dx * s, dy * s, w, 1.3); let B = tri(tNoiseA, p, dx, dy, w, 4.);
     o.alb = mix(vec3f(.13, .1, .075), vec3f(.3, .27, .22), A.r * A.r * 1.6) * (.6 + .7 * B.a) * (.5 + .5 * i.tint.g); o.rough = .9; o.nb = triN(i.lp * s, dx * s, dy * s, w, 2.2, true) * 1.4;
+  } else if (mat == 18u) {
+    // black slime: wet, a near mirror, ripples running down it (they flatten out before they alias)
+    let q = p * vec3f(1.1, .55, 1.1); let t = view.cam.w;
+    let g = vec3f(cos(q.x * 1.7 + 2. * sin(q.y * 1.1 + t * 1.3)), .5 * cos(q.y * 2.3 + t * 1.9 + q.x), cos(q.z * 1.9 + 2. * sin(q.y * 1.3 + t * 1.1 + q.x)));
+    o.alb = vec3f(.007, .0085, .012); o.metal = .75; o.rough = .12; o.nb = -(g - N * dot(g, N)) * .16 * sat(1. - fw / 1.2);
   } else if (mat == 8u) { o.alb = vec3f(.84, .86, .88); o.metal = 1.; o.rough = .2; }
   else if (mat == 11u) { o.alb = i.tint.rgb * i.tint.rgb * .22; o.rough = .9; o.trans = .2; } // cypress core, planter soil
   else if (mat == 12u) {
