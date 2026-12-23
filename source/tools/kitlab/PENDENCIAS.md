@@ -46,14 +46,16 @@ exportadas (LICOES, regra 15).
 # Revisão completa de 2026-12-22 (superfície medida nos dois sentidos, cena real x kit)
 
 **Andamento (2026-12-22):**
-- Muro, aba da pirâmide, folhas dos obeliscos, estandarte e terraço: aprovados, já em `src/`. O usuário ainda não decidiu se
-  usa o terraço: tudo o que é dele depende de `KP.terraceOn` (desligado, o muro fecha reto).
+- Muro, aba da pirâmide, folhas dos obeliscos, estandarte e terraço: aprovados, já em `src/`. Terraço desligado por decisão do
+  usuário (22/12): `KP.terraceOn: false`; tudo o que é dele, com as bandeiras e as tochas ao lado, depende dessa chave (desligado, o muro fecha reto).
 - `kitTools` (`src/meshes.js`): ferramentas comuns do terraço e da entrada (faces, sólidos, cornija varrida).
 - Entrada refeita: aprovada, já em `src/` (urnas, calçada e poste em `city.js`; `clipPyramid` apagado).
 - Pirâmide refeita: aprovada, já em `src/` (`meshPyramidCased`, `PYR_BASE`, `PYR_RUN`, `PYR_HALF`; a entrada acompanha a face por
   `PYR_HALF`). Granito preto mantido.
-- Obelisco: faces no mesmo plano no rodapé e uma fresta de poucos pixels na cornija.
-- Prévia na cena real: `python reference/kb3d/revisao_piramide/previa.py` (com terraço) e `previa.py sem` (sem ele).
+- Obeliscos medidos e refeitos: aprovados, já em `src/`: os de canto (`meshKitObelisk(lod)`: 20% do kit a mais de 25 cm antes, 0%
+  agora) e o do fim da calçada (`meshKitPost`, com o piso redondo; `meshKitCauseway` e `meshKitBeam` ajustados).
+- Falta medir o tempo de GPU dos obeliscos novos (a placa estava ocupada em 22/12): `scene_measure.mjs`.
+- Prévia na cena real: `python reference/kb3d/revisao_piramide/previa.py` (sem o terraço, como a cena) e `previa.py com` (com ele).
 
 Provas e números: `reference/kb3d/revisao_piramide/` (local). "Fora" = parte da superfície
 visível do kit sem a nossa a menos de 25 cm.

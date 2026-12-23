@@ -316,8 +316,8 @@ function pick(m) {
   if (m.scene) { cur = null; kitFree(); fr.src = '../../../dev.html'; $('info').textContent = 'Cena principal (dev.html, feita de source/src a cada mudança) · F: voo · B: voo com medição de desempenho'; return; }
   if (fr.getAttribute('src')) fr.removeAttribute('src');
   if (!m.build) { // a kit building with no model yet: its photos, size and parts
-    cur = null; $('noModel').style.display = 'flex'; $('ourTag').textContent = 'Nosso modelo · ' + m.name; const a = m.kitInfo, k = (x) => (x * KIT_SCALE).toFixed(0), RL = { high: 'alta', medium: 'média', low: 'baixa' };
-    $('noModel').textContent = `${m.name}\nainda sem modelo procedural\n\nkit ×${KIT_SCALE}: ${k(a.dims[0])} × ${k(a.dims[2])} × ${k(a.dims[1])} m (largura × altura × profundidade)\n${a.parts} peças · relevância: ${RL[a.rel] || '—'}`;
+    cur = null; $('noModel').style.display = 'flex'; $('ourTag').textContent = (m.archived ? 'Kit em 3D · nosso modelo em localhost:8130/acervo · ' : 'Kit em 3D · ainda sem o nosso modelo · ') + m.name; const a = m.kitInfo, k = (x) => (x * KIT_SCALE).toFixed(0), RL = { high: 'alta', medium: 'média', low: 'baixa' };
+    $('noModel').textContent = `${m.name}\n${m.archived ? 'já medido: o nosso modelo está em localhost:8130/acervo' : 'ainda sem modelo procedural'}\n\nkit ×${KIT_SCALE}: ${k(a.dims[0])} × ${k(a.dims[2])} × ${k(a.dims[1])} m (largura × altura × profundidade)\n${a.parts} peças · relevância: ${RL[a.rel] || '—'}`;
     $('info').innerHTML = `<b>${m.name}</b> (${m.kit}) · kit ×${KIT_SCALE}: <b>${k(a.dims[0])} × ${k(a.dims[2])} × ${k(a.dims[1])} m</b> · ${a.parts} peças · ${a.tris.toLocaleString()} triângulos no kit\npeças: ${[...new Set(a.names.map((n) => n.replace(/[A-Z]$/, '')))].join(', ')}`;
     setView(['front', 'top'].includes(view) ? view : 'az045'); redraw(); kitFree(); kitLoad(); return; // (the kit stands in for ours: built afresh)
   }
@@ -331,10 +331,11 @@ function pick(m) {
 // the list: a building is one entry; its parts (entries with parent: its id) fold under it, opened by clicking it
 let openP = null; try { openP = localStorage.kitlabOpen || null; } catch {}
 function listModels() {
-  const G = { scene: 'Cena de referência', complex: 'Complexo da pirâmide · no jogo', large: 'Prédios grandes do kit · sem modelo', medium: 'Prédios médios do kit · sem modelo', small: 'Prédios pequenos do kit · sem modelo' }, RL = { high: 'alta', medium: 'média', low: 'baixa' }; let h = '', g = '';
+  const K = MODELS.some((m) => m.archived) ? 'Falta criar · ' : 'Kit · '; // (the archive's page lists made and unmade together)
+  const G = { scene: 'Cena de referência', complex: 'Complexo da pirâmide · no jogo', large: K + 'prédios grandes', medium: K + 'prédios médios', small: K + 'prédios pequenos', archived: 'Já medidos · no acervo, fora da cena' }, RL = { high: 'alta', medium: 'média', low: 'baixa' }; let h = '', g = '';
   for (const m of MODELS) {
     if (m.parent && m.parent !== openP) continue;
-    if (m.group !== g) { g = m.group; h += `<h3>${G[g] || g}</h3>`; }
+    if (m.group !== g) { g = m.group; h += `<h3>${G[g] || g} (${MODELS.filter((c) => c.group === g && !c.parent && !c.scene).length || 1})</h3>`; }
     const r = m.kitInfo && m.kitInfo.rel, tag = r ? `<span class="tag ${r}">${RL[r]}</span>` : '';
     const kids = MODELS.filter((c) => c.parent === m.id).length, fold = kids ? `<span class="fold">${openP === m.id ? '▾' : '▸'} ${kids} peças</span>` : '';
     const sub = m.scene ? 'a página real, com todos os elementos' : m.kitInfo ? `${(m.kitInfo.dims[0] * KIT_SCALE).toFixed(0)} × ${(m.kitInfo.dims[1] * KIT_SCALE).toFixed(0)} m · ${m.kitInfo.parts} peças` : m.kit ? 'kit: ' + m.kit : 'sem peça no kit';

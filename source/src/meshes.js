@@ -540,82 +540,6 @@ function meshGate(W = 14, D = 5, H = 22, lod = 0) {
   }
   return mb.build();
 }
-// corner obelisk after KitBash3D BldgLgPyramid_A's ObeliskA (6.06 x 6.06 x 15.9 m at s = 1), measured off its front
-// elevation (kit metres):
-// - plinth: a dado 0-1.0 (half 2.57) of sunk panels in pale frames, a striped cavetto 1.0-1.6 flaring to 3.0, a slab to 1.8
-// - shaft, one white stone: straight 1.8-3.1 (half 2.29), flaring to its widest at 4.5 (half 2.92), near-vertical to
-//   8.5 (half 2.2), tapering to 13.8 (half 0.93)
-// - a channel 0.74 wide sunk 0.12 down the middle of each face, the full height, a red ladder strip set in it
-// - the four corners of the wide part filled with gold: 0.9 m of each face at 4.5, narrowing to nothing at 8.5
-// - a ledge and a patinated gold pyramidion to 15.9
-function meshKitObelisk(s) {
-  const mb = new MB(8192), S = (v) => v * s;
-  // plinth (its foot buried 2 m): the dado's core set back 0.07, a frame at the face (rails top and bottom, posts
-  // between the five panels), so the panels read as sunk
-  const fd = 0.07; mb.mat = M.MARBLE; mb.ea = WEATHERED; mb.box(S(-2.57 + fd), -2, S(-2.57 + fd), S(2.57 - fd), S(1.0), S(2.57 - fd), 0); mb.ea = 0; paint(mb, WHITE); // sandstone panels, a pale frame
-  for (const sd of [-1, 1]) for (const ax of [0, 1]) {
-    const F = (u0, u1, y0, y1) => { const o = sd * S(2.57), i = sd * S(2.57 - fd - 0.02); ax ? mb.box(min(o, i), y0, u0, max(o, i), y1, u1, S(0.01)) : mb.box(u0, y0, min(o, i), u1, y1, max(o, i), S(0.01)); };
-    F(S(-2.57), S(2.57), -2, S(0.16)); F(S(-2.57), S(2.57), S(0.86), S(1.0)); // rails
-    for (let i = 0; i <= 5; i++) { const u = S(-2.57 + i * 1.028); F(u - S(0.08), u + S(0.08), S(0.16), S(0.86)); } // posts
-  }
-  mb.mat = M.GOLD; mb.eb = mb.ea = 0; { const r = S(0.08), e = S(2.6), y = S(1.05); mb.tube([[0, y, -e, r], [e, y, -e, r], [e, y, e, r], [-e, y, e, r], [-e, y, -e, r], [0.4, y, -e, r]], 8); /* starts and ends mid-side, its ends overlapping inside it (no open ring at a corner) */ } // the round gold roll between dado and cavetto
-  paint(mb, RED); const cv = (f) => 2.58 + 0.39 * f * f; for (let i = 0; i < 4; i++) { const a = i / 4, b = (i + 1) / 4; frustum(mb, 0, 0, S(cv(a)), S(cv(a)), S(cv(b)), S(cv(b)), S(1.12 + 0.48 * a), S(1.12 + 0.48 * b), false); } // a concave cavetto
-  if (true) for (let i = 0; i < 22; i++) {
-    paint(mb, i % 2 ? BLUE : OCHRE); const u = S(-2.6 + (i + 0.5) * 5.2 / 22), hw = S(0.055), y0 = S(1.14), y1 = S(1.58);
-    for (const sd of [-1, 1]) { for (let j = 0; j < 4; j++) { const a = j / 4, b = (j + 1) / 4, ya = S(1.12 + 0.48 * a), yb = S(1.12 + 0.48 * b), o0 = sd * S(cv(a) + 0.012), o1 = sd * S(cv(b) + 0.012); if (yb <= y0 || ya >= y1) continue; mb.quad(mb.v(u - hw, ya, o0, 0, 0, sd), mb.v(u - hw, yb, o1, 0, 0, sd), mb.v(u + hw, yb, o1, 0, 0, sd), mb.v(u + hw, ya, o0, 0, 0, sd)); mb.quad(mb.v(o0, ya, u - hw, sd, 0, 0), mb.v(o1, yb, u - hw, sd, 0, 0), mb.v(o1, yb, u + hw, sd, 0, 0), mb.v(o0, ya, u + hw, sd, 0, 0)); } }
-  }
-  unpaint(mb, M.TRIM); mb.box(S(-3.03), S(1.6), S(-3.03), S(3.03), S(1.85), S(3.03), S(0.05)); // the overhanging slab
-  // the shaft, face by face, each face in three strips: stone | sunk channel | stone
-  const cf = 0.08, PR = [[1.85, 2.58], [3.1, 2.26], [4.5, 2.92], [8.5, 2.2], [13.8, 0.93]] /* (narrowing to a waist above the plinth) */, hc = 0.37, dc = 0.12;
-  const W = (y) => { for (let i = 0; i < PR.length - 1; i++) if (y <= PR[i + 1][0]) { const [ya, wa] = PR[i], [yb, wb] = PR[i + 1]; return wa + (wb - wa) * (y - ya) / (yb - ya); } return PR[PR.length - 1][1]; };
-  for (const sd of [-1, 1]) for (const ax of [0, 1]) {
-    // a point on this face: u across it, at height y, depth d in from the face
-    const P = (u, y, d = 0) => { const w = S(W(y)) - S(d); return ax ? [sd * w, S(y), u] : [u, S(y), sd * w]; };
-    for (let i = 0; i < PR.length - 1; i++) {
-      const [ya, wa] = PR[i], [yb, wb] = PR[i + 1], sl = (wa - wb) / (yb - ya), n = vnorm(ax ? [sd, sl, 0] : [0, sl, sd]);
-      const Q = (a, b) => mb.quad(mb.v(...a[0], ...n), mb.v(...a[1], ...n), mb.v(...b[1], ...n), mb.v(...b[0], ...n));
-      paint(mb, WHITE); mb.ea += 20; // (a monolith: no courses)
-      for (const [u0, u1] of [[-1, -hc], [hc, 1]]) { // the two stone strips: out to the arrises (which move with the width)
-        const A = (y, u) => P(u === -1 ? -S(W(y) - cf) : u === 1 ? S(W(y) - cf) : S(u), y); /* (stopping short of the arris: its chamfer) */
-        Q([A(ya, u0), A(yb, u0)], [A(ya, u1), A(yb, u1)]);
-      }
-      paint(mb, RED); Q([P(-S(hc), ya, dc), P(-S(hc), yb, dc)], [P(S(hc), ya, dc), P(S(hc), yb, dc)]); // the channel's floor
-      mb.mat = M.MARBLE; mb.eb = mb.ea = 0; // its two side walls
-      for (const u of [-hc, hc]) { const sn = ax ? [0, 0, -Math.sign(u)] : [-Math.sign(u), 0, 0]; mb.quad(mb.v(...P(S(u), ya), ...sn), mb.v(...P(S(u), yb), ...sn), mb.v(...P(S(u), yb, dc), ...sn), mb.v(...P(S(u), ya, dc), ...sn)); }
-    }
-    // the ladder's rungs in the channel
-    // the ladder's rungs: small gilt rods lying in the channel, rounded, standing proud of its floor
-    mb.mat = M.GOLD; mb.eb = mb.ea = 0;
-    for (let y = 2.0; y < 13.5; y += 0.42) { const a = P(-S(hc * 0.92), y + 0.05, dc - 0.02), b = P(S(hc * 0.92), y + 0.05, dc - 0.02); mb.tube([[...a, S(0.05)], [...b, S(0.05)]], 6); }
-    // channel's top and bottom ends
-    mb.mat = M.MARBLE; mb.eb = mb.ea = 0;
-    for (const [y, ny] of [[1.85, 1], [13.8, -1]]) mb.quad(mb.v(...P(-S(hc), y), 0, ny, 0), mb.v(...P(S(hc), y), 0, ny, 0), mb.v(...P(S(hc), y, dc), 0, ny, 0), mb.v(...P(-S(hc), y, dc), 0, ny, 0));
-  }
-  // gold filling the four corners of the wide part: on both faces of each arris, 0.9 m in at 4.5, nothing at 8.5
-  mb.mat = M.GOLD; mb.eb = mb.ea = 0;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const ax of [0, 1]) {
-    const k = 0.012, C = (y, inset) => { const w = S(W(y) + k), m = w - S(inset) - S(cf) * (inset ? 0 : 1); return ax ? [sx * w, S(y), sz * m] : [sx * m, S(y), sz * w]; };
-    const sl = (2.92 - 2.2) / 4, n = vnorm(ax ? [sx, sl, 0] : [0, sl, sz]);
-    const xi = 2.92 - 1.2; mb.poly([C(4.5, 0), C(4.5, 1.2), C(6.0, W(6.0) - xi), C(8.5, 0)], n, 1);
-    { const w0 = S(W(4.5)), w1 = S(W(4.5) + k), i0 = w1 - S(1.2), i1 = w1 - S(cf), y = S(4.5), D = (w, i) => (ax ? [sx * w, y, sz * i] : [sx * i, y, sz * w]), q = [D(w0 - 0.02, i0), D(w1, i0), D(w1, i1), D(w0 - 0.02, i1)]; mb.poly(sx * sz * (ax ? 1 : -1) > 0 ? q : q.reverse(), [0, -1, 0], 1); } /* its foot, closed down to the stone */ // inner edge straight up, then a kink, then slanting to the point
-  }
-  // small chamfers on the four arrises, gold where the gold fills the corners
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < PR.length - 1; i++) {
-    const [ya, wa] = PR[i], [yb, wb] = PR[i + 1], gold = ya >= 4.5 && yb <= 8.5, sl = (wa - wb) / (yb - ya), n = vnorm([sx, sl * 1.4, sz]);
-    if (gold) { mb.mat = M.GOLD; mb.eb = mb.ea = 0; } else { paint(mb, WHITE); mb.ea += 20; }
-    const E = (y, w, k = 0) => [[sx * S(w + k), S(y), sz * S(w - cf + k)], [sx * S(w - cf + k), S(y), sz * S(w + k)]], g = gold ? 0.012 : 0, a0 = E(ya, wa, g), b0 = E(yb, wb, g);
-    mb.quad(mb.v(...a0[0], ...n), mb.v(...b0[0], ...n), mb.v(...b0[1], ...n), mb.v(...a0[1], ...n));
-    if (gold) { const c0 = E(ya, wa, -0.02), q = [a0[0], a0[1], c0[1], c0[0]]; mb.poly(sx * sz > 0 ? q : q.reverse(), [0, -1, 0], 1); } /* its foot */
-  }
-  mb.mat = M.GOLD; mb.box(S(-1.1), S(13.76), S(-1.1), S(1.1), S(13.98), S(1.1), S(0.02)); // a thick gold slab under the pyramidion
-  // the pyramidion: gold, a fine groove a little below its tip
-  const yg = 13.98 + (15.9 - 13.98) * 0.62, wg = 1.04 * (1 - 0.62);
-  mb.mat = M.GOLD; mb.eb = mb.ea = 0; frustum(mb, 0, 0, S(1.04), S(1.04), S(wg), S(wg), S(13.98), S(yg - 0.02), true);
-  mb.mat = M.CORE; mb.eb = mb.ea = 0; frustum(mb, 0, 0, S(wg - 0.03), S(wg - 0.03), S(wg - 0.03), S(wg - 0.03), S(yg - 0.02), S(yg + 0.02), false);
-  mb.mat = M.GOLD; mb.eb = mb.ea = 0; frustum(mb, 0, 0, S(wg - 0.01), S(wg - 0.01), S(0.03), S(0.03), S(yg + 0.02), S(15.9));
-  { const p = S(wg - 0.01), q = S(wg - 0.03), y = S(yg + 0.02); mb.poly([[-p, y, -p], [p, y, -p], [p, y, p], [-p, y, p]], [0, -1, 0], 1); } // its underside over the groove (closed)
-  mb.eb = mb.ea = 0; return mb.build();
-}
 // one bay of the avenue colonnade, rows along z: a papyrus-bud column (after KitBash3D PropColumn_D, ~2.4x) on a square
 // plinth, carrying its length L of a continuous architrave with a cornice
 function meshColonnadeBay(L, lod) {
@@ -789,6 +713,67 @@ function kitTools(mb, lod) {
   const bar = (P, a, b, w = 0.19, d = 0.13) => { const l = hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / l, y = (b[1] - a[1]) / l, o = w / 2, ends = [[a, 1], [b, 1], [b, -1], [a, -1]], q = (e) => ends.map(([p, k]) => P(p[0] - y * o * k, p[1] + x * o * k, e)); solid(q(0), q(d)); };
   return { white, red, tan, gold, pave, stone, glyphs, unpaint: () => unpaint(mb), ink, sub, dot, lin, face, solid, rect, block, batter, proud, striped, cornice, plate, bar };
 }
+// square rings swept up a profile of [half width, y]: each stretch a face on each of the four sides, facing outward
+// (up or down the profile's own way); `n` stripes a side, `each(i)` choosing the colour
+function squareLoft(face, prof, n = 1, each) {
+  for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = 0; i < n; i++) { if (each) each(i); const a = i / n * 2 - 1, b = (i + 1) / n * 2 - 1;
+    for (let j = 0; j + 1 < prof.length; j++) { const [h0, y0] = prof[j], [h1, y1] = prof[j + 1], P = (f, h, y) => (ax ? [ax * h, y, f * h] : [f * h, y, az * h]), o = y1 - y0, up = h0 - h1;
+      face([P(a, h0, y0), P(b, h0, y0), P(b, h1, y1), P(a, h1, y1)], [ax * o, up, az * o]); } }
+}
+// the obelisk at each corner of the enclosure (kit: ObeliskA), 38 m high: a panelled plinth under a gilt roll, a striped
+// cavetto and a slab; a white shaft drawn in to a waist, out, and in again to its head, a banded channel sunk in each
+// face, gilt wings on the arrises above its widest; a gilt cap
+function meshKitObelisk(lod) {
+  const mb = new MB(1 << 13), K = kitTools(mb, lod), { white, red, tan, gold, stone, glyphs, ink, face, proud } = K, SIDES = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+  // a point on a side: u along it (the same way round on all four), y up, h out from the axis
+  const on = ([ax, az]) => (u, y, h) => [ax * h + az * u, y, az * h - ax * u], body = () => { white(); mb.ea += 20; }; // (a monolith: no courses)
+  // ---- plinth
+  glyphs(); squareLoft(face, [[6.03, 0.3], [6.03, 1.9]]);
+  red(); squareLoft(face, [[6.19, -2], [6.19, 0.38], [6.0, 0.38]]); squareLoft(face, [[6.0, 1.8], [6.19, 1.8], [6.19, 2.13]]);
+  for (const s of SIDES) { const P = on(s); for (const u of [-5.34, -3.97, -2.21, -0.08, 1.75, 3.65, 5.34]) proud((x, y, d) => P(x, y, 6.03 + d), u - 0.16, u + 0.16, 0.36, 1.82, 0.15); }
+  gold(); squareLoft(face, lod ? [[6.0, 2.11], [6.36, 2.11], [6.36, 2.39], [5.98, 2.39]] : [[6.0, 2.11], [6.23, 2.11], [6.34, 2.16], [6.38, 2.25], [6.34, 2.34], [6.23, 2.39], [5.98, 2.39]]);
+  squareLoft(face, lod ? [[5.98, 2.39], [6.18, 3.05], [7.2, 3.42]] : [[5.98, 2.39], [5.98, 2.5], [6.03, 2.8], [6.18, 3.05], [6.42, 3.25], [6.75, 3.38], [7.2, 3.42]], lod ? 9 : 30, (i) => (lod ? paint(mb, i % 3 === 2 ? OCHRE : RED) : ink(i)));
+  stone(); squareLoft(face, [[7.2, 3.42], [7.27, 3.49], [7.27, 4.13], [7.2, 4.2], [4.6, 4.2]]);
+  // ---- shaft: [y, its half width, the channel floor's distance from the axis]
+  const S = [[4.15, 5.68, 5.15], [7.16, 4.66, 4.13], [10.6, 6.97, 6.46], [33.04, 2.463, 1.95]], TOP = [33.96, 2.29], W = (y) => { const i = y < S[2][0] ? 1 : 2, a = S[i], b = S[i + 1] || a; return a[1] + (b[1] - a[1]) * (y - a[0]) / (b[0] - a[0]); };
+  for (const s of SIDES) { const P = on(s), c = s[0] ? 0.69 : 0.85, dir = (u, y, h) => on(s)(u, y, h);
+    for (let i = 0; i + 1 < S.length; i++) { const [ya, wa, fa] = S[i], [yb, wb, fb] = S[i + 1], o = dir(0, wa - wb, yb - ya);
+      for (const k of [-1, 1]) { body(); face([P(k * c, ya, wa), P(k * wa, ya, wa), P(k * wb, yb, wb), P(k * c, yb, wb)], o); tan(); face([P(k * c, ya, wa), P(k * c, yb, wb), P(k * c, yb, fb), P(k * c, ya, fa)], dir(-k, 0, 0)); }
+      const n = max(1, round(hypot(yb - ya, fb - fa) / (lod ? 1.6 : 0.48))), band = lod ? [[0, 0.5, gold], [0.5, 1, red]] : [[0, 0.36, gold], [0.36, 0.7, red], [0.7, 1, white]]; // the channel's bands
+      for (let j = 0; j < n; j++) for (const [p, q, col] of band) { const t = (j + p) / n, v = (j + q) / n, L = (k) => [ya + (yb - ya) * k, fa + (fb - fa) * k], [y0, h0] = L(t), [y1, h1] = L(v); col(); face([P(-c, y0, h0), P(c, y0, h0), P(c, y1, h1), P(-c, y1, h1)], o); } }
+    const [yt, wt, ft] = S[3]; body(); face([P(-wt, yt, wt), P(wt, yt, wt), P(TOP[1], TOP[0], TOP[1]), P(-TOP[1], TOP[0], TOP[1])], dir(0, 0.2, 1)); tan(); face([P(-c, yt, wt), P(c, yt, wt), P(c, yt, ft), P(-c, yt, ft)], [0, -1, 0]); // over the channel
+    // the gilt wings: [y, inner edge], a hand proud, meeting round the arris
+    const G = [[10.68, 4.82], [13.8, 4.52], [17.01, 4.14], [20.21, W(20.21) + 0.07]], H = (y) => W(y) + 0.07; gold();
+    for (const k of [-1, 1]) { for (let i = 0; i < 3; i++) { const [ya, ua] = G[i], [yb, ub] = G[i + 1]; face([P(k * ua, ya, H(ya)), P(k * H(ya), ya, H(ya)), P(k * H(yb), yb, H(yb)), P(k * ub, yb, H(yb))], dir(0, 0.2, 1)); const e = i < 2 ? dir(-k, 0, 0) : dir(-k, 0.5, 0); face([P(k * ua, ya, H(ya)), P(k * ub, yb, H(yb)), P(k * ub, yb, W(yb) - 0.02), P(k * ua, ya, W(ya) - 0.02)], e); }
+      face([P(k * G[0][1], 10.68, H(10.68)), P(k * H(10.68), 10.68, H(10.68)), P(k * (W(10.68) - 0.02), 10.68, W(10.68) - 0.02), P(k * G[0][1], 10.68, W(10.68) - 0.02)], [0, -1, 0]); } }
+  // ---- cap
+  gold(); squareLoft(face, [[2.2, 33.96], [2.43, 33.96], [2.43, 34.15], [1.22, 36.08], [1.1, 36.08], [1.1, 36.13], [1.19, 36.13], [0.18, 37.94]]); face([[-0.18, 37.94, -0.18], [0.18, 37.94, -0.18], [0.18, 37.94, 0.18], [-0.18, 37.94, 0.18]], [0, 1, 0]);
+  mb.eb = mb.ea = 0; return mb.build();
+}
+// the kit entrance's causeway (part of the kit's terrain): from the entrance's plinth at z0 it narrows over 65 m to the
+// slim obelisk's round pavement, a step proud of the sand, its edges buried
+function meshKitCauseway(z0) {
+  const mb = new MB(512), z1 = z0 - 65.5, up = [0, 1, 0], yc = 0.25;
+  const slab = (w0, w1, ya, za0, za1) => { mb.poly([[-w0, ya, za0], [w0, ya, za0], [w1, ya, za1], [-w1, ya, za1]], up, 1);
+    for (const sd of [-1, 1]) { const n = vnorm([sd * (za0 - za1), 0, sd * (w0 - w1)]); mb.quad(mb.v(sd * w0, -2, za0, ...n), mb.v(sd * w0, ya, za0, ...n), mb.v(sd * w1, ya, za1, ...n), mb.v(sd * w1, -2, za1, ...n)); }
+    mb.quad(mb.v(-w1, -2, za1, 0, 0, -1), mb.v(-w1, ya, za1, 0, 0, -1), mb.v(w1, ya, za1, 0, 0, -1), mb.v(w1, -2, za1, 0, 0, -1)); };
+  mb.mat = M.PAVE; slab(16.4, 5.8, yc, z0, z1);
+  // the paler flags down its middle, a joint either side of the walk
+  const strip = (a, b, y) => mb.poly([[a, y, z0], [b, y, z0], [b, y, z1 + 0.1], [a, y, z1 + 0.1]], up, 1);
+  paint(mb, WHITE); strip(-4.15, 4.15, yc + 0.03); unpaint(mb, M.TRIM); for (const s of [-1, 1]) strip(s * 2.12 - 0.09, s * 2.12 + 0.09, yc + 0.05);
+  return mb.build();
+}
+// the slim obelisk at the end of the entrance's causeway (part of the kit's BuildingA), 23.6 m high: a gilt foot, an
+// inscribed length, a white shaft, a gilt head; it stands on a round pavement
+function meshKitPost() {
+  const mb = new MB(1 << 10), { white, gold, glyphs, face, plate } = kitTools(mb, 0);
+  white(); plate(Array.from({ length: 28 }, (_, i) => [3.3 * cos(i / 28 * TAU), 3.3 * sin(i / 28 * TAU)]), -0.6, 0.32);
+  gold(); squareLoft(face, [[0.94, -0.2], [0.92, 0.81]]); glyphs(); squareLoft(face, [[0.92, 0.81], [0.83, 6.89]]); white(); mb.ea += 20; squareLoft(face, [[0.83, 6.89], [0.614, 21.09]]);
+  gold(); squareLoft(face, [[0.614, 21.09], [0.63, 21.09], [0.6, 22.67], [0.05, 23.62]]); face([[-0.05, 23.62, -0.05], [0.05, 23.62, -0.05], [0.05, 23.62, 0.05], [-0.05, 23.62, 0.05]], [0, 1, 0]);
+  mb.eb = mb.ea = 0; return mb.build();
+}
+// one of the three stone beams lying in a fan beyond it, 11.8 m long, along z
+function meshKitBeam() { const mb = new MB(64); mb.mat = M.MARBLE; mb.ea = WEATHERED; mb.box(-0.98, -0.6, -5.9, 0.98, 0.33, 5.9, 0.05, true); mb.ea = 0; return mb.build(); }
 // the terrace building (kit: BuildingC), rebuilt from its measured sections. All it needs is here and in KP's terrace
 // entries, so it can be left out whole (KP.terraceOn). Written in the complex's own x (its front faces -x) and mirrored
 // about its middle, w = 0 (the kit's z = -0.75); returned about its block's centre, x = -131.6. In all:
@@ -923,8 +908,6 @@ function meshKitPots(jugs = true) {
   }
   mb.eb = mb.ea = 0; return mb.build();
 }
-// one of the stone beams lying in a fan round the post at the end of the kit entrance's causeway: 9 m long, along z
-function meshKitBeam() { const mb = new MB(64); mb.mat = M.MARBLE; mb.ea = WEATHERED; mb.box(-0.55, -0.3, -4.5, 0.55, 0.45, 4.5, 0.06, true); mb.ea = 0; return mb.build(); }
 // the enclosure wall (kit: Wall), one measured section swept along every run, its ends mitred at the corners, so no two
 // runs share space. n: metres in from the upper band's outer face (the run's line); y up. Outside: a battered footing, a
 // recessed band of inscribed panels between posts, a white band standing out over them, crenels every ~6.6 m with sloped
@@ -1013,8 +996,8 @@ function meshEnclosure(lod, bay = KP.terraceOn) {
 // the far complex's plan, measured off the kit (tools/kitlab/pyr_plan.py, reference/kb3d/plan/plan.json)
 // metres at 2.4x, relative to the pyramid's centre; x mirrored from the kit (its east, the terrace's side, is -x here)
 const KP = {
-  terraceOn: true, // the terrace building, still on trial: false takes away all that is its own (the building, the wall's bay round it, its doors'
-  // torches, what stands on it) and closes the wall straight
+  terraceOn: false, // the terrace building, still on trial: false takes away all that is its own (the building, the wall's bay round it, the
+  // banners and torches beside it, what stands on it) and closes the wall straight
   terrace: [-131.6, -0.75], // the terrace building's block centre (its front, the pavilions, facing -x)
   entranceZ: -125.1, // the entrance's wall line (its towers 5.7 m out from the wall)
   obelisks: [[-154.3, -118.8], [135.5, -118.8], [135.5, 117.6], [-154.3, 117.6]],
@@ -1026,18 +1009,6 @@ const KP = {
   torchesHigh: [[-116.5, -29], [-124.1, -29], [-153.8, -8.1], [-153.8, 7]], // on the terrace (17.2 m up)
   pots: [[-175.9, -22, 0.4], [-174.8, 26.5, 2.1], [-174.5, -27.7, 1.2]], // on the terrace
 };
-// the kit entrance's causeway (part of the kit's terrain): from the entrance's plinth at z0 it tapers over 67 m toward
-// the post, sandstone flags with a paler limestone strip down its middle, a step proud of the sand, its edges buried
-function meshKitCauseway(z0) {
-  const mb = new MB(512), z1 = z0 - 64.8, up = [0, 1, 0], yc = 0.25;
-  const slab = (w0, w1, ya, za0, za1) => { mb.poly([[-w0, ya, za0], [w0, ya, za0], [w1, ya, za1], [-w1, ya, za1]], up, 1);
-    for (const sd of [-1, 1]) { const n = vnorm([sd * (za0 - za1), 0, sd * (w0 - w1)]); mb.quad(mb.v(sd * w0, -2, za0, ...n), mb.v(sd * w0, ya, za0, ...n), mb.v(sd * w1, ya, za1, ...n), mb.v(sd * w1, -2, za1, ...n)); }
-    mb.quad(mb.v(-w1, -2, za1, 0, 0, -1), mb.v(-w1, ya, za1, 0, 0, -1), mb.v(w1, ya, za1, 0, 0, -1), mb.v(w1, -2, za1, 0, 0, -1)); };
-  mb.mat = M.PAVE; slab(16.4, 5.7, yc, z0, z1);
-  paint(mb, WHITE); mb.poly([[-2.6, yc + 0.03, z0], [2.6, yc + 0.03, z0], [2.6, yc + 0.03, z1 + 3], [-2.6, yc + 0.03, z1 + 3]], up, 1); mb.eb = mb.ea = 0;
-  mb.mat = M.TRIM; mb.lathe([[3.2, -1], [3.2, yc + 0.1], [2.9, yc + 0.3], [0, yc + 0.3]], { seg: 20, cx: 0, cz: z1 - 1 });
-  return mb.build();
-}
 // a prism: the outline Q ([z, y], convex) extruded along x from x0 to x1
 function extrudeX(mb, Q, x0, x1) {
   let a2 = 0; for (let i = 0; i < Q.length; i++) { const p = Q[i], q = Q[(i + 1) % Q.length]; a2 += p[0] * q[1] - q[0] * p[1]; } if (a2 < 0) Q = Q.slice().reverse();

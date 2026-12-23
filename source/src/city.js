@@ -440,18 +440,18 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     put(type([meshGate(16, 6, 26, 0), meshGate(16, 6, 26, 1)], K.SOLID, 400, 1e9, 1e9), 0, F.y + 0.1, F.gate);
     // the kit's complex (BldgLgPyramid_A, ~2.4x), laid out on the kit's own plan (KP, meshes.js; checked in the Kit
     // Lab), around the pyramid's centre: the entrance in the front wall's gap with its causeway, the terrace building
-    // on the -x side where the wall bays out round it, banners and torches in the court, pots on the terrace
+    // on the -x side where the wall bays out round it, with its banners, torches and pots
     const P0 = F.pyr, [tx, tz] = KP.terrace;
     put(type([meshPyramidCased()], K.SOLID), 0, F.y, P0);
     put(type([meshEnclosure(0), meshEnclosure(1)], K.SOLID, 600, 1e9, 1e9), 0, F.y, P0);
     put(type([meshKitEntrance(0), meshKitEntrance(1)], K.SOLID, 500, 1e9, 1e9), 0, F.y, P0 + KP.entranceZ);
     put(type([meshKitCauseway(-133.6)], K.SOLID, 600, 1e9, 1e9), 0, F.y, P0);
-    const tOb = type([meshKitObelisk(2.4)], K.SOLID, 1e9, 1e9, 1e9); for (const [x, z] of KP.obelisks) put(tOb, x, F.y, P0 + z);
-    const tBan = type([meshKitBanner()], K.SOLID, 600, 1e9, 1e9); for (const [x, z] of KP.banners) put(tBan, x, F.y, P0 + z);
-    const tTorch = type([meshKitTorch()], K.SOLID, 300, 1e9, 1e9);
-    for (const [x, z] of KP.torches) put(tTorch, x, F.y, P0 + z);
+    const tOb = type([meshKitObelisk(0), meshKitObelisk(1)], K.SOLID, 300, 1e9, 1e9); for (const [x, z] of KP.obelisks) put(tOb, x, F.y, P0 + z);
     const tUrn = type([meshKitUrn()], K.SOLID, 300, 1e9, 1e9); for (const o of [-4.7, 4.7]) put(tUrn, o, F.y + 0.32, P0 - 131.6); // flanking the doorway
     if (KP.terraceOn) { // the terrace building and all that is its own (the wall's bay round it: meshEnclosure)
+      const tBan = type([meshKitBanner()], K.SOLID, 600, 1e9, 1e9); for (const [x, z] of KP.banners) put(tBan, x, F.y, P0 + z);
+      const tTorch = type([meshKitTorch()], K.SOLID, 300, 1e9, 1e9);
+      for (const [x, z] of KP.torches) put(tTorch, x, F.y, P0 + z);
       put(type([meshKitTerrace(0), meshKitTerrace(1)], K.SOLID, 500, 1e9, 1e9), tx, F.y, P0 + tz);
       for (const [x, z] of KP.torchesDoors) put(tTorch, x, F.y, P0 + z);
       for (const [x, z] of KP.torchesHigh) put(tTorch, x, F.y + 17.3, P0 + z);
@@ -460,10 +460,8 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
       const tPots = type([meshKitPots()], K.SOLID, 250, 1e9, 1e9); for (const [x, z, a] of KP.pots) put(tPots, x, F.y + 17.3, P0 + z, 1, qYaw(a));
     }
     // the post at the end of the causeway (a slim obelisk), stone beams lying in a fan beyond it
-    const zp = P0 - 199.4;
-    put(type([meshObelisk(22, 1.1, true)], K.SOLID, 600, 1e9, 1e9), 0, F.y + 0.55, zp);
-    const tBeam = type([meshKitBeam()], K.SOLID, 400, 1e9, 1e9);
-    for (const f of [-0.62, 0, 0.62]) put(tBeam, sin(f) * 9.5, F.y + 0.05, zp - cos(f) * 9.5, 1, qYaw(PI - f));
+    put(type([meshKitPost()], K.SOLID, 600, 1e9, 1e9), 0, F.y, P0 - 199.36);
+    const tBeam = type([meshKitBeam()], K.SOLID, 400, 1e9, 1e9); for (const [x, z, a] of [[0, -210.95, 0], [-8.55, -207.2, PI + 0.818], [8.55, -207.2, PI - 0.818]]) put(tBeam, x, F.y, P0 + z, 1, qYaw(a));
     for (const x of [-34, -26, 27, 36]) put(tCraftIdle, x, 0.02, F.quay - 4.5, 1, qYaw(PI / 2 + rr(-0.08, 0.08)), rgb(1, 1, 1, rng())); // moored at the quay
     // palms along the bank either side of the quay and in rows behind the colonnades
     for (const sd of [-1, 1]) {

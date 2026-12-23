@@ -21,14 +21,14 @@ function kitComplex(lod, terrace = KP.terraceOn) {
   mb.add(meshEnclosure(lod, terrace));
   mb.add(meshKitEntrance(lod), 0, 0, KP.entranceZ);
   if (terrace) mb.add(meshKitTerrace(lod), tx, 0, tz); // its front faces -x
-  const ob = meshKitObelisk(2.4); for (const [x, z] of KP.obelisks) mb.add(ob, x, 0, z);
-  const ban = meshKitBanner(); for (const [x, z] of KP.banners) mb.add(ban, x, 0, z);
-  const tor = meshKitTorch(); for (const [x, z] of KP.torches) mb.add(tor, x, 0, z); if (terrace) { for (const [x, z] of KP.torchesDoors) mb.add(tor, x, 0, z); for (const [x, z] of KP.torchesHigh) mb.add(tor, x, 17.3, z); for (const [x, z] of KP.torchesHall) mb.add(tor, x, 0.08, z); const pot = meshKitPots(false); for (const [x, z] of KP.potsHall) mb.add(pot, x, 0.08, z); } // (the last ones in its hall)
+  const ob = meshKitObelisk(lod); for (const [x, z] of KP.obelisks) mb.add(ob, x, 0, z);
+  const ban = meshKitBanner(); if (terrace) for (const [x, z] of KP.banners) mb.add(ban, x, 0, z);
+  const tor = meshKitTorch(); if (terrace) { for (const [x, z] of KP.torches) mb.add(tor, x, 0, z); for (const [x, z] of KP.torchesDoors) mb.add(tor, x, 0, z); for (const [x, z] of KP.torchesHigh) mb.add(tor, x, 17.3, z); for (const [x, z] of KP.torchesHall) mb.add(tor, x, 0.08, z); const pot = meshKitPots(false); for (const [x, z] of KP.potsHall) mb.add(pot, x, 0.08, z); } // (the last ones in its hall)
   for (const o of [-4.7, 4.7]) mb.add(meshKitUrn(), o, 0.32, -131.6); // flanking the doorway
   const pots = meshKitPots(); if (terrace) for (const [x, z, a] of KP.pots) mb.add(pots, x, 17.3, z, a);
   mb.add(meshKitCauseway(-133.6));
-  const zp = -199.4; mb.add(meshObelisk(22, 1.1, true), 0, 0.55, zp);
-  const beam = meshKitBeam(); for (const f of [-0.62, 0, 0.62]) mb.add(beam, sin(f) * 9.5, 0.05, zp - cos(f) * 9.5, PI - f);
+  mb.add(meshKitPost(), 0, 0, -199.36);
+  const beam = meshKitBeam(); for (const [x, z, a] of [[0, -210.95, 0], [-8.55, -207.2, PI + 0.818], [8.55, -207.2, PI - 0.818]]) mb.add(beam, x, 0, z, a); // lying in a fan beyond it
   return mb.build();
 }
 function kitFireBowl(lod) { const mb = new MB(512); fireBowl(mb, 0, 0, 0, 3.0, lod ? 8 : 14); return mb.build(); }
@@ -41,7 +41,8 @@ const MODELS = [ // group 'complex': the pyramid complex, in the scene
   { id: 'entrance', name: 'Entrada (portão)', kit: 'BuildingA', kitXform: { c: [-194.62, 260.5], o: [0, 0.45, -7.75] }, build: (l) => meshKitEntrance(l) }, // (kitXform: the kit's point at our origin, for its photos' cameras)
   { id: 'terrace', name: 'Terraço', kit: 'BuildingC', build: (l) => meshKitTerrace(l) },
   { id: 'wall', name: 'Muralha', kit: 'Wall', build: (l) => meshEnclosure(l, true) },
-  { id: 'obelisk', name: 'Obelisco de canto', kit: 'ObeliskA', build: () => meshKitObelisk(2.4) },
+  { id: 'obelisk', name: 'Obelisco de canto', kit: 'ObeliskA', build: (l) => meshKitObelisk(l) },
+  { id: 'post', name: 'Obelisco da calçada', kit: '', build: () => meshKitPost() },
   { id: 'banner', name: 'Estandarte', kit: 'BannerA', build: () => meshKitBanner() },
   { id: 'torch', name: 'Tocha', kit: 'StandingTochA', frame: { az: 1.35, ortho: 1.2 }, build: () => meshKitTorch() }, // (the kit photo frames a larger box: its flame)
   { id: 'bowl', name: 'Braseiro', kit: 'FireBowlA', build: kitFireBowl },
@@ -49,6 +50,17 @@ const MODELS = [ // group 'complex': the pyramid complex, in the scene
   { id: 'beam', name: 'Viga caída', kit: '', build: () => meshKitBeam() },
 ];
 for (const m of MODELS) if (!m.scene) { m.group = 'complex'; if (m.id !== 'complex') m.parent = 'complex'; } // (its parts fold under the complex)
+
+// the kit's other buildings: what is still to be made, by size and relevance (its photos, size and parts, until it has a
+// model), then those already measured, whose models are in the local archive (/acervo) and not in the scene yet
+const KIT_PT = { BldgLgTempleOfAnubis_A: 'Templo de Anúbis', BldgLgPyramidConstruction_A: 'Pirâmide em construção', BldgLgObelisk_A: 'Grande obelisco',
+  BldgLgSacrificialAltar_A: 'Altar de sacrifícios', BldgLgEmbalmingTemple_A: 'Templo de embalsamamento', BldgLgRoyalGarden_A: 'Jardim real',
+  BldgLgRoyalPalace_A: 'Palácio real', BldgLgObservatory_A: 'Observatório' };
+const ARCHIVED = ['BldgLgPyramidConstruction_A', 'BldgLgObelisk_A', 'BldgMdTextileArtisian_A', 'BldgMdMusician_A', 'BldgSmDock_A', 'BldgSmFruitDealer_A', 'BldgSmMetalWorker_A'];
+{ const rank = { high: 0, medium: 1, low: 2, '': 3 }, sizes = { Lg: 'large', Md: 'medium', Sm: 'small' }, size = (a) => sizes[a.id.slice(4, 6)], order = ['large', 'medium', 'small'];
+  const L = KIT_LARGE.filter((a) => a.id !== 'BldgLgPyramid_A').map((a) => ({ a, done: ARCHIVED.includes(a.id) }));
+  L.sort((p, q) => p.done - q.done || order.indexOf(size(p.a)) - order.indexOf(size(q.a)) || rank[p.a.rel] - rank[q.a.rel] || q.a.dims[0] * q.a.dims[1] - p.a.dims[0] * p.a.dims[1]);
+  for (const { a, done } of L) MODELS.push({ id: a.id, name: KIT_PT[a.id] || a.id.replace(/^Bldg(Lg|Md|Sm)/, '').replace(/_([A-Z])$/, ' $1').replace(/([a-z])([A-Z])/g, '$1 $2'), kit: a.id, kitAsset: a.id, group: done ? 'archived' : size(a), archived: done, refs: 'renders', kitInfo: a, build: null }); }
 
 // the kit's measured colours (material PLASTER, eb = KITC, ea = index): none until a model that uses them is in the scene
 const KITC = 240, KIT_PAL = [];
