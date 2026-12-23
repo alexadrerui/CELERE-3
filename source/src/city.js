@@ -442,23 +442,25 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     // Lab), around the pyramid's centre: the entrance in the front wall's gap with its causeway, the terrace building
     // on the -x side where the wall bays out round it, with its banners, torches and pots
     const P0 = F.pyr, [tx, tz] = KP.terrace;
-    put(type([meshPyramidCased()], K.SOLID), 0, F.y, P0);
+    // put, and make it solid as it is drawn near by (collide.js)
+    const putHard = (lods, d01, at) => { const ty = type(lods, K.SOLID, d01, 1e9, 1e9); for (const [x, y, z, a = 0] of at) { put(ty, x, F.y + y, P0 + z, 1, qYaw(a)); hard.solids.push([lods[0], x, F.y + y, P0 + z, a]); } };
+    putHard([meshPyramidCased()], 1e9, [[0, 0, 0]]);
     // over its head the horned bell, hung by its ring from two hands of black slime, with three words circling it
     put(type([meshHornedBell(0), meshHornedBell(1)], K.SOLID, 420, 1e9, 1e9), 0, F.y + BELL_Y, P0, BELL_K, Q0, 0xfeffffff); // (tint's alpha 254: it swings)
     put(type([meshSlimeArms(0), meshSlimeArms(1)], K.SOLID, 420, 1e9, 1e9), 0, F.y, P0);
     put(type([meshSigils()], K.SIGIL, 1e9, 1e9, 1e9, 0, NO_MIRROR | NO_SHADOW | ALWAYS), 0, F.y + 134, P0); hard.bell = { ...bellSolid(), y: F.y, z: P0 };
     const handSigils = type([meshSigils(true)], K.SIGIL, 1e9, 1e9, 1e9, 0, NO_MIRROR | NO_SHADOW | ALWAYS); // and round each hand, turning the other way
     for (const a of SLIME_ARMS) put(handSigils, a.side * (61.5 + a.out + 6 * sin(a.tilt * DEG)), F.y + a.wrist + 6, P0);
-    put(type([meshEnclosure(0), meshEnclosure(1)], K.SOLID, 600, 1e9, 1e9), 0, F.y, P0);
-    put(type([meshKitEntrance(0), meshKitEntrance(1)], K.SOLID, 500, 1e9, 1e9), 0, F.y, P0 + KP.entranceZ);
-    put(type([meshKitCauseway(-133.6)], K.SOLID, 600, 1e9, 1e9), 0, F.y, P0);
-    const tOb = type([meshKitObelisk(0), meshKitObelisk(1)], K.SOLID, 300, 1e9, 1e9); for (const [x, z] of KP.obelisks) put(tOb, x, F.y, P0 + z);
-    const tUrn = type([meshKitUrn()], K.SOLID, 300, 1e9, 1e9); for (const o of [-4.7, 4.7]) put(tUrn, o, F.y + 0.32, P0 - 131.6); // flanking the doorway
+    putHard([meshEnclosure(0), meshEnclosure(1)], 600, [[0, 0, 0]]);
+    putHard([meshKitEntrance(0), meshKitEntrance(1)], 500, [[0, 0, KP.entranceZ]]);
+    putHard([meshKitCauseway(-133.6)], 600, [[0, 0, 0]]);
+    putHard([meshKitObelisk(0), meshKitObelisk(1)], 300, KP.obelisks.map(([x, z]) => [x, 0, z]));
+    putHard([meshKitUrn()], 300, [[-4.7, 0.32, -131.6], [4.7, 0.32, -131.6]]); // flanking the doorway
     if (KP.terraceOn) { // the terrace building and all that is its own (the wall's bay round it: meshEnclosure)
       const tBan = type([meshKitBanner()], K.SOLID, 600, 1e9, 1e9); for (const [x, z] of KP.banners) put(tBan, x, F.y, P0 + z);
       const tTorch = type([meshKitTorch()], K.SOLID, 300, 1e9, 1e9);
       for (const [x, z] of KP.torches) put(tTorch, x, F.y, P0 + z);
-      put(type([meshKitTerrace(0), meshKitTerrace(1)], K.SOLID, 500, 1e9, 1e9), tx, F.y, P0 + tz);
+      putHard([meshKitTerrace(0), meshKitTerrace(1)], 500, [[tx, 0, tz]]);
       for (const [x, z] of KP.torchesDoors) put(tTorch, x, F.y, P0 + z);
       for (const [x, z] of KP.torchesHigh) put(tTorch, x, F.y + 17.3, P0 + z);
       for (const [x, z] of KP.torchesHall) put(tTorch, x, F.y + 0.08, P0 + z);
@@ -466,8 +468,8 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
       const tPots = type([meshKitPots()], K.SOLID, 250, 1e9, 1e9); for (const [x, z, a] of KP.pots) put(tPots, x, F.y + 17.3, P0 + z, 1, qYaw(a));
     }
     // the post at the end of the causeway (a slim obelisk), stone beams lying in a fan beyond it
-    put(type([meshKitPost()], K.SOLID, 600, 1e9, 1e9), 0, F.y, P0 - 199.36);
-    const tBeam = type([meshKitBeam()], K.SOLID, 400, 1e9, 1e9); for (const [x, z, a] of [[0, -210.95, 0], [-8.55, -207.2, PI + 0.818], [8.55, -207.2, PI - 0.818]]) put(tBeam, x, F.y, P0 + z, 1, qYaw(a));
+    putHard([meshKitPost()], 600, [[0, 0, -199.36]]);
+    putHard([meshKitBeam()], 400, [[0, 0, -210.95, 0], [-8.55, 0, -207.2, PI + 0.818], [8.55, 0, -207.2, PI - 0.818]]);
     for (const x of [-34, -26, 27, 36]) put(tCraftIdle, x, 0.02, F.quay - 4.5, 1, qYaw(PI / 2 + rr(-0.08, 0.08)), rgb(1, 1, 1, rng())); // moored at the quay
     // palms along the bank either side of the quay and in rows behind the colonnades
     for (const sd of [-1, 1]) {

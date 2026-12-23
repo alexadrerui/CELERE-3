@@ -103,7 +103,7 @@ function buildWorld() {
   put(type([meshSea()], K.WATER), 0, 0, 0);
   put(type([meshCascades()], K.CASCADE), 0, 0, 0);
 
-  const hard = { domes: [], halls: [], villas: [], shapes: [] };
+  const hard = { domes: [], halls: [], villas: [], shapes: [], solids: [] };
   populate({ type, put, paint, MAP, balRun, gH: land.heightAt, hard });
   return { meshes, types, inst: IB.slice(0, nI * 48), nI, MAP, LANDMAP, ground: land.drawnAt, hard };
 }

@@ -1,6 +1,6 @@
 // collision: what the camera cannot fly into
 // solid: land, water, city ground and quays, podium, bridge decks and pier (passable under arches), harbour quays,
-// west quay, crystal, towers, domes, halls, villas, the bell over the far pyramid and its arms. Trees, bushes, rocks, lotus, farmsteads and piers are not.
+// west quay, crystal, towers, domes, halls, villas; the far pyramid's complex, and the bell over it with its arms. Trees, bushes, rocks, lotus, farmsteads and piers are not.
 // surfaceAt(x, z, y): the floor and ceiling (under a bridge) the camera must keep between. The heights mirror the
 // numbers the meshes are built from (layout.js, meshes.js, city.js): change both together. Runs every frame; no allocation.
 const CLEAR = 0.9, CLEAR_W = 0.55; // clearance above solid ground, and above water
@@ -140,11 +140,64 @@ function bellPush() {
     pushBy(nx, ny, nz, deep);
   }
 }
+// the far pyramid's complex: the very triangles drawn, [mesh, x, y, z, yaw] a piece (city.js). The camera, a ball, is
+// pushed off any whose front it is on; from inside a wall (collision just turned on) it flies out freely. TR: 12 numbers
+// a triangle, corners and unit normal; TC, TI: which triangles each TG-metre square of the plan holds
+const TG = 6, BALL = 0.9, TB = [1e9, 1e9, -1e9, -1e9, 0]; let TR = null, TC = null, TI = null, TW = 0;
+function setSolids(list) {
+  let n = 0; for (const [m] of list) n += m.ib.length / 3; TR = new Float32Array(n * 12); n = 0;
+  for (const [m, x, y, z, a] of list) {
+    const f = new Float32Array(m.vb), co = cos(a), si = sin(a);
+    for (let i = 0; i < m.ib.length; i += 3) {
+      const o = n * 12; for (let k = 0; k < 3; k++) { const v = m.ib[i + k] * 5, u = f[v], w = f[v + 2]; TR[o + k * 3] = x + u * co + w * si; TR[o + k * 3 + 1] = y + f[v + 1]; TR[o + k * 3 + 2] = z - u * si + w * co; }
+      const ux = TR[o + 3] - TR[o], uy = TR[o + 4] - TR[o + 1], uz = TR[o + 5] - TR[o + 2], vx = TR[o + 6] - TR[o], vy = TR[o + 7] - TR[o + 1], vz = TR[o + 8] - TR[o + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = hypot(nx, ny, nz); if (l < 1e-6) continue;
+      TR[o + 9] = nx / l; TR[o + 10] = ny / l; TR[o + 11] = nz / l; n++;
+      for (let k = 0; k < 9; k += 3) { TB[0] = min(TB[0], TR[o + k]); TB[1] = min(TB[1], TR[o + k + 2]); TB[2] = max(TB[2], TR[o + k]); TB[3] = max(TB[3], TR[o + k + 2]); TB[4] = max(TB[4], TR[o + k + 1] + BALL); }
+    }
+  }
+  TB[0] -= BALL; TB[1] -= BALL; TB[2] += BALL; TB[3] += BALL; TW = ceil((TB[2] - TB[0]) / TG); const H = ceil((TB[3] - TB[1]) / TG); TC = new Uint32Array(TW * H + 1);
+  // the squares a triangle comes within BALL of; counted, then filled in
+  const each = (fn) => { for (let t = 0; t < n; t++) {
+    const o = t * 12, ax = TR[o], az = TR[o + 2], bx = TR[o + 3], bz = TR[o + 5], cx = TR[o + 6], cz = TR[o + 8], E = [ax, az, bx, bz, bx, bz, cx, cz, cx, cz, ax, az], s = (bx - ax) * (cz - az) - (bz - az) * (cx - ax) < 0 ? -1 : 1, far = TG * 0.7072 + BALL;
+    const i0 = floor((min(ax, bx, cx) - BALL - TB[0]) / TG), i1 = min(TW - 1, floor((max(ax, bx, cx) + BALL - TB[0]) / TG)), j0 = floor((min(az, bz, cz) - BALL - TB[1]) / TG), j1 = min(H - 1, floor((max(az, bz, cz) + BALL - TB[1]) / TG));
+    for (let j = max(0, j0); j <= j1; j++) for (let i = max(0, i0); i <= i1; i++) {
+      const x = TB[0] + (i + 0.5) * TG, z = TB[1] + (j + 0.5) * TG; let out = false;
+      for (let k = 0; k < 12; k += 4) { const dx = E[k + 2] - E[k], dz = E[k + 3] - E[k + 1]; if (s * (dx * (z - E[k + 1]) - dz * (x - E[k])) < -far * hypot(dx, dz) - 1e-6) out = true; }
+      if (!out) fn(j * TW + i, t);
+    }
+  } };
+  each((c) => { TC[c + 1]++; }); for (let c = 0; c < TW * H; c++) TC[c + 1] += TC[c];
+  TI = new Uint32Array(TC[TW * H]); const at = TC.slice(); each((c, t) => { TI[at[c]++] = t; });
+}
+const bySolids = (x, y, z) => TR !== null && x > TB[0] && x < TB[2] && z > TB[1] && z < TB[3] && y < TB[4];
+function solidPush() {
+  for (let it = 0; it < 6; it++) {
+    const x = F[CX], y = F[CY], z = F[CZ]; if (!bySolids(x, y, z)) return;
+    const c = floor((z - TB[1]) / TG) * TW + floor((x - TB[0]) / TG); let deep = 0.001, nx = 0, ny = 0, nz = 0;
+    for (let q = TC[c]; q < TC[c + 1]; q++) {
+      const o = TI[q] * 12, px = x - TR[o], py = y - TR[o + 1], pz = z - TR[o + 2], h = px * TR[o + 9] + py * TR[o + 10] + pz * TR[o + 11]; if (h < 0 || h >= BALL) continue;
+      // nearest point of the triangle: inside it, or on the nearest of its edges
+      let d2 = 1e9, vx = 0, vy = 0, vz = 0, inside = true;
+      for (let k = 0; k < 3; k++) {
+        const a = o + k * 3, b = o + (k === 2 ? 0 : k * 3 + 3), ex = TR[b] - TR[a], ey = TR[b + 1] - TR[a + 1], ez = TR[b + 2] - TR[a + 2], wx = x - TR[a], wy = y - TR[a + 1], wz = z - TR[a + 2];
+        if ((ey * wz - ez * wy) * TR[o + 9] + (ez * wx - ex * wz) * TR[o + 10] + (ex * wy - ey * wx) * TR[o + 11] >= 0) continue;
+        inside = false; let t = (wx * ex + wy * ey + wz * ez) / (ex * ex + ey * ey + ez * ez + 1e-12); t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const rx = wx - ex * t, ry = wy - ey * t, rz = wz - ez * t, r2 = rx * rx + ry * ry + rz * rz; if (r2 < d2) { d2 = r2; vx = rx; vy = ry; vz = rz; }
+      }
+      if (inside) { if (BALL - h > deep) { deep = BALL - h; nx = TR[o + 9]; ny = TR[o + 10]; nz = TR[o + 11]; } }
+      else if (d2 < BALL * BALL) { const d = sqrt(d2) + 1e-6; if (BALL - d > deep) { deep = BALL - d; nx = vx / d; ny = vy / d; nz = vz / d; } }
+    }
+    if (nx === 0 && ny === 0 && nz === 0) return;
+    pushBy(nx, ny, nz, deep);
+  }
+}
 // move the camera from (px, py, pz) towards F[CX..CZ] (velocity F[VX..VZ]), correcting both in place. Natural ground
-// lifts it; anything built higher than a stair step is a wall it slides along per axis. Long steps go in <= 2 m pieces.
+// lifts it; anything built higher than a stair step is a wall it slides along per axis. Long steps go in <= 2 m pieces,
+// by the far pyramid <= 0.7 m: less than the ball, so that it never jumps through a face.
 function collide(px, py, pz) {
   if (!landY) return;
-  const tx = F[CX], ty = F[CY], tz = F[CZ], n = min(16, ceil(hypot(tx - px, tz - pz, byBell(tx, ty, tz) ? ty - py : 0) / 2));
+  const tx = F[CX], ty = F[CY], tz = F[CZ], fine = byBell(tx, ty, tz) || bySolids(tx, ty, tz) || bySolids(px, py, pz), n = fine ? min(64, ceil(hypot(tx - px, ty - py, tz - pz) / 0.7)) : min(16, ceil(hypot(tx - px, tz - pz) / 2));
   if (n < 2) { collide1(px, py, pz); return; }
   let cx = px, cy = py, cz = pz, dx = (tx - px) / n, dz = (tz - pz) / n; const dy = (ty - py) / n;
   for (let i = 0; i < n; i++) {
@@ -169,4 +222,5 @@ function collide1(px, py, pz) {
   if (y < COL[0]) { y = COL[0]; if (F[VY] < 0) F[VY] = 0; } else if (y > COL[1]) { y = COL[1]; if (F[VY] > 0) F[VY] = 0; }
   F[CX] = x; F[CY] = y; F[CZ] = z;
   if (byBell(x, y, z)) bellPush();
+  if (bySolids(F[CX], F[CY], F[CZ])) { solidPush(); if (F[CY] < COL[0]) F[CY] = COL[0]; }
 }
