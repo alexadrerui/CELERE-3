@@ -114,9 +114,9 @@ function surfaceAt(x, z, y0) {
 }
 // the bell over the far pyramid and the slime arms holding it (bellSolid, meshes.js): volumes, not heights. The camera, a
 // ball, is pushed out of them the shortest way and keeps the speed it has along them.
-let BE = null; const BELL_GAP = 1.1; // the ball's radius; the bell gets a little more, for its swing
+let BE = null, bellOn = true, complexOn = true; const BELL_GAP = 1.1; // the ball's radius; the bell gets a little more, for its swing
 function setBell(b) { BE = b; }
-const byBell = (x, y, z) => BE !== null && abs(x) < 112 && abs(z - BE.z) < 112 && y < BE.y + 200;
+const byBell = (x, y, z) => BE !== null && bellOn && abs(x) < 112 && abs(z - BE.z) < 112 && y < BE.y + 200;
 function pushBy(nx, ny, nz, d) { // out along a unit direction
   F[CX] += nx * d; F[CY] += ny * d; F[CZ] += nz * d;
   const v = F[VX] * nx + F[VY] * ny + F[VZ] * nz; if (v < 0) { F[VX] -= nx * v; F[VY] -= ny * v; F[VZ] -= nz * v; }
@@ -170,7 +170,7 @@ function setSolids(list) {
   each((c) => { TC[c + 1]++; }); for (let c = 0; c < TW * H; c++) TC[c + 1] += TC[c];
   TI = new Uint32Array(TC[TW * H]); const at = TC.slice(); each((c, t) => { TI[at[c]++] = t; });
 }
-const bySolids = (x, y, z) => TR !== null && x > TB[0] && x < TB[2] && z > TB[1] && z < TB[3] && y < TB[4];
+const bySolids = (x, y, z) => TR !== null && complexOn && x > TB[0] && x < TB[2] && z > TB[1] && z < TB[3] && y < TB[4];
 function solidPush() {
   for (let it = 0; it < 6; it++) {
     const x = F[CX], y = F[CY], z = F[CZ]; if (!bySolids(x, y, z)) return;

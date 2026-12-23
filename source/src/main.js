@@ -240,6 +240,7 @@ const cullView = (c, v) => { c.setBindGroup(0, bgCull[v]); c.setPipeline(pReset)
 // draw every caster into a depth map with the shadow view's matrix. Baked maps (half width R) are drawn as BAKEN x BAKEN
 // tiles, each waited for: phone GPUs bin a pass's triangles first and crash on millions. A, B: the map's world axes.
 const BAKEN = QL(1, mob ? 4 : 1, 4); // a phone on Medium needs tiles too
+let bakeFar = null;
 const castInto = async (t, pipes, stat, R = 0, A = LR, B = LU) => {
   const n = R ? BAKEN : 1, U = UB[V_SH], sz = t.width / n;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -264,7 +265,8 @@ const castInto = async (t, pipes, stat, R = 0, A = LR, B = LU) => {
   U[O_LODB] = QL(0, mob ? 250 : 100, 250);
   shadowMat(O_SM + 16, 0, 0, 0, 480, -900, 900, SHN[1], true); await castInto(tSh[1], pSh16, true, 480); await Q.onSubmittedWorkDone();
   shadowMat(O_SM + 32, 0, 0, 0, 1400, -2600, 2600, SHN[2], true); U[O_MISC + 2] = 0.2; await castInto(tSh[2], pShFar, true, 1400); await Q.onSubmittedWorkDone();
-  shadowMat(O_SM + 48, 0, 0, 0, 6800, -9000, 9000, SHN[3], true); U[O_MISC + 2] = 1; await castInto(tSh[3], pShFar, true, 6800); await Q.onSubmittedWorkDone();
+  shadowMat(O_SM + 48, 0, 0, 0, 6800, -9000, 9000, SHN[3], true); U[O_MISC + 2] = 1; const far = U.slice(); await castInto(tSh[3], pShFar, true, 6800); await Q.onSubmittedWorkDone();
+  bakeFar = async () => { const u = U.slice(); U.set(far); try { await castInto(tSh[3], pShFar, true, 6800); } finally { U.set(u); } };
   // top-down height map for sky visibility: +-512 m, heights -60 .. 200 m
   U.fill(0, 0, 16); U[0] = 1 / 512; U[9] = -1 / 512; U[6] = -1 / 260; U[14] = 200 / 260; U[15] = 1; U[O_MISC + 2] = 0;
   plane(U, 0, 1, 0, 0, 0, 0, 0, 512); plane(U, 1, -1, 0, 0, 0, 0, 0, 512); plane(U, 2, 0, 0, 1, 0, 0, 0, 512); plane(U, 3, 0, 0, -1, 0, 0, 0, 512);
@@ -275,6 +277,14 @@ const castInto = async (t, pipes, stat, R = 0, A = LR, B = LU) => {
   tT.destroy();
   U[O_MISC + 2] = 1; U[O_MISC + 3] = 1; U[O_LODB] = 0;
 }
+// hide or show a group of types (city.js): without mesh slots the cull drops them from every view. Their shadows fall in
+// the farthest baked map, drawn again here; not where it goes in tiles while the frames draw shadows too (phones)
+const shown = { bell: true, complex: true }; let baking = Promise.resolve();
+const show = (g, on) => {
+  shown[g] = on; bellOn = shown.bell; complexOn = shown.complex;
+  for (const t of Wd.hard.groups[g]) Q.writeBuffer(bTypes, t * 48, on ? tyU.slice(t * 12, t * 12 + 4) : new Uint32Array(4).fill(NONE));
+  if (!CASC || BAKEN < 2) baking = baking.then(bakeFar);
+};
 const passShadow = depthPass(tSh[0]);
 
 // full-screen passes
@@ -578,6 +588,8 @@ function frame(now) {
 
 // input and menu
 const key = (e, v) => {
+  // Alt+S: the bell and its slime; Alt+P: the pyramid complex
+  if (v && e.altKey && (e.code === 'KeyS' || e.code === 'KeyP')) { e.preventDefault(); if (!e.repeat) { const g = e.code === 'KeyS' ? 'bell' : 'complex'; show(g, !shown[g]); } return; }
   switch (e.code) {
     case 'KeyW': kf = v; break; case 'KeyS': kb = v; break; case 'KeyA': kl = v; break; case 'KeyD': kr = v; break;
     case 'KeyE': ku = v; break; case 'KeyQ': kd = v; break; case 'ShiftLeft': case 'ShiftRight': ks = v; break;

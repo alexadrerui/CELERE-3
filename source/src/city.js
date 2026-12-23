@@ -441,16 +441,17 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     // the kit's complex (BldgLgPyramid_A, ~2.4x), laid out on the kit's own plan (KP, meshes.js; checked in the Kit
     // Lab), around the pyramid's centre: the entrance in the front wall's gap with its causeway, the terrace building
     // on the -x side where the wall bays out round it, with its banners, torches and pots
-    const P0 = F.pyr, [tx, tz] = KP.terrace;
+    const P0 = F.pyr, [tx, tz] = KP.terrace, { bell, complex } = hard.groups; // (types that keys Alt+S and Alt+P hide)
     // put, and make it solid as it is drawn near by (collide.js)
-    const putHard = (lods, d01, at) => { const ty = type(lods, K.SOLID, d01, 1e9, 1e9); for (const [x, y, z, a = 0] of at) { put(ty, x, F.y + y, P0 + z, 1, qYaw(a)); hard.solids.push([lods[0], x, F.y + y, P0 + z, a]); } };
-    putHard([meshPyramidCased()], 1e9, [[0, 0, 0]]);
+    const putHard = (lods, d01, at) => { const ty = type(lods, K.SOLID, d01, 1e9, 1e9); for (const [x, y, z, a = 0] of at) { put(ty, x, F.y + y, P0 + z, 1, qYaw(a)); hard.solids.push([lods[0], x, F.y + y, P0 + z, a]); } return ty; };
+    const t0 = putHard([meshPyramidCased()], 1e9, [[0, 0, 0]]), tb = t0 + 1; // (types are numbered in order)
     // over its head the horned bell, hung by its ring from two hands of black slime, with three words circling it
     put(type([meshHornedBell(0), meshHornedBell(1)], K.SOLID, 420, 1e9, 1e9), 0, F.y + BELL_Y, P0, BELL_K, Q0, 0xfeffffff); // (tint's alpha 254: it swings)
     put(type([meshSlimeArms(0), meshSlimeArms(1)], K.SOLID, 420, 1e9, 1e9), 0, F.y, P0);
     put(type([meshSigils()], K.SIGIL, 1e9, 1e9, 1e9, 0, NO_MIRROR | NO_SHADOW | ALWAYS), 0, F.y + 134, P0); hard.bell = { ...bellSolid(), y: F.y, z: P0 };
     const handSigils = type([meshSigils(true)], K.SIGIL, 1e9, 1e9, 1e9, 0, NO_MIRROR | NO_SHADOW | ALWAYS); // and round each hand, turning the other way
     for (const a of SLIME_ARMS) put(handSigils, a.side * (61.5 + a.out + 6 * sin(a.tilt * DEG)), F.y + a.wrist + 6, P0);
+    for (let t = tb; t <= handSigils; t++) bell.push(t);
     putHard([meshEnclosure(0), meshEnclosure(1)], 600, [[0, 0, 0]]);
     putHard([meshKitEntrance(0), meshKitEntrance(1)], 500, [[0, 0, KP.entranceZ]]);
     putHard([meshKitCauseway(-133.6)], 600, [[0, 0, 0]]);
@@ -469,7 +470,8 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     }
     // the post at the end of the causeway (a slim obelisk), stone beams lying in a fan beyond it
     putHard([meshKitPost()], 600, [[0, 0, -199.36]]);
-    putHard([meshKitBeam()], 400, [[0, 0, -210.95, 0], [-8.55, 0, -207.2, PI + 0.818], [8.55, 0, -207.2, PI - 0.818]]);
+    const t1 = putHard([meshKitBeam()], 400, [[0, 0, -210.95, 0], [-8.55, 0, -207.2, PI + 0.818], [8.55, 0, -207.2, PI - 0.818]]);
+    for (let t = t0; t <= t1; t++) if (!bell.includes(t)) complex.push(t);
     for (const x of [-34, -26, 27, 36]) put(tCraftIdle, x, 0.02, F.quay - 4.5, 1, qYaw(PI / 2 + rr(-0.08, 0.08)), rgb(1, 1, 1, rng())); // moored at the quay
     // palms along the bank either side of the quay and in rows behind the colonnades
     for (const sd of [-1, 1]) {

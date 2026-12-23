@@ -46,6 +46,8 @@ Nothing to install, and it works offline. It needs a browser with **WebGPU**. If
 | Menu | `Esc` releases the mouse and opens the menu |
 | Music on / off | `M` (it starts with your first click or key) |
 | Collision on / off | `C` |
+| Hide / show the bell and its slime | `Alt` + `S` |
+| Hide / show the pyramid complex across the Nile | `Alt` + `P` |
 | Performance stats | `H` |
 | Detail level | **Low**, **Medium** or **High** in the menu (reloads the page) |
 
