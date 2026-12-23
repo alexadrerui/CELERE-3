@@ -47,25 +47,29 @@ canvas:active { cursor: grabbing; }
 #err { display: none; position: fixed; inset: auto 12px 12px 262px; background: #5a1010; color: #fff; padding: 10px 14px; border-radius: 4px; font: 12px ui-monospace, monospace; white-space: pre-wrap; z-index: 9; }
 .legend { font-size: 11px; color: var(--dim); }
 .legend i { display: inline-block; width: 10px; height: 10px; background: var(--bad); vertical-align: -1px; margin-right: 4px; }
+#scene { display: none; width: 100%; height: 100%; border: 0; }
+body.scene #scene { display: block; }
+body.scene #panes, body.scene aside > :not(h1):not(.sub):not(#models):not(.keep) { display: none; }
+body.scene aside > .tool { display: none; }
 </style>
 </head>
 <body>
 <aside>
   <h1>Kit Lab</h1>
   <p class=sub>Modelos procedurais × kit original. Ajuste em <code>tools/kitlab/workbench.js</code>; o projeto não muda até aplicar.</p>
-  <h2>Modelo</h2>
+  <h2 class=keep>Modelo</h2>
   <div id=models></div>
   <h2>Vista</h2>
   <div class=grid id=views></div>
   <div class=grid4 id=azs></div>
-  <p class=sub style="margin-top:6px">Arraste: girar · botão direito: mover · roda: zoom · <b>F</b>: enquadrar</p>
+  <p class="sub tool" style="margin-top:6px">Arraste: girar · botão direito: mover · roda: zoom · <b>F</b>: enquadrar</p>
   <h2>Comparação</h2>
   <label><input type=checkbox id=overlay> Sobrepor a foto do kit</label>
   <label>Opacidade <input type=range id=opacity min=0 max=100 value=50></label>
   <label>Foto <select id=refSel style="flex:1;min-width:0"></select></label>
   <label><input type=checkbox id=camSync checked> Mesma câmera da foto</label>
   <label>Modo <select id=ovMode style="flex:1"><option value=mix>Mistura (opacidade)</option><option value=diff>Diferença (o que não bate brilha)</option><option value=wipe>Cortina (arraste a barra)</option></select></label>
-  <p class=sub><b>[</b> <b>]</b>: foto anterior / próxima · a foto escolhida põe o nosso modelo na mesma câmera quando a peça tem a posição do kit</p>
+  <p class="sub tool"><b>[</b> <b>]</b>: foto anterior / próxima · a foto escolhida põe o nosso modelo na mesma câmera quando a peça tem a posição do kit</p>
   <h2>Kit em 3D <small style="text-transform:none;letter-spacing:0">(só local)</small></h2>
   <label>Mostrar <select id=kitMode style="flex:1"><option value=0>Desligado</option><option value=1>Fantasma (por cima)</option><option value=2>Arame</option><option value=4>Raio-X (através)</option><option value=3>Só o kit</option></select></label>
   <label>Opacidade <input type=range id=kitAlpha min=5 max=100 value=45></label>
@@ -73,7 +77,7 @@ canvas:active { cursor: grabbing; }
   <label><input type=range id=cutPos min=0 max=1000 value=500> <span id=cutVal style="min-width:52px;text-align:right">—</span></label>
   <div class=grid><button id=cutLook title="câmera ortográfica olhando o plano de corte">Ver o corte</button><button id=cutFlip title="mostrar o outro lado do corte">Inverter</button><span></span></div>
   <label><input type=checkbox id=cutProfile> Só o perfil do corte (laranja nosso, ciano kit)</label>
-  <p class=sub id=kitInfo></p>
+  <p class="sub tool" id=kitInfo></p>
   <h2>Checagens</h2>
   <label><input type=checkbox id=backs checked> Faces faltando em magenta</label>
   <p class=legend><i></i>interior visível = face ausente ou virada</p>
@@ -82,6 +86,7 @@ canvas:active { cursor: grabbing; }
   <label>Detalhe <select id=lod><option value=0>LOD 0 (perto)</option><option value=1>LOD 1</option><option value=2>LOD 2 (longe)</option></select></label>
 </aside>
 <main>
+  <iframe id=scene title="Cena principal" allow="autoplay; fullscreen; pointer-lock"></iframe>
   <div id=panes>
     <div class=pane><span class=tag id=ourTag>Nosso modelo</span><div class=frame><canvas id=c></canvas><img id=over alt=""><div id=noModel></div></div></div>
     <div class=pane id=refPane><span class=tag id=refTag>Kit original</span><div class=frame><img id=ref alt=""><div id=refEmpty></div></div></div>

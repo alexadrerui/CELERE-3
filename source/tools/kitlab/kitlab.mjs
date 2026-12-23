@@ -7,6 +7,7 @@
 // The page runs the project's own model code (src/math.js, layout.js, meshes.js, read-only here) followed by
 // workbench.js. A function redefined in workbench.js replaces the project's one in the Kit Lab only; nothing in the
 // scene changes until the finished function is copied back into src/meshes.js.
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, watch, createReadStream, statSync, readdirSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -17,7 +18,12 @@ const src = path.join(here, '..', '..', 'src'), root = path.join(here, '..', '..
 const REF = path.join(root, 'reference', 'kb3d', 'pyramid_detail');
 const PROJECT = ['math.js', 'layout.js', 'meshes.js', 'plants.js']; // (plants.js: the project's plants, for the kit buildings' planters)
 
-function build() {
+// the measured kit models not in the scene: a local archive (git-ignored), shown at /acervo
+const ARCHIVE = path.join(root, 'reference', 'kb3d', 'acervo', 'workbench_acervo.js');
+// the main scene as the Lab shows it: the project's own page, readable, with the development tools
+const buildScene = () => execFileSync(process.execPath, [path.join(here, '..', '..', 'build.mjs'), '--dev'], { stdio: 'inherit' });
+
+function build(bench = path.join(here, 'workbench.js'), page = 'kitlab.html') {
   // the scene's material ids live with its shaders; only that table is taken from there
   const M = readFileSync(path.join(src, 'sh_scene.js'), 'utf8').match(/^const M = \{[^\n]*\};/m)[0];
   // quality settings the model code reads (the scene picks them from the GPU; the lab shows the High level)
@@ -39,12 +45,12 @@ function build() {
   const parts = [stub + `
 const KIT_LARGE = ${kitLarge}; // (before the workbench, which reads it)
 const KIT_SHOTS = ${JSON.stringify(kitShots)};`, 'const LT = { OLIVE: 0, BROAD: 1, PINE: 2, CYPRESS: 3, BLOSSOM: 4, HYDRANGEA: 5, TRAIL: 6, LAVENDER: 7, VLEAF: 8, VBLOSSOM: 9, FROND: 10 }; // (the leaf tiles, as in src/sh_scene.js, for plants.js)', ...PROJECT.map((f) => `// ---- src/${f} (project, read-only here)\n` + readFileSync(path.join(src, f), 'utf8')),
-    '// ---- tools/kitlab/workbench.js\n' + readFileSync(path.join(here, 'workbench.js'), 'utf8'),
+    '// ---- tools/kitlab/workbench.js\n' + readFileSync(bench, 'utf8'),
     `const KIT_DIMS = ${kitDims};`, `const KIT_TOP = ${kitTop}, KIT_PYR = [-194.65, 315.28];`, readFileSync(path.join(here, 'viewer.js'), 'utf8')];
   const js = `(() => {\n${parts.join('\n')}\n})();`;
   const html = readFileSync(path.join(here, 'kitlab.template.html'), 'utf8').replace('/*SCRIPT*/', () => js);
-  writeFileSync(path.join(here, 'kitlab.html'), html);
-  console.log(`kitlab.html built (${(Buffer.byteLength(html) / 1000).toFixed(0)} kB)${existsSync(REF) ? '' : ' - no kit reference renders found in reference/kb3d/pyramid_detail'}`);
+  writeFileSync(path.join(here, page), html);
+  console.log(`${page} built (${(Buffer.byteLength(html) / 1000).toFixed(0)} kB)${existsSync(REF) ? '' : ' - no kit reference renders found in reference/kb3d/pyramid_detail'}`);
 }
 
 // the camera of a part_closeups.py shot, worked out from its name and the framed box as that script does (for the
@@ -66,7 +72,7 @@ function closeCam(box, file) {
   return null;
 }
 
-build();
+buildScene(); build();
 
 if (process.argv.includes('--serve')) {
   const clients = new Set();
@@ -75,12 +81,16 @@ if (process.argv.includes('--serve')) {
     const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (u === '/__reload') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' }); res.write('\n'); clients.add(res); req.on('close', () => clients.delete(res)); return; }
     if (u === '/') { res.writeHead(302, { Location: '/source/tools/kitlab/kitlab.html' }); res.end(); return; }
+    if (u === '/acervo') { // built when asked for (it is large)
+      if (!existsSync(ARCHIVE)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Sem acervo local em ' + ARCHIVE); return; }
+      try { build(ARCHIVE, 'acervo.html'); } catch (e) { res.writeHead(500); res.end(e.message); return; }
+      res.writeHead(302, { Location: '/source/tools/kitlab/acervo.html' }); res.end(); return; }
     const f = path.join(root, u);
     if (!f.startsWith(root) || !existsSync(f) || !statSync(f).isFile()) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     createReadStream(f).pipe(res);
   }).listen(8130, () => console.log('Kit Lab: http://localhost:8130/'));
   let t = 0;
-  const again = () => { clearTimeout(t); t = setTimeout(() => { try { build(); for (const c of clients) c.write('data: reload\n\n'); } catch (e) { console.error(e.message); } }, 150); };
-  for (const f of [path.join(src, 'meshes.js'), path.join(src, 'math.js'), path.join(src, 'layout.js'), path.join(here, 'workbench.js'), path.join(here, 'viewer.js'), path.join(here, 'kitlab.template.html')]) watch(f, again);
+  const again = () => { clearTimeout(t); t = setTimeout(() => { try { buildScene(); build(); for (const c of clients) c.write('data: reload\n\n'); } catch (e) { console.error(e.message); } }, 150); };
+  for (const f of [...readdirSync(src).filter((n) => n.endsWith('.js')).map((n) => path.join(src, n)), path.join(here, '..', '..', 'template.html'), path.join(here, 'workbench.js'), path.join(here, 'viewer.js'), path.join(here, 'kitlab.template.html')]) watch(f, again);
 }

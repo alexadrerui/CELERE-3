@@ -20,7 +20,7 @@ vec3 pig(float k) { int i = int(k / 51. + .5);
   return i == 0 ? vec3(${PIG[0]}) : i == 1 ? vec3(${PIG[1]}) : i == 2 ? vec3(${PIG[2]}) : i == 3 ? vec3(${PIG[3]}) : i == 4 ? vec3(${PIG[4]}) : vec3(${PIG[5]}); }
 vec3 base() { int mt = int(vm.x + .5); float ea = vm.y, eb = vm.z;
   if (mt == ${M.MARBLE}) { if (eb > 90. && eb < 110. && ea > 128.) return vec3(.05, .05, .055); /* (the far pyramid: polished black granite) */ return vec3(.8, .66, .47) * (eb > 250. ? .93 : 1.); }
-  if (mt == ${M.PLASTER} && eb > ${KITC - 5}. && eb < ${KITC + 5}.${KIT_PAL.length ? '' : ' && false'}) return KP[int(ea + .5)]; /* (the kit's measured colours) */
+  ${KIT_PAL.length ? `if (mt == ${M.PLASTER} && eb > ${KITC - 5}. && eb < ${KITC + 5}.) return KP[int(ea + .5)]; /* (the kit's measured colours) */` : ''}
   if (mt == ${M.PLASTER}) { if (eb > 210. && eb < 230.) { int j = int(ea / 51. + .5); return j == 0 ? vec3(.3, .62, .55) : j == 1 ? vec3(.3, .38, .3) : vec3(.55, .22, .17); } /* (PAINT2) */ return eb > 180. && eb < 230. ? pig(ea) : vec3(.8, .68, .52); }
   if (mt == ${M.GOLD}) return vec3(.92, .68, .26);
   if (mt == ${M.TRIM}) return vec3(.87, .79, .65);
@@ -37,7 +37,7 @@ void main() {
   float cd = dot(vp, clip.xyz) - clip.w; if (mode != 2 && dot(clip.xyz, clip.xyz) > .5 && cd > 0.) discard; /* the section: what lies past the plane is cut away */
   if (mode == 1) { o = vec4(0., 0., 0., .55); return; }
   if (!gl_FrontFacing && mode != 2 && dot(clip.xyz, clip.xyz) > .5) { o = vec4(vec3(.3, .27, .24), 1.); return; } /* cut open: its inside, dim */
-  if (!gl_FrontFacing) { if (backs == 1) { o = vec4(1., .24, .94, 1.); return; } }
+  if (!gl_FrontFacing && int(vm.x + .5) < ${M.LEAF}) { if (backs == 1) { o = vec4(1., .24, .94, 1.); return; } } /* (leaves are cards, seen from both sides as in the scene) */
   vec3 N = normalize(gl_FrontFacing || mode == 2 ? vn : -vn); /* (mode 2: the ground, one-sided) */ vec3 L = normalize(vec3(-.45, .78, -.43)); vec3 V = normalize(eye - vp);
   float d = max(dot(N, L), 0.); float hemi = .5 + .5 * N.y;
   vec3 c = base(); vec3 col = c * (vec3(1., .96, .88) * d * .78 + mix(vec3(.24, .22, .2), vec3(.42, .46, .52), hemi) * (.55 + .45 * ao));
@@ -311,6 +311,10 @@ function pick(m) {
   model = m; let mesh;
   for (const b of $('models').querySelectorAll('button')) b.classList.toggle('on', b.dataset.id === m.id);
   try { localStorage.kitlabModel = m.id; } catch {}
+  // the main scene: the real page in a frame (its own shaders, movement and performance); leaving it frees its GPU memory
+  document.body.classList.toggle('scene', !!m.scene); const fr = $('scene');
+  if (m.scene) { cur = null; kitFree(); fr.src = '../../../dev.html'; $('info').textContent = 'Cena principal (dev.html, feita de source/src a cada mudança) · F: voo · B: voo com medição de desempenho'; return; }
+  if (fr.getAttribute('src')) fr.removeAttribute('src');
   if (!m.build) { // a kit building with no model yet: its photos, size and parts
     cur = null; $('noModel').style.display = 'flex'; $('ourTag').textContent = 'Nosso modelo · ' + m.name; const a = m.kitInfo, k = (x) => (x * KIT_SCALE).toFixed(0), RL = { high: 'alta', medium: 'média', low: 'baixa' };
     $('noModel').textContent = `${m.name}\nainda sem modelo procedural\n\nkit ×${KIT_SCALE}: ${k(a.dims[0])} × ${k(a.dims[2])} × ${k(a.dims[1])} m (largura × altura × profundidade)\n${a.parts} peças · relevância: ${RL[a.rel] || '—'}`;
@@ -327,13 +331,13 @@ function pick(m) {
 // the list: a building is one entry; its parts (entries with parent: its id) fold under it, opened by clicking it
 let openP = null; try { openP = localStorage.kitlabOpen || null; } catch {}
 function listModels() {
-  const G = { complex: 'Complexo da pirâmide · no jogo', large: 'Prédios grandes do kit · sem modelo', medium: 'Prédios médios do kit · sem modelo', small: 'Prédios pequenos do kit · sem modelo' }, RL = { high: 'alta', medium: 'média', low: 'baixa' }; let h = '', g = '';
+  const G = { scene: 'Cena de referência', complex: 'Complexo da pirâmide · no jogo', large: 'Prédios grandes do kit · sem modelo', medium: 'Prédios médios do kit · sem modelo', small: 'Prédios pequenos do kit · sem modelo' }, RL = { high: 'alta', medium: 'média', low: 'baixa' }; let h = '', g = '';
   for (const m of MODELS) {
     if (m.parent && m.parent !== openP) continue;
     if (m.group !== g) { g = m.group; h += `<h3>${G[g] || g}</h3>`; }
     const r = m.kitInfo && m.kitInfo.rel, tag = r ? `<span class="tag ${r}">${RL[r]}</span>` : '';
     const kids = MODELS.filter((c) => c.parent === m.id).length, fold = kids ? `<span class="fold">${openP === m.id ? '▾' : '▸'} ${kids} peças</span>` : '';
-    const sub = m.kitInfo ? `${(m.kitInfo.dims[0] * KIT_SCALE).toFixed(0)} × ${(m.kitInfo.dims[1] * KIT_SCALE).toFixed(0)} m · ${m.kitInfo.parts} peças` : m.kit ? 'kit: ' + m.kit : 'sem peça no kit';
+    const sub = m.scene ? 'a página real, com todos os elementos' : m.kitInfo ? `${(m.kitInfo.dims[0] * KIT_SCALE).toFixed(0)} × ${(m.kitInfo.dims[1] * KIT_SCALE).toFixed(0)} m · ${m.kitInfo.parts} peças` : m.kit ? 'kit: ' + m.kit : 'sem peça no kit';
     h += `<button data-id="${m.id}" class="${m.build ? '' : 'todo'}${m.parent ? ' child' : ''}${model && model.id === m.id ? ' on' : ''}">${tag}${fold}${m.name}<small>${sub}</small></button>`;
   }
   $('models').innerHTML = h;

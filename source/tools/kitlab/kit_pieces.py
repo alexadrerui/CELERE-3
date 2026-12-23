@@ -52,6 +52,8 @@ def cls(m):
   if 'Metal' in m: return 'K' if 'Black' in m else 'G'
   if 'Rope' in m or 'Wicker' in m: return 'R'
   if 'Plaster' in m or m in ('Mud','MudDamage'): return 'Q'  # (plaster, mud)
+  if 'NBrick' in m or 'SandStone' in m or 'StoneTrim' in m or 'StoneCoal' in m: return 'Q'  # (stone, brick, coal)
+  if m.startswith('Fur'): return 'H'  # (furs)
   if 'PRed' in m: return 'J'  # (wood painted red)
   if 'Terracotta' in m: return 'V'  # (terracotta tiles)
   if 'Copper' in m: return 'G'

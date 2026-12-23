@@ -42,3 +42,66 @@ exportadas (LICOES, regra 15).
 ## Muro
 - No Kit 3D, o muro do kit parece bem menor que o nosso. Conferir a escala e a altura com a checagem por cortes
   (`section_check.mjs wall`).
+
+# Revisão completa de 2026-12-22 (superfície medida nos dois sentidos, cena real x kit)
+
+**Andamento (2026-12-22):**
+- Muro, aba da pirâmide, folhas dos obeliscos, estandarte e terraço: aprovados, já em `src/`. O usuário ainda não decidiu se
+  usa o terraço: tudo o que é dele depende de `KP.terraceOn` (desligado, o muro fecha reto).
+- `kitTools` (`src/meshes.js`): ferramentas comuns do terraço e da entrada (faces, sólidos, cornija varrida).
+- Entrada refeita: aprovada, já em `src/` (urnas, calçada e poste em `city.js`; `clipPyramid` apagado).
+- Pirâmide refeita: aprovada, já em `src/` (`meshPyramidCased`, `PYR_BASE`, `PYR_RUN`, `PYR_HALF`; a entrada acompanha a face por
+  `PYR_HALF`). Granito preto mantido.
+- Obelisco: faces no mesmo plano no rodapé e uma fresta de poucos pixels na cornija.
+- Prévia na cena real: `python reference/kb3d/revisao_piramide/previa.py` (com terraço) e `previa.py sem` (sem ele).
+
+Provas e números: `reference/kb3d/revisao_piramide/` (local). "Fora" = parte da superfície
+visível do kit sem a nossa a menos de 25 cm.
+
+| peça | fora | média |
+|---|---|---|
+| Pirâmide | 77% | 0,59 m (máx. 1,20) |
+| Muro | 60% | 0,51 m |
+| Entrada | 58% | 1,8 m |
+| Terraço | 35% | 0,46 m (máx. 7,35) |
+| Potes | 35% | 0,21 m |
+| Braseiro | 28% (só a chama) | 0,53 m |
+| Estandarte | 23% | 0,15 m |
+| Obelisco | 20% | 0,18 m |
+| Tocha | 4% | 0,08 m |
+
+## 1. Terraço
+- Frente do andar de cima: o kit tem moldura inclinada em cada painel, porta central e degrau; o nosso é uma rampa lisa.
+  As duas tochas altas (x -153,8) saem de dentro da rampa: o pé dela está ~1,5 m à frente do kit.
+- Laterais do andar de cima: o kit tem portas altas com moldura e banco corrido; o nosso tem janelinhas douradas.
+- Cornijas: côncavas e listradas finas no kit; faixa reta com blocos coloridos no nosso.
+- Pavilhões da frente: no kit são fechados dos lados, com portal aberto e rodapé; os nossos são 4 pilares com teto.
+- Paredes: faltam as molduras de tubo e as colunas listradas de canto. Escada: corrimão de pedra com tubo dourado no
+  kit; faixa vermelha no nosso.
+- Peças do interior ausentes (portas abertas no kit): 8 tochas e 6 potes de 3,3 m.
+
+## 2. Muro
+- Está ~1,1 m para dentro (face externa em 122,5; kit 123,7).
+- Perfil: no kit a faixa de cima avança ~0,8 m sobre os painéis; no nosso é rente. Altura 11,5 contra 10,7.
+- Rodapé: 1,4 m de altura e só do lado de fora no kit; o nosso existe dos dois lados e é bem mais largo.
+- Ameias: passo de 6,65 m, vãos retos com fundo inclinado; as nossas têm 7,2 m e são trapézios.
+- Pilastras do pátio fora de fase com as do kit.
+
+## 3. Entrada
+- Os 7 itens de cima continuam valendo. Fachada do arco ~1,5 a 2 m à frente; torres ~1,5 m mais fundas para cada lado.
+- Colunas do arco: redondas e grossas no kit, quadradas no nosso. Faltam as faixas listradas ao lado do arco.
+- Nicho da torre: laje rasa no kit, moldura funda no nosso.
+- Porta: o kit tem duas urnas com fogo (TorchBowl, 2,8 m); o nosso tem tochas altas.
+
+## 4. Pirâmide
+- Pé ~1,2 m para dentro (105,2 contra 106,4 na meia largura) e a inclinação cruza a do kit no meio.
+
+## 5. Defeitos de face
+- **Pisca (faces no mesmo plano):** crista do muro, reboco contra pedra, na volta toda (y 10,2 a 10,9); telhado dos blocos
+  laterais da entrada (y 27); ponta do telhado do salão (z 49 a 52); bordas da flâmula.
+- **Aberto por baixo:** aba da ponta dourada da pirâmide (y 81,5); friso do muro do pátio (y 8,8); pé das folhas douradas
+  dos obeliscos; pé do mastro do estandarte.
+
+## Ficam como estão (decisões)
+- Granito preto polido na pirâmide.
+

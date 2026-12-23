@@ -11,6 +11,16 @@ npm run kitlab          # http://localhost:8130 — rebuilds and reloads when a 
 npm run kitlab:build    # only writes tools/kitlab/kitlab.html (it also opens straight from disk)
 ```
 
+## The scene is the reference
+
+- The first entry, **Cena principal · Celere**, is the real page (`dev.html`, rebuilt from `src/` on every change), with
+  its shaders, movement and performance. The other entries are the parts of what is already in the scene.
+- The other models measured from the kit are **not in the repository**: they stay in the local archive,
+  `reference/kb3d/acervo/workbench_acervo.js` (git-ignored). With the server running, <http://localhost:8130/acervo>
+  opens the Lab with all of them.
+- To add one to the scene: choose it in the archive, bring only its function and data to `src/`, place it in
+  `src/city.js` (as the pyramid complex), and run `tools/kitlab/scene_measure.mjs` before and after.
+
 ## What it shows
 
 - **Models**: each kit part we build (pyramid, entrance, terrace, wall, corner obelisk, banner, torch, fire bowl, pots,
