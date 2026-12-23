@@ -55,6 +55,9 @@ exportadas (LICOES, regra 15).
 - Obeliscos medidos e refeitos: aprovados, já em `src/`: os de canto (`meshKitObelisk(lod)`: 20% do kit a mais de 25 cm antes, 0%
   agora) e o do fim da calçada (`meshKitPost`, com o piso redondo; `meshKitCauseway` e `meshKitBeam` ajustados).
 - Falta medir o tempo de GPU dos obeliscos novos (a placa estava ocupada em 22/12): `scene_measure.mjs`.
+- Faces enterradas (22/12): a entrada é cortada a 0,3 m para dentro da face da pirâmide (`face` em `meshKitEntrance`), o muro não
+  desenha o que fica inteiro dentro das torres (`inTower`), e `kitTools` descarta cantos repetidos. Cortar faces só em parte
+  escondidas (o lado das torres dentro do muro) daria mais triângulos, não menos. O terraço, se voltar, merece o mesmo corte.
 - Prévia na cena real: `python reference/kb3d/revisao_piramide/previa.py` (sem o terraço, como a cena) e `previa.py com` (com ele).
 
 Provas e números: `reference/kb3d/revisao_piramide/` (local). "Fora" = parte da superfície

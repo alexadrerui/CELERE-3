@@ -597,7 +597,9 @@ const PYR_Z = (y) => PYR_FACE(y) + KP.entranceZ;
 // - between tower and arch a wall in two steps with gilt slots; behind the towers blocks sloping down to the pyramid
 function meshKitEntrance(lod) {
   const mb = new MB(1 << 16); mb.fr = [0, 0, -KP.entranceZ, 1, 0, 1];
-  const K = kitTools(mb, lod), { white, red, tan, gold, pave, stone, glyphs, ink, face, solid, rect, block, batter, bar, plate, cornice } = K;
+  const K = kitTools(mb, lod), { white, red, tan, gold, pave, stone, glyphs, ink, solid, rect, block, batter, bar, plate, cornice } = K;
+  // a face, cut off a hand's breadth inside the pyramid (what runs on into it is never seen)
+  const face = (p, out) => { const d = p.map(([, y, z]) => z - PYR_Z(y) - 0.3), q = []; p.forEach((a, i) => { const j = (i + 1) % p.length, b = p[j]; if (d[i] <= 0) q.push(a); if ((d[i] < 0 && d[j] > 0) || (d[i] > 0 && d[j] < 0)) { const t = d[i] / (d[i] - d[j]); q.push(a.map((v, k) => v + (b[k] - v) * t)); } }); if (q.length > 2) K.face(q, out); };
   const X = [1, 0, 0], UP = [0, 1, 0], F = [0, 0, -1], B = [0, 0, 1];
   // a wall's courses from its foot up: plain stone, an inscribed band, white, a band of painted reeds, white; P(u, y) places it
   const COURSES_ = [[-2, 1.55, 'stone'], [1.55, 5.15, 'glyphs'], [5.15, 7.5, 'white'], [7.5, 8.5, 'reeds'], [8.5, 99, 'white']];
@@ -684,7 +686,7 @@ function kitTools(mb, lod) {
   const white = () => paint(mb, WHITE), red = () => paint(mb, RED), tan = () => unpaint(mb, M.TRIM), gold = () => unpaint(mb, M.GOLD), pave = () => unpaint(mb, M.PAVE), stone = () => { mb.mat = M.MARBLE; mb.eb = 0; mb.ea = WEATHERED; }, glyphs = () => { mb.mat = M.MARBLE; mb.eb = GLYPH; mb.ea = 12; };
   const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], lin = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   // a flat convex face, its corners in order round it, turned to face `out`
-  const face = (p, out) => { let n = vnorm(vcross(sub(p[1], p[0]), sub(p[2], p[0]))); if (dot(n, out) < 0) { p = p.slice().reverse(); n = n.map((v) => -v); } mb.poly(p, n, 1); };
+  const face = (p, out) => { p = p.filter((v, i) => { const w = p[(i || p.length) - 1]; return hypot(v[0] - w[0], v[1] - w[1], v[2] - w[2]) > 1e-5; }); if (p.length < 3) return; /* (corners that coincide) */ let n = vnorm(vcross(sub(p[1], p[0]), sub(p[2], p[0]))); if (dot(n, out) < 0) { p = p.slice().reverse(); n = n.map((v) => -v); } mb.poly(p, n, 1); };
   // a six-sided solid from its foot's four corners and its head's; skip: 0 foot, 1 head, 2-5 sides
   const solid = (A, B, skip = [0]) => { const all = [...A, ...B], c = [0, 1, 2].map((k) => all.reduce((s, p) => s + p[k], 0) / 8), F = [A, B, ...[0, 1, 2, 3].map((i) => [A[i], A[(i + 1) % 4], B[(i + 1) % 4], B[i]])];
     F.forEach((f, i) => { if (!skip.includes(i)) face(f, sub(f[0].map((v, k) => (v + f[2][k]) / 2), c)); }); };
@@ -692,7 +694,7 @@ function kitTools(mb, lod) {
   const block = (x0, x1, y0, y1, w0, w1, skip) => solid(rect(x0, x1, y0, w0, w1), rect(x0, x1, y1, w0, w1), skip);
   const batter = (y0, y1, a, b, skip) => solid(rect(a[0], a[1], y0, a[2], a[3]), rect(b[0], b[1], y1, b[2], b[3]), skip);
   // a slab standing d0..d1 proud of a face; P(u, v, d) places it
-  const proud = (P, u0, u1, v0, v1, d1, d0 = 0) => { const q = (d) => [P(u0, v0, d), P(u1, v0, d), P(u1, v1, d), P(u0, v1, d)]; solid(q(d0), q(d1)); };
+  const proud = (P, u0, u1, v0, v1, d1, d0 = 0, skip) => { const q = (d) => [P(u0, v0, d), P(u1, v0, d), P(u1, v1, d), P(u0, v1, d)]; solid(q(d0), q(d1), skip); };
   const pig = [RED, OCHRE, RED, OCHRE, RED, BLUE, RED, OCHRE, WHITE, OCHRE], ink = (i) => paint(mb, pig[i % pig.length]);
   const striped = (P, u0, u1, v0, v1, d, out, pitch) => { const n = max(1, round((u1 - u0) / pitch)); for (let i = 0; i < n; i++) { if (lod) red(); else ink(i); const a = u0 + (u1 - u0) * i / n, b = u0 + (u1 - u0) * (i + 1) / n; face([P(a, v0, d), P(b, v0, d), P(b, v1, d), P(a, v1, d)], out); if (lod) { face([P(b, v0, d), P(u1, v0, d), P(u1, v1, d), P(b, v1, d)], out); break; } } };
   // the cornice: a gilt roll, a striped cavetto, a slab; swept along N (points on the wall's face at the slab's top level),
@@ -730,7 +732,7 @@ function meshKitObelisk(lod) {
   // ---- plinth
   glyphs(); squareLoft(face, [[6.03, 0.3], [6.03, 1.9]]);
   red(); squareLoft(face, [[6.19, -2], [6.19, 0.38], [6.0, 0.38]]); squareLoft(face, [[6.0, 1.8], [6.19, 1.8], [6.19, 2.13]]);
-  for (const s of SIDES) { const P = on(s); for (const u of [-5.34, -3.97, -2.21, -0.08, 1.75, 3.65, 5.34]) proud((x, y, d) => P(x, y, 6.03 + d), u - 0.16, u + 0.16, 0.36, 1.82, 0.15); }
+  for (const s of SIDES) { const P = on(s); for (const u of [-5.34, -3.97, -2.21, -0.08, 1.75, 3.65, 5.34]) proud((x, y, d) => P(x, y, 6.03 + d), u - 0.16, u + 0.16, 0.36, 1.82, 0.15, 0, [0, 2, 4]); /* (its ends lie in the rails) */ }
   gold(); squareLoft(face, lod ? [[6.0, 2.11], [6.36, 2.11], [6.36, 2.39], [5.98, 2.39]] : [[6.0, 2.11], [6.23, 2.11], [6.34, 2.16], [6.38, 2.25], [6.34, 2.34], [6.23, 2.39], [5.98, 2.39]]);
   squareLoft(face, lod ? [[5.98, 2.39], [6.18, 3.05], [7.2, 3.42]] : [[5.98, 2.39], [5.98, 2.5], [6.03, 2.8], [6.18, 3.05], [6.42, 3.25], [6.75, 3.38], [7.2, 3.42]], lod ? 9 : 30, (i) => (lod ? paint(mb, i % 3 === 2 ? OCHRE : RED) : ink(i)));
   stone(); squareLoft(face, [[7.2, 3.42], [7.27, 3.49], [7.27, 4.13], [7.2, 4.2], [4.6, 4.2]]);
@@ -939,7 +941,8 @@ const WALL_CORNERS = [[123.7, -124.1], [-143.2, -124.1], [-143.2, 122.9], [123.7
 function meshEnclosure(lod, bay = KP.terraceOn) {
   const mb = new MB(1 << 15), white = () => paint(mb, WHITE), tan = () => unpaint(mb, M.TRIM), stone = () => { mb.mat = M.MARBLE; mb.eb = 0; mb.ea = WEATHERED; }, gold = () => { mb.mat = M.GOLD; mb.eb = mb.ea = 0; };
   // a flat face from its corners in order round it, turned to face `out`
-  const face = (p, out) => { const e = [0, 1, 2].map((k) => p[1][k] - p[0][k]), f = [0, 1, 2].map((k) => p[2][k] - p[0][k]), n = vnorm(vcross(e, f)), d = n[0] * out[0] + n[1] * out[1] + n[2] * out[2]; if (d < 0) { p = p.slice().reverse(); for (let k = 0; k < 3; k++) n[k] = -n[k]; } mb.poly(p, n, 1); };
+  const inTower = (p) => WALL_TOWERS.some(([x, z]) => p.every((q) => abs(q[0] - x) < 2.89 && abs(q[2] - z) < 2.89 && q[1] < 10.63)); // (never seen)
+  const face = (p, out) => { if (inTower(p)) return; const e = [0, 1, 2].map((k) => p[1][k] - p[0][k]), f = [0, 1, 2].map((k) => p[2][k] - p[0][k]), n = vnorm(vcross(e, f)), d = n[0] * out[0] + n[1] * out[1] + n[2] * out[2]; if (d < 0) { p = p.slice().reverse(); for (let k = 0; k < 3; k++) n[k] = -n[k]; } mb.poly(p, n, 1); };
   // a square or oblong pier's rings: R = [[y, half across, half deep], ...], between consecutive rings; sk: sides left out
   const rings = (P, R, sides = [0, 1, 2, 3]) => { for (let i = 0; i + 1 < R.length; i++) { const [ya, a, b] = R[i], [yb, c, d] = R[i + 1]; for (const k of sides) { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]], [p0, p1] = [q[k], q[(k + 1) % 4]], O = [[0, -1], [1, 0], [0, 1], [-1, 0]][k], o = P(O[0], 0, O[1]), z = P(0, 0, 0);
     const flat = abs(yb - ya) < 1e-6; face([P(p0[0] * a, ya, p0[1] * b), P(p1[0] * a, ya, p1[1] * b), P(p1[0] * c, yb, p1[1] * d), P(p0[0] * c, yb, p0[1] * d)], flat ? [0, c < a ? 1 : -1, 0] : [o[0] - z[0], 0, o[2] - z[2]]); } } };
