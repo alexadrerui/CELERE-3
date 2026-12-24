@@ -872,3 +872,11 @@ far renders and some section cuts, and for most angles the "kit" pane showed a p
 - **Desenho por prédio:** panos de 2 m pedem desenho mais grosso (texcells.py, `ta_` e `ta2_`), senão um pano passa de 45 mil triângulos.
 - **Fila de recortes (paintq.py)** e nenhuma simplificação da malha cujo resultado não é usado: um tapete travado havia 16 minutos passou a 10 segundos.
 - **Paus abertos numa ponta no próprio kit:** capends.py põe a tampa, só nas formas usadas por aquele prédio.
+
+## Musician A, repasse (2026-12-24)
+- **O primeiro modelo foi trocado pelo medido:** 49 grupos, 1.792.909 triângulos no kit (com o Tarp). Chaves `ms_`, `MS_ST` (11), `MS_OB` (38). O pano pendurado (`Tarp`) e as seis lamparinas continuam os do primeiro modelo, por decisão do usuário: `msKept` os põe no lugar. `meshKitMusician` e `muItem` ficam no arquivo: a pirâmide em construção usa peças deles.
+- **Peças que não se refazem:** os rótulos do kit vão em `<grupo>.excl.json` e libinject.py os deixa de fora (senão a lamparina sai em dobro).
+- **Listras pintadas** (cornija): faixas exatas medidas no perfil da textura (`stripes` em texcells.py), não manchas por tom.
+- **Vime:** a trama é regular; passo de linhas e colunas pela transformada de Fourier e uma vareta por cruzamento (`weave`).
+- **Tamanho real da estampa antes de escolher o desenho:** onde ela se repete a cada 39 cm, o desenho cheio custa 97 mil triângulos por almofada e nem se vê; ali vale o mais simples.
+- **Retalhos claros nos tambores do kit** não estão na malha (medido: o couro fica 3 mm por dentro do vime em toda volta); devem vir do relevo do material no render: não se copiam.
