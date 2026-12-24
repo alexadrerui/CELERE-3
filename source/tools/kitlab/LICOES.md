@@ -856,3 +856,11 @@ far renders and some section cuts, and for most angles the "kit" pane showed a p
 - **Tijolo em parede grande:** `MINB=0.24` (com 6 cm, a torre dava 828 mil triângulos).
 - **Reconhecer peças densas (libtype.py):** 200 pontos de amostra primeiro, a peça toda só se a amostra encaixar: de mais de 10 minutos para 1.
 - **Medir em paralelo:** ladder/tent não dependem dos grupos ainda não reconhecidos: 42 grupos em 50 s. Panos muito densos: bigdecim.py.
+
+## Drinking Hall A (2026-12-24)
+- **58 grupos, 1.025.037 triângulos no kit** (malha antiga a 39%: reexportada inteira). Desvio máximo de 5,2 mm, e as áreas pintadas iguais às do kit. Chaves `dh_`, `DH_XF`, `DH_ST` (16), `DH_OB` (42). Modelo no acervo local.
+- **Cortar pelo desenho da própria textura (texcells.py, usado por masonry.py):** contornos lidos no mapa de altura, nas cores e na opacidade, e os triângulos do kit cortados por eles: blocos de cantaria, ladrilhos, cada pedra do calçamento, franjas da palha, traços do letreiro, estampas do toldo e dos potes. Linhas limpas, sem o serrilhado da pintura por regiões.
+- **Pedras e blocos passam da borda da textura:** procurar também nas repetições vizinhas; sem isso somem partes. Conferir sempre a área pintada contra a do kit, por peça.
+- **Tons de estampas coloridas:** separar também pelo matiz, com sementes de cor afastadas; só por brilho, vermelho e azul se misturam.
+- **Peças de 2 anéis com pontas que não se correspondem (postes, soleiras):** até 9 cm de desvio; `RAW=1` em masonry.py usa a malha medida.
+- **Reconhecer formas em lote (libtypes.py, libpar2.sh):** a biblioteca é lida uma vez só, com o mesmo resultado: 9 grupos em 22 s em vez de vários minutos.
