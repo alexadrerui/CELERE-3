@@ -848,3 +848,11 @@ far renders and some section cuts, and for most angles the "kit" pane showed a p
 - **Peso medido no acervo** (só os dados; compactado como o build faz): obelisco 1,5 MB; Músico 3,4; Metal Worker 3,8; Fruit Dealer 3,9; doca 5,6; pirâmide em construção 12,1. A página inteira tem cerca de 0,1 MB: um prédio inteiro não entra como está, precisa de versão para a cena (LODs, peças repetidas por instância, coordenadas compactas).
 - O complexo da pirâmide é leve porque é todo função (`mesh*` em src/meshes.js), sem tabelas de vértices.
 - Medir a cena antes e depois de cada elemento: `scene_measure.mjs`. Base: 1920x1080, 3,8 a 5,9 ms de GPU, até 2,7 M triângulos na vista principal.
+
+## Tool Maker A (2026-12-23)
+- **50 grupos (48 medidos e as 2 palmeiras do projeto), 1.538.078 triângulos no kit** (malha antiga a 26%: reexportada inteira). Desvio máximo de 5,3 mm, menos uma dobra do pano do telhado junto à estaca (17,6 mm). Chaves `tm_`, `TM_XF`, `TM_ST` (17), `TM_OB` (33). Modelo no acervo local.
+- **Textura de mais de uma cor:** a média apaga o desenho. `EXTRA` em masonry.py pinta por regiões também o reboco com faixa laranja (MudPlasterOrange), a lona de dois tons (FabricTentC), os papiros (AtlasOpacityA) e o pano de hieróglifos.
+- **Tábuas de textura (WoodPlank): não pintar por regiões** (vira camuflagem e fica pesado). `planks()` corta os triângulos pelas juntas lidas na textura, cada tábua com seu tom: 4 mil triângulos em vez de 77 mil.
+- **Tijolo em parede grande:** `MINB=0.24` (com 6 cm, a torre dava 828 mil triângulos).
+- **Reconhecer peças densas (libtype.py):** 200 pontos de amostra primeiro, a peça toda só se a amostra encaixar: de mais de 10 minutos para 1.
+- **Medir em paralelo:** ladder/tent não dependem dos grupos ainda não reconhecidos: 42 grupos em 50 s. Panos muito densos: bigdecim.py.

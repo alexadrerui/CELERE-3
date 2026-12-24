@@ -67,7 +67,7 @@ MODELS.splice(2, 0, { id: 'bellsupport', name: 'Suporte do sino · mãos de lodo
 const KIT_PT = { BldgLgTempleOfAnubis_A: 'Templo de Anúbis', BldgLgPyramidConstruction_A: 'Pirâmide em construção', BldgLgObelisk_A: 'Grande obelisco',
   BldgLgSacrificialAltar_A: 'Altar de sacrifícios', BldgLgEmbalmingTemple_A: 'Templo de embalsamamento', BldgLgRoyalGarden_A: 'Jardim real',
   BldgLgRoyalPalace_A: 'Palácio real', BldgLgObservatory_A: 'Observatório' };
-const ARCHIVED = ['BldgLgPyramidConstruction_A', 'BldgLgObelisk_A', 'BldgMdTextileArtisian_A', 'BldgMdMusician_A', 'BldgSmDock_A', 'BldgSmFruitDealer_A', 'BldgSmMetalWorker_A'];
+const ARCHIVED = ['BldgLgPyramidConstruction_A', 'BldgLgObelisk_A', 'BldgMdTextileArtisian_A', 'BldgMdMusician_A', 'BldgSmDock_A', 'BldgSmFruitDealer_A', 'BldgSmMetalWorker_A', 'BldgSmToolMaker_A'];
 { const rank = { high: 0, medium: 1, low: 2, '': 3 }, sizes = { Lg: 'large', Md: 'medium', Sm: 'small' }, size = (a) => sizes[a.id.slice(4, 6)], order = ['large', 'medium', 'small'];
   const L = KIT_LARGE.filter((a) => a.id !== 'BldgLgPyramid_A').map((a) => ({ a, done: ARCHIVED.includes(a.id) }));
   L.sort((p, q) => p.done - q.done || order.indexOf(size(p.a)) - order.indexOf(size(q.a)) || rank[p.a.rel] - rank[q.a.rel] || q.a.dims[0] * q.a.dims[1] - p.a.dims[0] * p.a.dims[1]);

@@ -369,12 +369,12 @@ function pick(m) {
   if (m.scene) { cur = null; kitFree(); fr.src = '../../../dev.html'; $('info').textContent = 'Cena principal (dev.html, feita de source/src a cada mudança) · F: voo · B: voo com medição de desempenho'; return; }
   if (fr.getAttribute('src')) fr.removeAttribute('src');
   if (!m.build) { // a kit building with no model yet: its photos, size and parts
-    cur = null; $('noModel').style.display = 'flex'; $('ourTag').textContent = (m.archived ? 'Kit em 3D · nosso modelo em localhost:8130/acervo · ' : 'Kit em 3D · ainda sem o nosso modelo · ') + m.name; const a = m.kitInfo, k = (x) => (x * KIT_SCALE).toFixed(m.loose ? 2 : 0), RL = { high: 'alta', medium: 'média', low: 'baixa' };
+    cur = null; $('noModel').style.display = 'flex'; $('ourTag').textContent = (m.archived ? 'Kit em 3D (o nosso está no acervo) · ' : 'Kit em 3D · ainda sem o nosso modelo · ') + m.name; $('toArchive').style.display = m.archived ? 'block' : 'none'; /* (the archive opens on the same model: localStorage) */ const a = m.kitInfo, k = (x) => (x * KIT_SCALE).toFixed(m.loose ? 2 : 0), RL = { high: 'alta', medium: 'média', low: 'baixa' };
     $('noModel').textContent = `${m.name}\n${m.archived ? 'já medido: o nosso modelo está em localhost:8130/acervo' : 'ainda sem modelo procedural'}\n\nkit ×${KIT_SCALE}: ${k(a.dims[0])} × ${k(a.dims[2])} × ${k(a.dims[1])} m (largura × altura × profundidade)\n${a.parts} peças · relevância: ${RL[a.rel] || '—'}`;
     $('info').innerHTML = `<b>${m.name}</b> (${m.kit}) · kit ×${KIT_SCALE}: <b>${k(a.dims[0])} × ${k(a.dims[2])} × ${k(a.dims[1])} m</b> · ${a.parts} peças · ${a.tris.toLocaleString()} triângulos no kit\npeças: ${[...new Set(a.names.map((n) => n.replace(/[A-Z]$/, '')))].join(', ')}`;
     setView(['front', 'top'].includes(view) ? view : 'az045'); redraw(); kitFree(); kitLoad(); return; // (the kit stands in for ours: built afresh)
   }
-  $('noModel').style.display = 'none';
+  $('noModel').style.display = $('toArchive').style.display = 'none';
   try { mesh = m.build(+$('lod').value); } catch (e) { $('err').style.display = 'block'; $('err').textContent = `${m.name}: ${e.message}\n${(e.stack || '').split('\n').slice(1, 4).join('\n')}`; return; }
   $('err').style.display = 'none'; upload(mesh); $('ourTag').textContent = 'Nosso modelo · ' + m.name;
   $('azs').querySelectorAll('[data-v=low]').forEach((b) => { b.style.display = m.kit === 'complex' ? '' : 'none'; });
@@ -452,7 +452,7 @@ function info() {
   const kd = model && (model.kitDims || KIT_DIMS[model.kit]);
   if (kd) { const k = [kd[0] * KIT_SCALE, kd[2] * KIT_SCALE, kd[1] * KIT_SCALE]; kit = `   kit ×${KIT_SCALE}: <b>${f(k[0])} × ${f(k[1])} × ${f(k[2])}</b> m   (diferença ${['x', 'y', 'z'].map((a, i) => `${a} ${d[i] - k[i] >= 0 ? '+' : ''}${f(d[i] - k[i])}`).join('  ')})`; }
   const e = camEye();
-  $('info').innerHTML = `nosso: <b>${f(d[0])} × ${f(d[1])} × ${f(d[2])}</b> m (largura × altura × profundidade)${kit}\n${cur.nv.toLocaleString()} vértices · ${(cur.n / 3).toLocaleString()} triângulos · câmera ${f(e[0])}, ${f(e[1])}, ${f(e[2])} → ${f(cam.tgt[0])}, ${f(cam.tgt[1])}, ${f(cam.tgt[2])}${cam.ortho ? ' (orto)' : ''}`;
+  $('info').innerHTML = `${cur.nv ? 'nosso' : 'só o kit'}: <b>${f(d[0])} × ${f(d[1])} × ${f(d[2])}</b> m (largura × altura × profundidade)${kit}\n${cur.nv.toLocaleString()} vértices · ${(cur.n / 3).toLocaleString()} triângulos · câmera ${f(e[0])}, ${f(e[1])}, ${f(e[2])} → ${f(cam.tgt[0])}, ${f(cam.tgt[1])}, ${f(cam.tgt[2])}${cam.ortho ? ' (orto)' : ''}`;
 }
 // look(eye, target): a free camera (for tests and for sharing a view); also mb.find(): where the magenta pixels are
 const look = (e, t) => { cam.ortho = false; cam.fovY = 2 * Math.atan(13.5 / 35); cam.tgt = t.slice(); const d = [e[0] - t[0], e[1] - t[1], e[2] - t[2]]; cam.dist = hypot(...d); cam.pit = Math.asin(d[1] / cam.dist); cam.yaw = Math.atan2(d[0], -d[2]); view = ''; syncButtons(); redraw(); };
