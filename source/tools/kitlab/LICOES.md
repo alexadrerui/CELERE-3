@@ -864,3 +864,11 @@ far renders and some section cuts, and for most angles the "kit" pane showed a p
 - **Tons de estampas coloridas:** separar também pelo matiz, com sementes de cor afastadas; só por brilho, vermelho e azul se misturam.
 - **Peças de 2 anéis com pontas que não se correspondem (postes, soleiras):** até 9 cm de desvio; `RAW=1` em masonry.py usa a malha medida.
 - **Reconhecer formas em lote (libtypes.py, libpar2.sh):** a biblioteca é lida uma vez só, com o mesmo resultado: 9 grupos em 22 s em vez de vários minutos.
+
+## Textile Artisan A, repasse (2026-12-24)
+- **O primeiro modelo (2026-11) foi trocado pelo medido:** 30 grupos, 1.435.358 triângulos no kit. Chaves `ta_`, `TA_ST` (13), `TA_OB` (17). `meshKitTextile` continua no arquivo: a lamparina do Musician vem dele e não pode mudar.
+- **Tecidos densos:** simplificar antes de recortar, cada pedaço da textura separado e com a borda intacta (`slim` em masonry.py): o desenho não sai do lugar.
+- **Fios claros entre dois contornos** (sobras da simplificação) vão para o tom vizinho; sem isso o tijolo fica com riscos de reboco.
+- **Desenho por prédio:** panos de 2 m pedem desenho mais grosso (texcells.py, `ta_` e `ta2_`), senão um pano passa de 45 mil triângulos.
+- **Fila de recortes (paintq.py)** e nenhuma simplificação da malha cujo resultado não é usado: um tapete travado havia 16 minutos passou a 10 segundos.
+- **Paus abertos numa ponta no próprio kit:** capends.py põe a tampa, só nas formas usadas por aquele prédio.
