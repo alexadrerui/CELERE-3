@@ -880,3 +880,12 @@ far renders and some section cuts, and for most angles the "kit" pane showed a p
 - **Vime:** a trama é regular; passo de linhas e colunas pela transformada de Fourier e uma vareta por cruzamento (`weave`).
 - **Tamanho real da estampa antes de escolher o desenho:** onde ela se repete a cada 39 cm, o desenho cheio custa 97 mil triângulos por almofada e nem se vê; ali vale o mais simples.
 - **Retalhos claros nos tambores do kit** não estão na malha (medido: o couro fica 3 mm por dentro do vime em toda volta); devem vir do relevo do material no render: não se copiam.
+
+## The Oracle A (2026-12-24)
+- **Medido inteiro:** 27 grupos, 1.129.536 triângulos no kit. Chaves `or_`, `OR_ST` (10), `OR_OB` (17). Desvio máximo 10 mm (cobertura de palha), até 6 mm no resto.
+- **Janela que some no render do kit não é janela fechada:** o material tem relevo por deslocamento e o reboco tapa o vão. Conferir com raio na malha (`scene`/`object.ray_cast`) antes de mexer: a malha manda.
+- **Barras pintadas entre duas bordas** (`frieze` em texcells.py): cada barra com as suas bordas medidas pelo perfil de cor; mais leve e mais limpo que o desenho por tons.
+- **Mudança de cor bem na aresta da parede:** a linha irregular da textura vira serrilhado ali; descer a linha um fio (2% da textura) tira o defeito.
+- **Sem chamas:** a cidade perdida tem braseiros apagados (src/meshes.js), então os planos de fogo do kit (`DecalsFire`) ficam de fora por `.excl.json`.
+- **Redução de malha muito grande** (tronco de 54 mil, falcão de 101 mil triângulos): leva de 15 a 25 minutos num processo só; começar por ela.
+- **libinject.py só depois do ALLDONE:** `items.json` ainda está sendo escrito na etapa de encaixe.
