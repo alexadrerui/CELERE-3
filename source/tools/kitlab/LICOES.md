@@ -898,3 +898,10 @@ far renders and some section cuts, and for most angles the "kit" pane showed a p
 - **Vértices certos não bastam:** friso fino com um lado aberto, copiado por giro, tem os mesmos pontos e a abertura do lado errado. `ownmesh.py` compara também as faces e dá à peça a sua própria malha.
 - **Estátua muito densa** (60 a 73 mil triângulos): `bigdecim.py`, em fatias paralelas, leva 1 a 2 minutos; tent.py passa de 50. Usar desde o início.
 - **Água do kit é transparente:** desenhada com a pedra do fundo escurecida, na altura da água.
+
+## Acervo separado por prédio (2026-12-25)
+- **Um arquivo por prédio:** `reference/kb3d/acervo/<prédio>.json` (formas, posições e paleta, tudo o que ele usa). `workbench_acervo.js` ficou só com o código (12 MB), e `indice.json` lista os grupos. Um arquivo único de 414 MB estava perto do limite do navegador (512 MB).
+- **Um prédio na memória por vez:** `kitData` lê o arquivo ao montar um modelo e solta o anterior.
+- **Paleta por prédio:** as cores vão para o desenho como `uniform` (viewer.js), não mais fixas no programa. Um prédio novo não precisa mais disputar as 256 cores com os outros.
+- **Separar:** `python reference/kb3d/mesh/tools/split.py <workbench inteiro> reference/kb3d/acervo [prédio]`. Com o prédio no fim, só o arquivo dele é escrito.
+- **Conferência ao mexer no formato:** soma de verificação de cada modelo, antes e depois (576 iguais).

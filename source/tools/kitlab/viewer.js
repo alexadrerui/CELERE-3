@@ -19,7 +19,7 @@ void main() { vn = n.xyz; vp = p; vm = m; ao = n.w; int mt = int(m.x + .5);
 const fs = `#version 300 es
 precision highp float;
 in vec3 vn; in vec3 vp; flat in vec4 vm; in float ao; uniform vec3 eye; uniform int backs; uniform int mode; uniform vec4 clip; uniform float time; out vec4 o;
-${KIT_PAL.length ? `const vec3 KP[${KIT_PAL.length}] = vec3[${KIT_PAL.length}](${KIT_PAL.map((c) => `vec3(${c.map((x) => x.toFixed(3)).join(', ')})`).join(', ')});` : ''}
+${KIT_PAL.length ? 'uniform vec3 KP[256]; /* (the open building\'s own colours) */' : ''}
 vec3 pig(float k) { int i = int(k / 51. + .5);
   return i == 0 ? vec3(${PIG[0]}) : i == 1 ? vec3(${PIG[1]}) : i == 2 ? vec3(${PIG[2]}) : i == 3 ? vec3(${PIG[3]}) : i == 4 ? vec3(${PIG[4]}) : vec3(${PIG[5]}); }
 vec3 base() { int mt = int(vm.x + .5); float ea = vm.y, eb = vm.z;
@@ -58,7 +58,7 @@ void main() {
   o = vec4(pow(col, vec3(.95)), 1.); }`;
 function sh(t, s) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
 const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog);
-const U = (n) => gl.getUniformLocation(prog, n), uVP = U('VP'), uEye = U('eye'), uBacks = U('backs'), uMode = U('mode'), uClip = U('clip'), uTime = U('time');
+const U = (n) => gl.getUniformLocation(prog, n), uVP = U('VP'), uEye = U('eye'), uBacks = U('backs'), uMode = U('mode'), uClip = U('clip'), uTime = U('time'), uPal = U('KP'); let palF = null;
 
 // ---- the kit's own mesh, for comparing in 3D (tools/kitlab/kit_mesh.py exports it to reference/kb3d/mesh/, local only:
 // it is read here at run time and never written into the page or the project)
@@ -251,7 +251,7 @@ function draw() {
   if (!cur) return;
   const { VP, eye } = matrices(w / h), clip = cutPlane(), km0 = +$('kitMode').value, km = model && !model.build ? (km0 === 2 ? 2 : 3) : km0, band = $('cutProfile').checked && clip[0] + clip[1] + clip[2] !== 0;
   if (band) { gl.clearColor(.1, .09, .08, 1); gl.clear(gl.COLOR_BUFFER_BIT); drawSection(VP, clip, w, h, km); info(); return; }
-  gl.useProgram(prog); gl.uniform4fv(uClip, clip); gl.uniformMatrix4fv(uVP, false, VP); gl.uniform3fv(uEye, eye); gl.uniform1i(uBacks, $('backs').checked ? 1 : 0); gl.uniform1i(uMode, 0); gl.uniform1f(uTime, time);
+  gl.useProgram(prog); if (uPal && palF) gl.uniform3fv(uPal, palF); gl.uniform4fv(uClip, clip); gl.uniformMatrix4fv(uVP, false, VP); gl.uniform3fv(uEye, eye); gl.uniform1i(uBacks, $('backs').checked ? 1 : 0); gl.uniform1i(uMode, 0); gl.uniform1f(uTime, time);
   if ($('ground').checked) { const s = hypot(cur.hi[0] - cur.lo[0], cur.hi[2] - cur.lo[2]) * 3 + 20; groundAt(-0.02, s); gl.bindVertexArray(gvao); gl.uniform1i(uBacks, 0); gl.uniform1i(uMode, 2); gl.drawArrays(gl.TRIANGLE_FAN, 0, 4); gl.uniform1i(uMode, 0); gl.uniform1i(uBacks, $('backs').checked ? 1 : 0); }
   // front faces first, then back faces pushed a little away in depth: a back face shows (magenta) only where no front
   // face covers it, i.e. a real hole, not a thin plate's far side winning a depth tie from afar (the game culls back
@@ -376,7 +376,7 @@ function pick(m) {
   }
   $('noModel').style.display = $('toArchive').style.display = 'none';
   try { mesh = m.build(+$('lod').value); } catch (e) { $('err').style.display = 'block'; $('err').textContent = `${m.name}: ${e.message}\n${(e.stack || '').split('\n').slice(1, 4).join('\n')}`; return; }
-  $('err').style.display = 'none'; upload(mesh); $('ourTag').textContent = 'Nosso modelo · ' + m.name;
+  $('err').style.display = 'none'; if (KIT_PAL.length) palF = new Float32Array(KIT_PAL.flat()); upload(mesh); $('ourTag').textContent = 'Nosso modelo · ' + m.name;
   $('azs').querySelectorAll('[data-v=low]').forEach((b) => { b.style.display = m.kit === 'complex' ? '' : 'none'; });
   setView(m.kit === 'complex' && !(view.startsWith('az') || view === 'top') ? 'az045' : view);
   kitLoad();

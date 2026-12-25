@@ -18,7 +18,8 @@ const src = path.join(here, '..', '..', 'src'), root = path.join(here, '..', '..
 const REF = path.join(root, 'reference', 'kb3d', 'pyramid_detail');
 const PROJECT = ['math.js', 'layout.js', 'meshes.js', 'plants.js']; // (plants.js: the project's plants, for the kit buildings' planters)
 
-// the measured kit models not in the scene: a local archive (git-ignored), shown at /acervo
+// the measured kit models not in the scene: a local archive (git-ignored), shown at /acervo; this file is its code, beside it one data
+// file per building (<asset>.json: shapes, pieces, colours), read by the page when a model of that building is opened
 const ARCHIVE = path.join(root, 'reference', 'kb3d', 'acervo', 'workbench_acervo.js');
 // the main scene as the Lab shows it: the project's own page, readable, with the development tools
 const buildScene = () => execFileSync(process.execPath, [path.join(here, '..', '..', 'build.mjs'), '--dev'], { stdio: 'inherit' });
@@ -81,7 +82,7 @@ if (process.argv.includes('--serve')) {
     const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (u === '/__reload') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' }); res.write('\n'); clients.add(res); req.on('close', () => clients.delete(res)); return; }
     if (u === '/') { res.writeHead(302, { Location: '/source/tools/kitlab/kitlab.html' }); res.end(); return; }
-    if (u === '/acervo') { // built when asked for (it is large)
+    if (u === '/acervo') { // built when asked for
       if (!existsSync(ARCHIVE)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Sem acervo local em ' + ARCHIVE); return; }
       try { build(ARCHIVE, 'acervo.html'); } catch (e) { res.writeHead(500); res.end(e.message); return; }
       res.writeHead(302, { Location: '/source/tools/kitlab/acervo.html' }); res.end(); return; }
