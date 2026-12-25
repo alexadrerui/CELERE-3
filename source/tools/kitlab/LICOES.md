@@ -889,3 +889,12 @@ far renders and some section cuts, and for most angles the "kit" pane showed a p
 - **Sem chamas:** a cidade perdida tem braseiros apagados (src/meshes.js), então os planos de fogo do kit (`DecalsFire`) ficam de fora por `.excl.json`.
 - **Redução de malha muito grande** (tronco de 54 mil, falcão de 101 mil triângulos): leva de 15 a 25 minutos num processo só; começar por ela.
 - **libinject.py só depois do ALLDONE:** `items.json` ainda está sendo escrito na etapa de encaixe.
+
+## Palácio real (2026-12-24)
+- **Medido inteiro:** 55 grupos, 2.805.039 triângulos no kit. Chaves `rp_`, `RP_ST` (12), `RP_OB` (43).
+- **Peça pintada repetida é referência, não cópia** (`paintref.py`): mesma malha e mesmas coordenadas de textura, só movida, também entre prédios. 162 das 335 peças reaproveitaram o desenho pronto (`<grupo>.refs.json`, lido por libinject.py).
+- **Textura com vários frisos** (`bands` em texcells.py): cada faixa com os seus próprios tons; numa paleta só, as cores de uma faixa comem as da outra. Triângulos pintados (`zigzag`): seguir as linhas escuras pelo melhor caminho e dar a cada triângulo a sua cor.
+- **Blocos com junta visível:** o bloco recolhido meia junta, a junta com a cor dela.
+- **Vértices certos não bastam:** friso fino com um lado aberto, copiado por giro, tem os mesmos pontos e a abertura do lado errado. `ownmesh.py` compara também as faces e dá à peça a sua própria malha.
+- **Estátua muito densa** (60 a 73 mil triângulos): `bigdecim.py`, em fatias paralelas, leva 1 a 2 minutos; tent.py passa de 50. Usar desde o início.
+- **Água do kit é transparente:** desenhada com a pedra do fundo escurecida, na altura da água.
