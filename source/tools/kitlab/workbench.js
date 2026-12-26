@@ -119,3 +119,12 @@ const kitBuried = (g, l, R = 90, st = 4) => { const mb = new MB(1 << 17), q = ne
 MODELS.splice(1, 0, ...[[BURIED[0], 'Soterrado · templo e bairro do vale', 88], [BURIED[6], 'Soterrado · um grupo de casas', 90], [{ ...BURIED[0], c: [676, -108], houses: [], walls: [], obelisks: [] }, 'Soterrado · só o templo', 44, 3],
   [BURIED.find((g) => g.plaza), 'Soterrado · praça das colunas', 40, 2], [BURIED.find((g) => g.mansion), 'Soterrado · casarão com pátio', 40, 2], [BURIED.find((g) => g.gate), 'Soterrado · portão e muralha', 48, 2], [BURIED.find((g) => g.watch), 'Soterrado · torre de vigia', 36, 2],
   [{ id: 'one', c: [474, -210], houses: BURIED[6].houses.slice(0, 1), walls: [], obelisks: [] }, 'Soterrado · uma casa', 18, 2]].map(([g, name, R, st], i) => ({ id: 'buried' + i, name, kit: '', group: 'complex', parent: 'complex', loose: true, build: (l) => kitBuried(g.id === 'one' ? { ...g, c: g.houses[0].slice(0, 2) } : g, l, R, st) })));
+
+// ======== the works in the buried quarter: carts, tools, what holds walls and sand (WORKS, src/meshes.js), side by side on sand ========
+const workShow = (list) => (l) => { const mb = new MB(1 << 15); let X0 = 0, X1 = 0, Z0 = 0, Z1 = 0; for (const [k, x, z, a, o] of list) { mb.add(meshWork(k, l, o, (x * 7 + z * 3 + 50) & 255), x, 0, z, a); X0 = min(X0, x); X1 = max(X1, x); Z0 = min(Z0, z); Z1 = max(Z1, z); }
+  mb.mat = M.GROUND; mb.ea = mb.eb = mb.ec = 0; mb.poly([[X0 - 6, 0, Z0 - 6], [X0 - 6, 0, Z1 + 6], [X1 + 6, 0, Z1 + 6], [X1 + 6, 0, Z0 - 6]], [0, 1, 0], 1); return mb.build(); };
+MODELS.splice(1, 0, ...[
+  ['Canteiro · carrinhos e trenós', [['cart', -6, -3, 0, { load: 'sand' }], ['cart', -6, 2.2, 0, { load: 'bricks' }], ['cart', 2, -3, 0, { load: 'boards', open: true }], ['cart', 1.5, 2, 0, { hand: true, load: 'sand' }], ['cart', 6, 2, 0, { hand: true }], ['sledge', -6, 6.4, 0, {}], ['sledge', 3, 6.4, 0, { load: 'jars' }], ['barrow', 8.5, -3.6, 0, {}], ['barrow', 8.5, -1.6, 0, { load: 'baskets' }]]],
+  ['Canteiro · ferramentas e tijolos', [['tools', -6, 0, 0], ['spoil', -1.5, -2, 0], ['brickyard', 4.5, 0, 0], ['boards', -1, 3, 0], ['awning', -7, 7, 0]]],
+  ['Canteiro · escoras e contenção', [['windbreak', -8, 0, 0, { n: 4 }], ['sacks', -3.5, 0, 0, { n: 7, h: 3 }], ['shore', 0, 0, 0, { h: 3.6, n: 3 }], ['scaffold', 6, 0, 0, { f: 2 }], ['sheers', 11.5, 0, 0, { drum: true }], ['sheers', 11.5, 7, 0.6, {}]]],
+].map(([name, list], i) => ({ id: 'works' + i, name, kit: '', group: 'complex', parent: 'complex', loose: true, build: workShow(list) })));
