@@ -388,7 +388,7 @@ function meshVilla(seed, lod, wr) {
   }
   if (rng() < 0.5) rng();
   // collision shape: main radius if round, half sizes, parapet top; wing centre, half sizes (-1 if none), top
-  return { mesh: mb.build(), anchors, wr: wOut, shape: [circ ? R : 0, hx, hz, top + 0.95, wOut ? wOut[0] : 0, wOut ? wOut[1] : 0, wOut ? wOut[2] : -1, wOut ? wOut[3] : -1, wTop] };
+  return { mesh: mb.build(), anchors, wr: wOut, slab: (ex + ez + 0.4) * 0.62 + 2.2, shape: [circ ? R : 0, hx, hz, top + 0.95, wOut ? wOut[0] : 0, wOut ? wOut[1] : 0, wOut ? wOut[2] : -1, wOut ? wOut[3] : -1, wTop] };
 }
 
 // arcaded hall along a ring

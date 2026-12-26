@@ -140,6 +140,9 @@ const RIV_GAP = 8.4, RIV_SHELF = 12;
 // the quay's bridge over it: half width, half length of the arch and of the whole, its centre line's distance from the bank
 // the walk along the outer quay, behind its coping: from and to (distance out from the bank), height
 const QWALK = { a: 0.64, b: 5.1, y: 10.08 };
+// kerbs of the paved ways, centre lines: along the inner banks (distance from the water) and the avenues (from their
+// middle) in the garden quarters, and along the avenues outside the city
+const KERB = { bank: 4.2, city: 8.5, road: 5.15, w: 0.17 };
 const MOUTH = { hw: 2.4, arch: 10.6, end: 19.6, hump: 0.3, out: 2.3 };
 const RIV_MOUTH = (() => { let a = -440, b = RIV_Z0; for (let i = 0; i < 40; i++) { const z = (a + b) / 2, x = riverX(z); if (hypot(x, z) > RB.out(atan2(z, x))) a = z; else b = z; } const x = riverX(a); return { x, z: a, t: atan2(a, x), r: hypot(x, a) }; })();
 // the way to the west quay: the south-west avenue bends right at r = 722 into the lane (parcel band 5), follows it north,

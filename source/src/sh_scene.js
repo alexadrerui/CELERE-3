@@ -367,10 +367,10 @@ fn terrain(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f, tv: vec3f) -> Mt {
   o.alb = mix(o.alb, rock, rk); o.rough = mix(o.rough, .8, rk); o.nb = mix(o.nb, rn, rk);
   // roads: the spokes continue as pale stone ways
   let a6 = (fract((th - PI * .5) / (PI / 3.) + .5) - .5) * (PI / 3.); let lat = abs(r * sin(a6));
-  var road = (1. - ss(4.6, 5.4, lat + (B.a - .5) * .6)) * ss(-3., 1., h) * (1. - ss(760., 900., r)) * step(0., cos(a6));
+  var road = (1. - ss(5.05, 5.25, lat)) * ss(-3., 1., h) * (1. - ss(760., 900., r)) * step(0., cos(a6));
   // (the south-west one bends into the way to the west quay, which the map marks as track and verge at once)
-  if (p.x < 0. && p.z > 0.) { road *= 1. - ss(${WAY_END - 4}., ${WAY_END + 1}., r); }
-  road = max(road, ss(.5, .7, mp.r * mp.b + (B.a - .5) * .15) * ss(-3., 1., h));
+  if (p.x < 0. && p.z > 0.) { road *= 1. - ss(${WAY_END - 15}., ${WAY_END - 14}., r); }
+  road = max(road, ss(.5, .7, mp.r * mp.b) * ss(-3., 1., h));
   if (road > 0.) { let m = marble(p, dx, dy, w, vec3f(0.)); let g = p.xz / 1.6; let f = min(fract(g), 1. - fract(g)) * 1.6; o.alb = mix(o.alb, vec3f(.72, .69, .62) * m.rgb * (1. - .4 * line(min(f.x, f.y), .012, fw)), road); o.rough = mix(o.rough, .5, road); o.nb *= 1. - road * .8; }
   // shore: wet rock and sand, then the sea bed with weed
   let bsand = vec3f(.62, .5, .36) * (.8 + .4 * B.a);

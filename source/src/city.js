@@ -5,8 +5,11 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
   // farmland and wild land draw from their own stream, so changes there move nothing in the city
   const rngA = RNG(20261), rngB = RNG(90210); let rng = rngA; const rr = (a, b) => a + (b - a) * rng();
   // bushes and rocks (`loose`) are not put down on the way to the west quay
-  const onWalk = (x, z, m) => { const e = hypot(x, z) - RB.out(atan2(z, x)); return e > -1 && e < QWALK.b + m; }; // the outer quay's walk (and coping)
-  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (loose.has(ty) && y < 16) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7)) return; } putAny(ty, x, y, z, ...a); };
+  const inWalk = (x, z, m) => { const zn = zoneOf(x, z); return (zn === 4 || zn === 6) && (edgeDist(x, z) < KERB.bank + m || spokeLat(x, z) < KERB.city + m); }; // the garden quarters' paved ways
+  const onWalk = (x, z, m) => { if (inWalk(x, z, m)) return true; const e = hypot(x, z) - RB.out(atan2(z, x)); return e > -1 && e < QWALK.b + m; }; // the outer quay's walk (and coping)
+  let mute = false; // nothing is planted while set
+  let onMoved = () => false;
+  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute) return; if (loose.has(ty) && y < 16) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
   // plant types
   // leaf tints are square roots (the shader squares them); alpha seeds the flower colour
   // olive: tamarisk, plane: sycamore fig, pine: umbrella acacia, bloom: flowering acacia, cypress: date palm
@@ -39,13 +42,13 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
     const s = V[i + 5], X = (dx * V[i + 3] - dz * V[i + 4]) / s, Z = (dx * V[i + 4] + dz * V[i + 3]) / s, o = V[i + 6] * 9; if (H[o] > 0 ? hypot(X, Z) < H[o] + m : abs(X) < H[o + 1] + m && abs(Z) < H[o + 2] + m) return true;
     if (H[o + 6] > 0 && abs(X - H[o + 4]) < H[o + 6] + m && abs(Z - H[o + 5]) < H[o + 7] + m) return true; } return false; };
   const trunkBy = (x, z, d) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = planted.get((floor(x / CELL) + i) * 8192 + floor(z / CELL) + j); if (c) for (let q = 0; q < c.length; q += 3) if (hypot(x - c[q], z - c[q + 1]) < d) return true; } return false; };
-  const inCanal = (x, z) => { const r = hypot(x, z), t = atan2(z, x); return r > RB.gar(t) - 0.8 && r < RB.out(t) + QWALK.b + 1.2; }; // the outer one, and the walk along it
+  const inCanal = (x, z) => { const r = hypot(x, z), t = atan2(z, x); if (inWalk(x, z, 0.8)) return true; return r > RB.gar(t) - 0.8 && r < RB.out(t) + QWALK.b + 1.2; }; // the outer one, and the walk along it
   // all random numbers are drawn before deciding, so a skipped tree moves nothing else. `walls`: keep the crown off buildings
   const tree = (k, x, y, z, s = 1, seed = (rng() * 256) | 0, lap = 0.69, walls = false) => {
     const ty = trees[k][seed & 1], sc = s * rr(0.85, 1.2), q = qYaw(rng() * TAU), tint = tintOf(k, seed), sy = rr(0.9, 1.15);
     // (one in the way to the west quay moves to its side)
     const w = y < 16 && wayAt(x, z); if (w && w[0] < 7.4) { const m = 7.4 + (seed & 3) * 0.4 - w[0]; x += w[2] * m; z += w[3] * m; y = gH(x, z); }
-    if ((walls && !free(x, z, crowns[ty] * sc * 0.45 - 1.2)) || !roomFor(x, z, crowns[ty] * sc, lap) || inVilla(x, z) || inCanal(x, z) || (spokeLat(x, z) < 9.3 && !(x < 0 && z > 0 && hypot(x, z) > WAY_END + 24))) { nCut++; return false; }
+    if ((walls && !free(x, z, crowns[ty] * sc * 0.45 - 1.2)) || !roomFor(x, z, crowns[ty] * sc, lap) || inVilla(x, z) || onMoved(x, z) || inCanal(x, z) || (spokeLat(x, z) < 9.3 && !(x < 0 && z > 0 && hypot(x, z) > WAY_END + 24))) { nCut++; return false; }
     put(ty, x, y, z, sc, q, tint, sy); nTree++; return true;
   };
   const shrubDef = [[0.9, 0.8, LT.HYDRANGEA, 40, 0.34, { tile2: LT.BROAD, frac2: 0.5 }], [0.6, 0.55, LT.LAVENDER, 30, 0.34, { up: 1 }], [1.1, 0.9, LT.BLOSSOM, 44, 0.36, { tile2: LT.BROAD, frac2: 0.5 }], [1.0, 1.1, LT.BROAD, 30, 0.46, {}], [0.8, 0.5, LT.BLOSSOM, 30, 0.32, { tile2: LT.LAVENDER, frac2: 0.5 }]];
@@ -102,41 +105,71 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
   // garden quarter: villas
   const NV = 14, villas = [];
   // Low: one level coarser (far level: windows laid on plain walls, see `bay`)
-  for (let v = 0; v < NV; v++) { const a = meshVilla(v + 1, low ? 1 : 0), b = meshVilla(v + 1, low ? 2 : 1); villas.push({ ty: type([a.mesh, b.mesh], K.SOLID, 330, 1e9, 3000), anchors: a.anchors }); hard.shapes.push(...a.shape); }
+  for (let v = 0; v < NV; v++) { const a = meshVilla(v + 1, low ? 1 : 0), b = meshVilla(v + 1, low ? 2 : 1); villas.push({ ty: type([a.mesh, b.mesh], K.SOLID, 330, 1e9, 3000), anchors: a.anchors, slab: a.slab, wr: a.wr }); hard.shapes.push(...a.shape); }
   const PLASTER = [[0.92, 0.85, 0.72], [0.9, 0.86, 0.78], [0.84, 0.84, 0.82], [0.72, 0.86, 0.84], [0.93, 0.74, 0.7], [0.93, 0.9, 0.84], [0.9, 0.8, 0.62]];
-  let nVilla = 0;
+  let nVilla = 0, plan = null, nPlan = 0;
   const villa = (x, y, z, yaw) => {
+    const x0 = x, z0 = z;
     const vi = (rng() * NV) | 0, v = villas[vi], s = rr(0.92, 1.1), c = PLASTER[(rng() * PLASTER.length) | 0], co = cos(yaw), si = sin(yaw);
-    put(v.ty, x, y, z, s, qYaw(yaw), rgb(c[0], c[1], c[2])); occ.push([x, z, 8.2 * s]); nVilla++; hard.villas.push(x, y, z, co, si, s, vi);
-    if (hypot(x, z) < 420) { paint(x, z, 9.5, 2, 200, 2.5); paint(x, z, 7, 1, 230, 2); }
+    if (plan && mute) plan.push({ x, z, s, co, si, v, x0: x, z0: z }); else if (plan) { x = plan[nPlan].x; z = plan[nPlan++].z; }
+    put(v.ty, x, y, z, s, qYaw(yaw), rgb(c[0], c[1], c[2])); occ.push([x0, z0, 8.2 * s]); nVilla++; hard.villas.push(x, y, z, co, si, s, vi);
+    if (!mute && hypot(x, z) < 420) { paint(x, z, 9.5, 2, 200, 2.5); paint(x, z, 7, 1, 230, 2); }
     for (const a of v.anchors) {
       const X = x + (a[0] * co + a[2] * si) * s, Z = z + (-a[0] * si + a[2] * co) * s, Y = y + a[1] * s;
       if (a[4] === 0) { if (rng() < 0.7) vine(X, Y, Z, a[3] + yaw, rng() < 0.6 ? 1 : (rng() * 3) | 0); } else if (a[4] === 1) { shrub((rng() * 5) | 0, X, Y, Z, 1.1); if (rng() < 0.5) put(tUrn, X + 1, Y, Z + 0.6, 1.2); } else if (rng() < 0.8) planter(X, Y, Z, a[3] + yaw);
     }
   };
-  for (const [fi, fo] of [[RB.mid, RB.chi], [RB.cho, RB.gar]]) for (let r = 262; r < 372; r += 21.5) {
+  const quarter = () => { for (const [fi, fo] of [[RB.mid, RB.chi], [RB.cho, RB.gar]]) for (let r = 262; r < 372; r += 21.5) {
     const n = floor(TAU * r / 25);
     for (let i = 0; i < n; i++) {
       const t = (i + rr(0.15, 0.85)) / n * TAU, q = r + rr(-6, 6), x = q * cos(t), z = q * sin(t);
       if (q < fi(t) + 12 || q > fo(t) - 12 || spokeLat(x, z) < 18 || !free(x, z, 9)) continue;
       villa(x, LAND, z, t + (rng() < 0.5 ? 0 : PI) + rr(-0.5, 0.5));
     }
-  }
+  } };
+  // The quarter is laid out twice with the same random numbers: first on paper, where any house whose terrace or wing
+  // reaches a paved way moves off it, the shortest way clear of its neighbours; then in place. (What is planted later
+  // still follows the first layout, so nothing else moves.)
+  { const draw = rng, tape = [], n = occ.length, m = hard.villas.length; plan = []; mute = true; rng = () => { const v = draw(); tape.push(v); return v; };
+    quarter(); occ.length = n; hard.villas.length = m; nVilla = 0; mute = false;
+    const wing = (h, x, z, a, b) => { const w = h.v.wr, X = w[0] + a * w[2], Z = w[1] + b * w[3]; return [x + (X * h.co + Z * h.si) * h.s, z + (-X * h.si + Z * h.co) * h.s]; };
+    const round = (h, x, z) => { const R = [[x, z, h.v.slab * h.s]]; if (h.v.wr) R.push([...wing(h, x, z, 0, 0), max(h.v.wr[2], h.v.wr[3]) * 1.08 * h.s]); return R; };
+    // how far it reaches into the ways (kerb and a margin; behind the avenues' palms)
+    const over = (h, x, z) => { let d = 0; const P = []; for (let i = 0; i < 16; i++) P.push([x + h.v.slab * h.s * cos(i * PI / 8), z + h.v.slab * h.s * sin(i * PI / 8)]); if (h.v.wr) for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) P.push(wing(h, x, z, a, b));
+      for (const p of P) { const zn = zoneOf(p[0], p[1]); d = max(d, zn === 4 || zn === 6 ? max(KERB.bank + 1 - edgeDist(p[0], p[1]), KERB.city + 2.9 - spokeLat(p[0], p[1])) : 9); } return d; };
+    const near = (h, x, z) => { let d = 0; const A = round(h, x, z); for (const q of plan) if (q !== h && hypot(q.x - x, q.z - z) < 40) for (const a of A) for (const b of round(q, q.x, q.z)) d = max(d, a[2] + b[2] - hypot(a[0] - b[0], a[1] - b[1])); return d; };
+    for (const h of plan) { if (over(h, h.x, h.z) <= 0) continue; const own = near(h, h.x, h.z); let best = [1e9];
+      for (let q = 0; q < 16; q += 0.5) for (let i = 0; i < 24; i++) { const x = h.x0 + q * cos(i * PI / 12), z = h.z0 + q * sin(i * PI / 12), e = q + 60 * over(h, x, z) + 20 * max(0, near(h, x, z) - own); if (e < best[0]) best = [e, x, z]; }
+      h.x = best[1]; h.z = best[2]; }
+    let k = 0; rng = () => tape[k++]; quarter(); rng = draw; }
+  if (AUTO) console.log("houses moved off the walks: " + plan.filter((h) => h.x !== h.x0 || h.z !== h.z0).map((h) => hypot(h.x - h.x0, h.z - h.z0).toFixed(1)).join(" "));
+  const moved = plan.filter((h) => h.x !== h.x0 || h.z !== h.z0); plan = null;
+  // on the terrace of a house that has moved
+  onMoved = (x, z) => { for (const h of moved) if (hypot(x - h.x, z - h.z) < h.v.slab * h.s + 0.3) return true; return false; };
 
   // trees and flowers in the city
   // spoke cypress rows: the city's vertical rhythm
   // the spokes are avenues of sphinxes facing across the way, with date palms behind them
-  // (outside the city they begin clear of the last bridge's end, wherever the bank is; dry: how far out from it)
   const tSph = type([meshSphinx(0), meshSphinx(1)], K.SOLID, 90, 1e9, 1600);
   for (const s of SPOKES) for (let r = 128; r < 640; r += 8.5) for (const sd of [-1, 1]) {
-    const x = r * cos(s) - sd * 10.6 * sin(s), z = r * sin(s) + sd * 10.6 * cos(s), zn = zoneOf(x, z), dry = (x, z) => hypot(x, z) - RB.out(atan2(z, x));
+    const x = r * cos(s) - sd * 10.6 * sin(s), z = r * sin(s) + sd * 10.6 * cos(s), zn = zoneOf(x, z);
     if (r < 420 ? (zn === 4 || zn === 6 || zn === 2) && edgeDist(x, z) > 9 && free(x, z, 1.5) : abs(angd(s, PI / 2)) > 0.1 && coastR(s) - r > 30 && rng() < 0.8) { if (tree('cypress', x, r < 420 ? LAND : gH(x, z), z) && zn === 2) bedAt(x, LAND, z, -s); }
-    const L = r < 420 ? 7.3 : 7, px = (r + 4.2) * cos(s) - sd * L * sin(s), pz = (r + 4.2) * sin(s) + sd * L * cos(s), pzn = zoneOf(px, pz);
-    if (r < 420 ? (pzn === 2 || pzn === 4 || pzn === 6) && edgeDist(px, pz) > 5 : abs(angd(s, PI / 2)) > 0.1 && coastR(s) - r > 30 && riverDist(px, pz) > 20 && dry(px, pz) > 7.5) {
-      const y = r < 420 ? LAND : gH(px, pz) - 0.3; put(tSph, px, y, pz, 0.75, qYaw(atan2(sd * cos(s), sd * sin(s))));
-      if (r >= 420) paint(px, pz, 3.2, 0, 255, 1.5);
+  }
+  // the sphinxes, in pairs: at both ends of each stretch between bridges and some 25-35 m apart along it (in the gaps
+  // between the palms); outside the city every 34 m
+  for (const s of SPOKES) {
+    const at = (r, sd) => { const L = r < 424 ? 7.3 : 7; return [r * cos(s) - sd * L * sin(s), r * sin(s) + sd * L * cos(s)]; }, runs = {};
+    for (let r = 132.2; r < 644; r += 8.5) {
+      const zn = zoneOf(...at(r, 1)), ok = (sd) => { const [x, z] = at(r, sd); return zoneOf(x, z) === zn && (r < 424 ? (zn === 2 || zn === 4 || zn === 6) && edgeDist(x, z) > 5 : abs(angd(s, PI / 2)) > 0.1 && coastR(s) - r > 26 && riverDist(x, z) > 20 && hypot(x, z) - RB.out(atan2(z, x)) > 7.5); };
+      if (ok(1) && ok(-1)) (runs[zn] ||= []).push(r);
+    }
+    for (const zn in runs) {
+      const R = runs[zn], n = R.length - 1, m = max(1, round(n * 8.5 / (zn === '8' ? 34 : 30)));
+      for (let i = 0; i <= m; i++) { const r = R[i * 2 > m ? n - round(n * (m - i) / m) : round(n * i / m)]; for (const sd of [-1, 1]) { const [x, z] = at(r, sd); put(tSph, x, r < 424 ? LAND : gH(x, z) - 0.3, z, 0.75, qYaw(atan2(sd * cos(s), sd * sin(s)))); } }
     }
   }
+  // a place too near the water, moved in from the bank to distance d
+  const inland = (x, z, ed, d) => { if (ed >= d) return [x, z]; const r = hypot(x, z), t = atan2(z, x), out = min(abs(r - RB.mid(t)), abs(r - RB.cho(t))) < ed + 0.01 ? 1 : -1, k = 1 + out * (d - ed) / r; return [x * k, z * k]; };
   // date palms above all, then tamarisk, sycamore fig, acacia, a few in flower
   const pick = (x, z) => { const h = rng(), n = fbm(x / 60 + 5, z / 60 + 2, 2); return h < 0.72 ? 'cypress' : h < 0.72 + 0.06 * (1.3 - n) ? 'olive' : h < 0.83 ? 'plane' : h < 0.98 ? 'pine' : 'bloom'; };
   const bare = []; // plaza spots whose tree found no room: a patch of flowers
@@ -145,7 +178,8 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
     if (zn !== 2 && zn !== 4 && zn !== 6) continue;
     const ed = edgeDist(x, z); if (ed < 2.6 || spokeLat(x, z) < 12.5 || !free(x, z, zn === 2 ? 2 : -1.2)) continue;
     if (rng() > (zn === 2 ? 0.2 : 0.22) + 0.55 * sstep(30, 8, ed)) continue; // an oasis: thick by the water, sparse on the sand
-    const k = pick(x, z), ok = tree(k, x, LAND, z, zn === 2 ? 0.9 : 1, undefined, undefined, zn !== 2); if (zn !== 2) { paint(x, z, 1.4, 1, 180, 1.5); continue; }
+    const [X, Z] = zn === 2 ? [x, z] : inland(x, z, ed, KERB.bank + 1.2 + ed * 0.2);
+    const k = pick(x, z), ok = tree(k, X, LAND, Z, zn === 2 ? 0.9 : 1, undefined, undefined, zn !== 2); if (zn !== 2) { if (ok) paint(X, Z, 1.4, 1, 180, 1.5); continue; }
     paint(x, z, 1.2, 0, 0, 0.8); paint(x, z, 1.2, 1, 255, 0.8);
     const fl = [shrubAt(3, x + 0.5, LAND, z + 0.3, 0.6), shrubAt((rng() * 5) | 0, x - 0.4, LAND, z - 0.5, 0.6)];
     if (ok) { bedAt(x, LAND, z, PI / 2 - atan2(z, x)); for (const f of fl) { f[2] += BED.y - 0.04; f[4] *= 0.6; put(...f); } } else bare.push([x, z, fl]);
@@ -158,7 +192,8 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
     if (ed < 1.4 || spokeLat(x, z) < 8.3 || !free(x, z, 0.3)) continue;
     const bed = zn === 2 ? (n > 0.68 && MAP[((floor(z + 1024) * 2048 + floor(x + 1024)) * 4)] < 128) : n > 0.62 - 0.25 * sstep(25, 6, ed) || ed < 5 && n > 0.3;
     if (!bed || rng() < 0.55) continue;
-    const f = shrubAt(floor(fbm(x / 41 + 3, z / 41 + 7, 2) * 9) % 5, x, LAND, z); if (zn !== 2 || !nearBed(x, z, 2.4)) put(...f); paint(x, z, 1.3, 1, 255, 1);
+    const [X, Z] = zn === 2 ? [x, z] : inland(x, z, ed, ed < KERB.bank + 1 ? ed + 3.8 : 0);
+    const f = shrubAt(floor(fbm(x / 41 + 3, z / 41 + 7, 2) * 9) % 5, X, LAND, Z); if (zn !== 2 || !nearBed(x, z, 2.4)) put(...f); if (zn === 2 || !inWalk(X, Z, 0.7)) paint(X, Z, 1.3, 1, 255, 1);
   }
   // the plazas' paving closes round the kerbs
   for (const [x, z] of beds) paint(x, z, 1.9, 0, 255, 0.8);
@@ -312,7 +347,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
   { const { P, lane } = way();
     for (let j = 1024 + 95; j < 1024 + 420; j++) for (let i = 1024 - 875; i < 1024 - 560; i++) {
       const w = wayAt(i + 0.5 - 1024, j + 0.5 - 1024), o = (j * 2048 + i) * 4; if (!w || w[0] > 8) continue;
-      const k = clamp((WAY_HW + 1 - w[0]) / 2, 0, 1), v = w[0] < 6.5 ? 255 * k : 0; if (v > 0) { MAP[o] = max(MAP[o] * (1 - k), v); MAP[o + 2] = max(MAP[o + 2] * (1 - k), v); } else MAP[o] *= sstep(6, 8, w[0]);
+      const k = clamp(0.775 + WAY_HW + 0.15 - w[0], 0, 1), v = w[0] < 6.5 ? 255 * k : 0; if (v > 0) { MAP[o] = max(MAP[o] * (1 - k), v); MAP[o + 2] = max(MAP[o + 2] * (1 - k), v); } else MAP[o] *= sstep(6, 8, w[0]);
       MAP[o + 3] *= sstep(5.5, 8, w[0]); }
     rng = RNG(4711);
     for (let i = lane + 6; i < P.length - 16; i += 5) for (const sd of [-1, 1]) { const a = P[i], b = P[i + 1], l = b[2] - a[2], x = a[0] - (b[1] - a[1]) / l * 7.6 * sd, z = a[1] + (b[0] - a[0]) / l * 7.6 * sd; if (free(x, z, 1)) tree('cypress', x, gH(x, z), z, 0.9, undefined, 0.55); }
@@ -391,8 +426,34 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
       put(tUrn, 484.5 * c, 1.36, 484.5 * s, 1.5); }
     if (i % 5 === 2) put(tCraftIdle, 494 * c, 0.02, 494 * s, 0.75, qYaw(-a + (i % 2 ? 0.3 : 2.8)), rgb(1, 1, 1, (i * 37 % 255) / 255));
   }
-  { const hm2 = new MB(1 << 15), an = []; for (const sd of [-1, 1]) { hall(hm2, 433, S90 + min(sd * 4.5, sd * 23) * DEG, S90 + max(sd * 4.5, sd * 23) * DEG, 9, 1, 9 + sd, an); hard.halls.push(433, S90 + sd * 13.75 * DEG, 9.25 * DEG, 9); }
-    put(type([hm2.build()], K.SOLID), 0, 0, 0); for (const a of an) { if (a[4] === 0) { if (rng() < 0.5) vine(a[0], a[1], a[2], a[3]); } else shrub((rng() * 5) | 0, a[0], a[1], a[2], 1.1); } }
+  // (one hall, east of the pier: the one west of it stood on the quay's walk. Its random numbers are still drawn)
+  { const hm2 = new MB(1 << 15), an = []; let west = 0; for (const sd of [-1, 1]) { if (sd > 0) west = an.length; hall(sd < 0 ? hm2 : new MB(1 << 15), 433, S90 + min(sd * 4.5, sd * 23) * DEG, S90 + max(sd * 4.5, sd * 23) * DEG, 9, 1, 9 + sd, an); if (sd < 0) hard.halls.push(433, S90 + sd * 13.75 * DEG, 9.25 * DEG, 9); }
+    put(type([hm2.build()], K.SOLID), 0, 0, 0); an.forEach((a, i) => { mute = i >= west; if (a[4] === 0) { if (rng() < 0.5) vine(a[0], a[1], a[2], a[3]); } else shrub((rng() * 5) | 0, a[0], a[1], a[2], 1.1); }); mute = false; }
+
+  // kerbs along the paved ways, by sectors and near / far from the city
+  { const sets = new Map(), add = (pts) => { // (cut into lengths, each in its sector's mesh)
+      for (let i = 0; i + 1 < pts.length; i += 24) { const l = pts.slice(i, i + 25), m = l[l.length >> 1], k = floor(atan2(m[2], m[0]) / TAU * 12) + ',' + floor(hypot(m[0], m[2]) / 210); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(l); } };
+    const step = LV > 1 ? 7 : 3, G = (x, z) => [x, gH(x, z), z];
+    for (let k = 0; k < 6; k++) {
+      const s = SPOKES[k], s1 = s + PI / 3, at = (r, l) => [r * cos(s) - l * sin(s), LAND, r * sin(s) + l * cos(s)];
+      // round each garden: along both banks, and up the avenues either side
+      for (const [fi, fo] of [[RB.mid, RB.chi], [RB.cho, RB.gar]]) {
+        const bank = (f, d) => { const p = [], e = (t, sg) => { let u = t; for (let i = 0; i < 5; i++) u = t + sg * asin(KERB.city / (f(u) + d)); return u; }, a = e(s, 1), b = e(s1, -1), n = ceil((b - a) * f(s) / step); for (let i = 0; i <= n; i++) { const t = mix(a, b, i / n), r = f(t) + d; p.push([r * cos(t), LAND, r * sin(t)]); } return p; };
+        const I = bank(fi, KERB.bank), O = bank(fo, -KERB.bank), side = (a, b) => { const n = ceil(hypot(b[0] - a[0], b[2] - a[2]) / 8), p = []; for (let i = 0; i <= n; i++) p.push([mix(a[0], b[0], i / n), LAND, mix(a[2], b[2], i / n)]); return p; };
+        add(I); add(O); add(side(I[0], O[0])); add(side(I[I.length - 1], O[O.length - 1]));
+      }
+      // the avenue outside the city, as far as its paving is whole
+      for (const sd of [-1, 1]) {
+        let p = []; const end = k === 0 ? 444 : k === 1 ? 706 : 770, r0 = RB.out(s + sd * KERB.road / 420) + QWALK.b - 0.2;
+        for (let r = r0; r < end + step; r += step) { const q = at(min(r, end), sd * KERB.road), h = gH(q[0], q[2]); if (h < 2 || riverDist(q[0], q[2]) < RIV_SHELF + 4) { if (p.length > 1) add(p); p = []; } else p.push([q[0], h, q[2]]); }
+        if (p.length > 1) add(p);
+      }
+    }
+    // the way to the west terrace, from the avenue's width to its own
+    { const { P } = way(); for (const sd of [-1, 1]) { const p = []; for (let i = 0; i + 1 < P.length; i++) { const a = P[max(i - 1, 0)], b = P[i + 1], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, w = mix(KERB.road, WAY_HW + 0.15, sstep(0, 4, P[i][2])) * sd, x = P[i][0] - (b[1] - a[1]) / l * w, z = P[i][1] + (b[0] - a[0]) / l * w; if (hypot(x - WQ[0], z - WQ[1]) < 24.5) break; p.push(G(x, z)); } add(p); } }
+    // the harbour's top terrace against the grass
+    for (const sd of [-1, 1]) { const p = [], a = asin(KERB.road / 443.9), b = QUAY_END, n = ceil((b - a) * 444 / step); for (let i = 0; i <= n; i++) { const t = S90 + sd * mix(a, b, i / n); p.push([443.9 * cos(t), LAND, 443.9 * sin(t)]); } add(p); }
+    for (const l of sets.values()) { const m = l[l.length >> 1], c = m[m.length >> 1]; put(type([meshKerb(l, c)], K.SOLID, 1e9, 1e9, 1100), c[0], c[1], c[2]); } }
 
   // west quay: a bastion on a headland, steps down to the sea
   {

@@ -208,6 +208,23 @@ function meshQuayWalk() {
   return mb.build();
 }
 
+// kerbs along lines of [x, y, z] (y: the ground), relative to c
+function meshKerb(lines, c) {
+  const mb = new MB(1 << 12), w = KERB.w, P = [[-w, -0.45], [-w, 0.09], [-w + 0.05, 0.13], [w - 0.05, 0.13], [w, 0.09], [w, -0.45]], pn = profNormals(P); mb.mat = M.TRIM;
+  for (const l of lines) {
+    let prev = null;
+    l.forEach((p, i) => {
+      const a = l[max(i - 1, 0)], b = l[min(i + 1, l.length - 1)], L = hypot(b[0] - a[0], b[2] - a[2]), nx = -(b[2] - a[2]) / L, nz = (b[0] - a[0]) / L, ring = [];
+      const V = (q, n) => mb.v(p[0] + nx * q[0] - c[0], p[1] + q[1] - c[1], p[2] + nz * q[0] - c[2], nx * n[0], n[1], nz * n[0]);
+      for (let j = 0; j < P.length - 1; j++) ring.push(V(P[j], pn[j][0]), V(P[j + 1], pn[j][1]));
+      if (prev) for (let j = 0; j < ring.length; j += 2) mb.quad(prev[j], ring[j], ring[j + 1], prev[j + 1]);
+      if (!i || i === l.length - 1) { const s = i ? 1 : -1, N = [nz * s, 0, -nx * s]; mb.poly(P.map((q) => [p[0] + nx * q[0] - c[0], p[1] + q[1] - c[1], p[2] + nz * q[0] - c[2]]), N); }
+      prev = ring;
+    });
+  }
+  return mb.build();
+}
+
 // bridges
 // marble deck (x0, z0) -> (x1, z1) over `arches`, heights ya -> yb with a hump, half width hw, piers to `floor`.
 // e0, e1 (v): how far each end reaches along the deck at v across it, so that it follows a bank it meets at an angle
