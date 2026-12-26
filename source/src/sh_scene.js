@@ -116,7 +116,8 @@ fn transform(v: VI) -> VO {
     let t = view.cam.w; let a = vec2f(.013 * sin(t * .51), .006 * sin(t * .43 + 1.)) * view.misc.w; let w = normalize(vec4f(a.x, 0., a.y, 1.)); // half angles: 1.5 and .7 degrees
     let ring = vec3f(0., 1.5665 * it.p.w, 0.); q = qmul(w, q); org += ring + bellShift() - qrot(w, ring);
   }
-  if (it.tint == 0xfdffffffu) { let t = view.cam.w; let ph = org.x + org.z; q = qmul(normalize(vec4f(.011 * sin(t * .8 + ph) * view.misc.w, 0., .005 * sin(t * .55 + ph * 1.7) * view.misc.w, 1.)), q); org.y += .06 * sin(t * .9 + ph) * view.misc.w; } // (a moored boat, rocking)
+  if (it.tint == 0xfdffffffu) { let t = view.cam.w; let ph = org.x + org.z; q = qmul(normalize(vec4f(.011 * sin(t * .8 + ph) * view.misc.w, 0., .005 * sin(t * .55 + ph * 1.7) * view.misc.w, 1.)), q); org.y += .06 * sin(t * .9 + ph) * view.misc.w;
+    if (org.y < 1.) { let sw = seaWave(org.xz, vec4f(1., 1., .5, 0.)) * view.misc.w; org.y += sw.x; q = qmul(normalize(vec4f(-.4 * sw.z, 0., .4 * sw.y, 1.)), q); } } // (a boat, rocking; on the sea it rides the swell, or its low deck would be awash)
   var wp = org + qrot(q, lp);
   if (mat == 17u) {
     // the sea's rings follow the camera; each train fades where the rings get too coarse
@@ -548,7 +549,7 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
       let sq = vec3f(1., .07, 1.); let st = tri(tNoiseA, p * sq, dx * sq, dy * sq, w, .35);
       let streak = ss(.55, .8, st.r + (st.a - .5) * .3) * wl;
       o.alb *= (.88 + .2 * bt) * (1. - select(select(.12, .3, k == 3u), 0., mono) * jn) * (1. - .14 * streak);
-      let foot = ss(${FARPYR.y + 3.5}, ${FARPYR.y}, p.y + (A.r - .5) * 1.2) * wl;
+      let foot = ss(${FARPYR.y + 3.5}, ${FARPYR.y}, p.y + (A.r - .5) * 1.2) * wl * step(${FARPYR.quay.toFixed(1)}, p.z); // (only at the far complex, or boats on the river turn to sand)
       o.alb = mix(o.alb, vec3f(.6, .47, .32) * (.85 + .3 * B.a), foot * .6); o.rough = mix(o.rough, .9, max(foot, streak * .5));
     }
   } else if (mat == 3u) {

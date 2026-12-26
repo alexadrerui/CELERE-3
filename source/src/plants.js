@@ -330,25 +330,6 @@ function meshRock(seed, n = 9) {
   for (let i = 0; i < n; i++) for (let j = 0; j < n * 2; j++) { const a = i * (n * 2 + 1) + j; mb.quad(a, a + 1, a + n * 2 + 2, a + n * 2 + 1); }
   return mb.build();
 }
-// felucca: a painted wooden hull ~7 m long (bow +x) riding at y = 0, a raked mast and a long yard with a lateen sail
-function meshCraft() {
-  const mb = new MB(1024), prof = [];
-  for (let i = 0; i <= 14; i++) { const t = i / 14, r = 1.05 * pow(sin(PI * pow(t, 0.6)), 0.8) * (1 - 0.25 * t); prof.push([r, -3.3 + 7 * t]); }
-  const lm = new MB(512); lm.lathe(prof, { seg: 16 }); const m = lm.build(), f = new Float32Array(m.vb), sb = new Int8Array(m.vb), map = new Int32Array(m.nv);
-  // lay it on its side, flatten it and keep the part above y = -0.45 (the waterline), sheer rising to the ends
-  mb.mat = M.PLASTER;
-  for (let i = 0; i < m.nv; i++) { const o = i * 5, q = i * 20, x = f[o + 1], y = min(f[o] * 0.55, 0.35 + 0.05 * x * x), z = f[o + 2]; map[i] = mb.v(x, y, z, sb[q + 13], sb[q + 12] * 1.6, sb[q + 14], 0.85); }
-  for (let i = 0; i < m.ib.length; i += 3) mb.tri(map[m.ib[i]], map[m.ib[i + 1]], map[m.ib[i + 2]]);
-  mb.mat = M.TERRACE; mb.quad(mb.v(-2.9, 0.3, -0.6, 0, 1, 0, 0.6), mb.v(2.9, 0.3, -0.6, 0, 1, 0, 0.6), mb.v(2.9, 0.3, 0.6, 0, 1, 0, 0.6), mb.v(-2.9, 0.3, 0.6, 0, 1, 0, 0.6));
-  mb.mat = M.BARK; mb.tube([[0.9, 0.2, 0, 0.09], [1.2, 6.2, 0, 0.06]], 5, false);
-  const A = [-3.2, 0.9, 0.05], B = [3.6, 8.6, 0.05], C = [1.0, 1.0, 0.05];
-  mb.tube([[A[0], A[1], 0, 0.05], [B[0], B[1], 0, 0.04]], 4, false);
-  // sail: both faces, a little bellied
-  mb.mat = M.PLASTER;
-  for (const sd of [-1, 1]) { const D = [0.4, 4.6, 0.35 * sd + 0.05]; const P = (p) => [p[0], p[1], p[2] * sd]; mb.poly([P(A), P(D), P(B)], [0, 0, sd], 0.95); mb.poly([P(A), P(C), P(D)], [0, 0, sd], 0.95); }
-  return mb.build();
-}
-
 // walls
 // a frame maps (u along, v up, w out) to the world, so one bay builder makes straight walls and round drums.
 // Perimeters run with rising angle; outward normal on the right.

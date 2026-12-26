@@ -398,8 +398,11 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
     palms(eastWays()[10].P); }
   rng = rngA;
 
-  // feluccas: moored in the harbour, under sail on the Nile and in the canals
-  const tCraftIdle = type([meshCraft()], K.SOLID, 1e9, 1e9, 3000);
+  // the boats (boatMesh): all rock at their moorings (tint's alpha 253); hit: solid
+  const BT = {}, boat = (k, x, y, z, yaw, s = 1, hit = true) => { const L = BT[k] ||= [boatMesh(k, 0), boatMesh(k, 1)]; put(L.ty ??= type(L, K.SOLID, 150, 1e9, 3000), x, y, z, s, qYaw(yaw), 0xfdffffff); if (hit) (hard.banks ||= []).push([L[1], x, y, z, yaw, s]); };
+  // solar barques: either side of the south pier, at the foot of the west quay's steps and of the pyramids' stair, and one crossing between
+  for (const s of [-1, 1]) boat('barque', s * 12.4, 0.02, 556, -PI / 2);
+  { const a = 236 * DEG, F = FARPYR, y = F.y + 0.12; boat('barque', WQ[0] + 57.9 * cos(a), 0.02, WQ[1] + 57.9 * sin(a), atan2(-cos(a), -sin(a))); boat('barque', 0, 0.02, F.quay - y * 1.6 - 5, 0); boat('barque', 90, 0.02, 860, -PI / 2 - 0.25); }
   // harbour: stepped quays, south pier, breakwaters
   const xm = new MB(1 << 15), S90 = PI / 2;
   // steps rising 0.18 m up and in from (r, y)
@@ -456,7 +459,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
   for (let k = -5; k <= 5; k++) {
     if (!k) continue; const a = S90 + k * 6.6 * DEG, c = cos(a), s = sin(a);
     xm.fr = [487 * c, 0, 487 * s, cos(-a), sin(-a), 1]; xm.mat = M.QUAY; xm.box(-0.5, -7, -1.6, 26, 1.1, 1.6, 0.06); xm.mat = M.TERRACE; xm.box(-0.1, 1.1, -1.7, 26.1, 1.36, 1.7, 0.05); xm.fr = null; // (its deck meets the quay's edge, level with it: any lap would flicker)
-    put(tCraftIdle, 505 * c - 3.6 * s, 0.02, 505 * s + 3.6 * c, 0.85, qYaw(-a), rgb(1, 1, 1, (k + 6) / 12));
+    boat('skiff', 505 * c - 3.7 * s, 0.02, 505 * s + 3.7 * c, -a);
     if (k % 2) cupola(xm, 466.5 * c, 5.68, 466.5 * s, 2.4, 0);
   }
   xm.ea = 0;
@@ -470,7 +473,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
       const pv = S90 + clamp(2 * round(((a - S90) / (6.6 * DEG) - 1) / 2) + 1, -5, 5) * 6.6 * DEG, b = abs(a - pv) < 10 / 465 ? pv + (a < pv ? -10 : 10) / 465 : a, X = 465 * cos(b), Z = 465 * sin(b);
       if (tree(i % 2 ? 'bloom' : 'olive', X, 5.68, Z, 0.9)) bedAt(X, 5.68, Z, -b + S90);
       urn(484.5 * c, 1.36, 484.5 * s, 1.5, ((i / 3) % 3 + 3) % 3); }
-    if (i % 5 === 2) put(tCraftIdle, 494 * c, 0.02, 494 * s, 0.75, qYaw(-a + (i % 2 ? 0.3 : 2.8)), rgb(1, 1, 1, (i * 37 % 255) / 255));
+    if (i % 5 === 2) { const p = S90 + round((a - S90) / (6.6 * DEG)) * 6.6 * DEG, b = p !== S90 && abs(a - p) < 9 / 494 ? p - 10 / 494 : a; boat('skiff', 494.5 * cos(b), 0.02, 494.5 * sin(b), -b + (i % 2 ? 0.3 : 2.8)); } // (clear of the finger piers and of the boats on their west side)
   }
   // (one hall, east of the pier: the one west of it stood on the quay's walk. Its random numbers are still drawn)
   { const hm2 = new MB(1 << 15), an = []; let west = 0; for (const sd of [-1, 1]) { if (sd > 0) west = an.length; hall(sd < 0 ? hm2 : new MB(1 << 15), 433, S90 + min(sd * 4.5, sd * 23) * DEG, S90 + max(sd * 4.5, sd * 23) * DEG, 9, 1, 9 + sd, an); if (sd < 0) hard.halls.push(433, S90 + sd * 13.75 * DEG, 9.25 * DEG, 9); }
@@ -594,7 +597,6 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
       solid(bl, -1104, HARB.y, -1370.5, 0, undefined, 120);
       for (let v = -160; v < -34; v += 9) if (abs(v - RQ.mid) > 12 && RQ.piers.every((p) => abs(p - v) > 4)) post(...at(RQ.x - 0.6, v), HARB.ry);
       { const P = lakeQuayPath(); for (let i = 0; i + 1 < P.length; i++) { const [p, q] = [P[i], P[i + 1]], l = hypot(q[0] - p[0], q[1] - p[1]), n = floor(l / 13), dx = (q[0] - p[0]) / l, dz = (q[1] - p[1]) / l; for (let j = 0; j < n; j++) { const s = (j + 0.5) * l / n, X = p[0] + dx * s - dz * 0.45, Z = p[1] + dz * s + dx * 0.45; if (LAKE_STAIRS.every((t) => hypot(X - t[0], Z - t[1]) > t[4] / 2 + 2)) post(X, Z, HARB.y); } } }
-      const B = {}, boat = (k, X, Y, Z, yaw) => solid(B[k] || (B[k] = [boatMesh(k, 0), boatMesh(k, 1)]), X, Y, Z, yaw, 0xfdffffff, 150, 3000); // (tint's alpha 253: it rocks)
       for (const [k, u, v, b] of RIVER_BOATS) boat(k, at(u, v)[0], 0.02, at(u, v)[1], a + b); for (const [k, X, Z, b] of LAKE_BOATS) boat(k, X, DAM.y + 0.02, Z, b); }
     // the cave it comes out of, and stones fallen before its mouth
     const caveAt = (c) => { const cv = meshCave(c), L = [[cv, c.x, c.y, c.z, 0]]; put(type([cv], K.SOLID), c.x, c.y, c.z);
@@ -710,7 +712,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
     putHard([meshKitPost()], 600, [[0, 0, -199.36]]);
     const t1 = putHard([meshKitBeam()], 400, [[0, 0, -210.95, 0], [-8.55, 0, -207.2, PI + 0.818], [8.55, 0, -207.2, PI - 0.818]]);
     for (let t = t0; t <= t1; t++) if (!bell.includes(t)) complex.push(t);
-    for (const x of [-34, -26, 27, 36]) put(tCraftIdle, x, 0.02, F.quay - 4.5, 1, qYaw(PI / 2 + rr(-0.08, 0.08)), rgb(1, 1, 1, rng())); // moored at the quay
+    for (const x of [-34, -26, 27, 36]) { boat('skiff', x, 0.02, F.quay - 6.4, PI / 2 + rr(-0.08, 0.08)); rng(); } // moored at the quay
     // palms along the bank either side of the quay and in rows behind the colonnades
     for (const sd of [-1, 1]) {
       for (let i = 0; i < 26; i++) { const x = sd * rr(55, 200), z = F.zb + rr(6, 60); if (gH(x, z) > 1) tree('cypress', x, gH(x, z), z, rr(0.9, 1.2), undefined, 0.6); }
@@ -719,11 +721,11 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
   }
   // the great sphinx: winged, 75 m long and 29 m high, lying on a granite slab on the level floor of its hollow; solid (its far mesh is close enough)
   { const [x, z] = SPHINX, y = gH(x, z), a = atan2(z, -x), L = [meshWingedSphinx(0), meshWingedSphinx(1)], S = meshSphinxSlab(); put(type(L, K.SOLID, 420, 1e9, 1e9), x, y + SLAB_H, z, 3.4, qYaw(a)); put(type([S], K.SOLID), x, y, z, 1, qYaw(a)); hard.sphinx = [[L[1], x, y + SLAB_H, z, a, 3.4], [S, x, y, z, a]]; occ.push([x, z, SPHINX[2] + 5]); }
-  // feluccas on the Nile (open water, clear of the shore) and a few in the canals, all on the same tack
+  // fishing boats on the Nile (open water, clear of the shore) and a few in the canals, all on the same tack
   for (let i = 0, n = 0; i < 400 && n < 34; i++) {
     const x = rr(-2600, 2600), z = rr(-400, 2600); if (gH(x, z) > -3 || gH(x + 12, z) > -3 || gH(x - 12, z) > -3 || hypot(x, z) < 500) continue;
-    put(tCraftIdle, x, 0.02, z, rr(0.9, 1.25), qYaw(0.35 + rr(-0.25, 0.25)), rgb(1, 1, 1, rng())); n++;
+    const s = rr(0.9, 1.1); boat('skiff', x, 0.02, z, 0.35 + rr(-0.25, 0.25), s, false); rng(); n++;
   }
-  for (const [R0, R1] of [[RB.civ, RB.mid], [RB.gar, RB.out]]) for (let k = 0; k < 4; k++) { const t = rr(0, TAU); if (spokeLat(cos(t) * 300, sin(t) * 300) < 30) continue; const r = (R0(t) + R1(t)) / 2; put(tCraftIdle, r * cos(t), WATER + 0.02, r * sin(t), 0.7, qYaw(-t - PI / 2), rgb(1, 1, 1, rng())); }
+  const CB = []; for (const [R0, R1] of [[RB.civ, RB.mid], [RB.gar, RB.out]]) for (let k = 0; k < 4; k++) { const t = rr(0, TAU); if (spokeLat(cos(t) * 300, sin(t) * 300) < 30) continue; const r = (R0(t) + R1(t)) / 2; rng(); const x = r * cos(t), z = r * sin(t); if (CB.some((q) => hypot(q[0] - x, q[1] - z) < 16)) continue; CB.push([x, z]); boat('skiff', x, WATER + 0.02, z, -t - PI / 2, 0.85); }
   if (AUTO) console.log(`villas ${nVilla} · trees ${nTree} (${nCut} left out for room)`);
 }
