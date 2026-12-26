@@ -64,6 +64,10 @@ MODELS.splice(2, 0, { id: 'bellsupport', name: 'Suporte do sino · mãos de lodo
 
 // the kit's other buildings: what is still to be made, by size and relevance (its photos, size and parts, until it has a
 // model), then those already measured, whose models are in the local archive (/acervo) and not in the scene yet
+// the great sphinx near the pyramids (meshWingedSphinx, src/meshes.js), beside the kit's
+MODELS.splice(1, 0, { id: 'wingedsphinx', name: 'Esfinge alada das pirâmides', kit: 'Sphinx', kitAsset: 'BldgLgRoyalPalace_A', group: 'complex', parent: 'complex', loose: true, refs: 'renders', refDir: '../../../reference/kb3d/revisao_esfinge/', kitXform: { c: [270.09012, 117.90344], o: [-0.1619, -19.8476, 22.7234] },
+  build: (l) => { const mb = new MB(1 << 15); mb.add(meshWingedSphinx(l), 0, 0, 0, PI / 2); return mb.build(); } }); // (turned as it lies in the palace, to set beside the kit's)
+
 const KIT_PT = { BldgLgTempleOfAnubis_A: 'Templo de Anúbis', BldgLgPyramidConstruction_A: 'Pirâmide em construção', BldgLgObelisk_A: 'Grande obelisco',
   BldgLgSacrificialAltar_A: 'Altar de sacrifícios', BldgLgEmbalmingTemple_A: 'Templo de embalsamamento', BldgLgRoyalGarden_A: 'Jardim real',
   BldgLgRoyalPalace_A: 'Palácio real', BldgLgObservatory_A: 'Observatório' };

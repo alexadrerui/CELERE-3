@@ -53,7 +53,7 @@ const dunes = (x, z) => {
 };
 // pyramids on the desert plateau north-west of the city, below the cliffs: x, z, half base, height
 const PYRAMIDS = [[-430, -1520, 115, 146], [-780, -1420, 103, 136], [-1010, -1250, 54, 66]];
-const SPHINX = [-250, -1320, 52]; // the great sphinx: x, z, radius of its hollow
+const SPHINX = [-250, -1320, 52, 53]; // the great sphinx: x, z, radius of its hollow, height of the hollow's level floor
 const pyrBase = (P) => P[4] ?? (P[4] = landRaw(P[0], P[1]) + 1);
 // the Nile's far (southern) bank: z of its waterline at x
 const FAR_BANK = (x) => 1850 + 220 * sin(x / 950 + 1) + 100 * sin(x / 380 + 2.2);
@@ -178,10 +178,14 @@ const terrainH = (x, z) => {
   if (nw > 0 && nb > -120) h = max(h, mix(-60, mix(-9, 3 + 0.004 * max(nb, 0), sstep(-120, 140, nb)) + dunes(x - 311, z + 97) * sstep(180, 700, nb), nw));
   // a ring of high dunes and desert hills on the horizon, so the land never simply ends
   // the pyramids' plateau, levelled and swept clear of dunes
-  for (const P of PYRAMIDS) { const q = max(abs(x - P[0]), abs(z - P[1])); if (q < P[2] * 1.9) { h = mix(h, pyrBase(P), sstep(P[2] * 1.9, P[2] * 1.15, q)); if (q > P[2] * 0.85) h = max(h, pyrBase(P) + max(0, P[2] * 1.16 - q) * (0.28 + 0.25 * fbm(x / 40 + 3, z / 40 + 1, 2))); } } // and sand drifted against its foot
+  for (const P of PYRAMIDS) {
+    const dx = abs(x - P[0]), dz = abs(z - P[1]), q = max(dx, dz), R = P[2] * (1.75 + 0.75 * fbm(x / 110 + 6, z / 110 + 2, 2)); if (q > P[2] * 2.5) continue;
+    h = mix(h, pyrBase(P), sstep(R, P[2] * 1.2, (dx ** 4 + dz ** 4) ** 0.25)); // (sloping away over 60 m and more, no two sides alike)
+    if (q > P[2] * 0.85 && q < P[2] * 1.16) h = max(h, pyrBase(P) + (P[2] * 1.16 - q) * (0.28 + 0.25 * fbm(x / 40 + 3, z / 40 + 1, 2))); // and sand drifted against its foot
+  }
   // (falling away again before the land's edge at ~7 km, so no hard rim shows against the sky)
-  // the great sphinx's hollow, cut down into the bedrock, its walls eroded
-  { const e = hypot(x - SPHINX[0], z - SPHINX[1]) / (SPHINX[2] * (0.9 + 0.2 * fbm(x / 12 + 5, z / 12 + 3, 2))); if (e < 1.3) h = mix(h, min(h, pyrBase(PYRAMIDS[0]) - 9), sstep(1.05, 0.85, e)); }
+  // the great sphinx's hollow, its sides drifted over with sand
+  { const e = hypot(x - SPHINX[0], z - SPHINX[1]) / (SPHINX[2] * (0.9 + 0.2 * fbm(x / 12 + 5, z / 12 + 3, 2))); if (e < 1.7) h = mix(h, SPHINX[3], sstep(1.7, 0.96, e)); }
   if (r > 4800) h = max(h, sstep(4800, 6000, r) * (1 - sstep(6300, 7100, r)) * (82 + 90 * fbm(x / 1400 + 3, z / 1400 + 6, 3) + dunes(x, z) * 0.6) - 12);
   return h;
 };

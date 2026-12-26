@@ -25,6 +25,7 @@ vec3 pig(float k) { int i = int(k / 51. + .5);
 vec3 base() { int mt = int(vm.x + .5); float ea = vm.y, eb = vm.z;
   if (mt == ${M.MARBLE}) { if (eb > 90. && eb < 110. && ea > 128.) return vec3(.05, .05, .055); /* (the far pyramid: polished black granite) */ return vec3(.8, .66, .47) * (eb > 250. ? .93 : 1.); }
   ${KIT_PAL.length ? `if (mt == ${M.PLASTER} && eb > ${KITC - 5}. && eb < ${KITC + 5}.) return KP[int(ea + .5)]; /* (the kit's measured colours) */` : ''}
+  if (mt == ${M.PLASTER} && eb > 235.) return ea > 128. ? vec3(.05, .055, .08) : vec3(.525, .49, .45); /* (the winged sphinx: grey stone, dark gem) */
   if (mt == ${M.PLASTER}) { if (eb > 210. && eb < 230.) { int j = int(ea / 51. + .5); return j == 0 ? vec3(.3, .62, .55) : j == 1 ? vec3(.3, .38, .3) : vec3(.55, .22, .17); } /* (PAINT2) */ return eb > 180. && eb < 230. ? pig(ea) : vec3(.8, .68, .52); }
   if (mt == 18) return vec3(.022, .021, .026); /* (slime) */
   if (mt == ${M.GOLD}) return eb > 128. ? vec3(.115, .108, .1) /* (dark metal) */ : vec3(.92, .68, .26);

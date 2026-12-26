@@ -140,23 +140,23 @@ function bellPush() {
     pushBy(nx, ny, nz, deep);
   }
 }
-// the far pyramid's complex: the very triangles drawn, [mesh, x, y, z, yaw] a piece (city.js). The camera, a ball, is
+// the far pyramid's complex and the great sphinx, a set each: the very triangles drawn, [mesh, x, y, z, yaw, scale] a piece (city.js). The camera, a ball, is
 // pushed off any whose front it is on; from inside a wall (collision just turned on) it flies out freely. TR: 12 numbers
 // a triangle, corners and unit normal; TC, TI: which triangles each TG-metre square of the plan holds
-const TG = 6, BALL = 0.9, TB = [1e9, 1e9, -1e9, -1e9, 0]; let TR = null, TC = null, TI = null, TW = 0;
-function setSolids(list) {
-  let n = 0; for (const [m] of list) n += m.ib.length / 3; TR = new Float32Array(n * 12); n = 0;
-  for (const [m, x, y, z, a] of list) {
-    const f = new Float32Array(m.vb), co = cos(a), si = sin(a);
+const TG = 6, BALL = 0.9, SETS = [];
+function addSolids(list, on = () => true) { // on: whether it is solid now
+  const TB = [1e9, 1e9, -1e9, -1e9, 0]; let n = 0; for (const [m] of list) n += m.ib.length / 3; const TR = new Float32Array(n * 12); n = 0;
+  for (const [m, x, y, z, a, s = 1] of list) {
+    const f = new Float32Array(m.vb), co = cos(a) * s, si = sin(a) * s;
     for (let i = 0; i < m.ib.length; i += 3) {
-      const o = n * 12; for (let k = 0; k < 3; k++) { const v = m.ib[i + k] * 5, u = f[v], w = f[v + 2]; TR[o + k * 3] = x + u * co + w * si; TR[o + k * 3 + 1] = y + f[v + 1]; TR[o + k * 3 + 2] = z - u * si + w * co; }
+      const o = n * 12; for (let k = 0; k < 3; k++) { const v = m.ib[i + k] * 5, u = f[v], w = f[v + 2]; TR[o + k * 3] = x + u * co + w * si; TR[o + k * 3 + 1] = y + f[v + 1] * s; TR[o + k * 3 + 2] = z - u * si + w * co; }
       const ux = TR[o + 3] - TR[o], uy = TR[o + 4] - TR[o + 1], uz = TR[o + 5] - TR[o + 2], vx = TR[o + 6] - TR[o], vy = TR[o + 7] - TR[o + 1], vz = TR[o + 8] - TR[o + 2];
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = hypot(nx, ny, nz); if (l < 1e-6) continue;
       TR[o + 9] = nx / l; TR[o + 10] = ny / l; TR[o + 11] = nz / l; n++;
       for (let k = 0; k < 9; k += 3) { TB[0] = min(TB[0], TR[o + k]); TB[1] = min(TB[1], TR[o + k + 2]); TB[2] = max(TB[2], TR[o + k]); TB[3] = max(TB[3], TR[o + k + 2]); TB[4] = max(TB[4], TR[o + k + 1] + BALL); }
     }
   }
-  TB[0] -= BALL; TB[1] -= BALL; TB[2] += BALL; TB[3] += BALL; TW = ceil((TB[2] - TB[0]) / TG); const H = ceil((TB[3] - TB[1]) / TG); TC = new Uint32Array(TW * H + 1);
+  TB[0] -= BALL; TB[1] -= BALL; TB[2] += BALL; TB[3] += BALL; const TW = ceil((TB[2] - TB[0]) / TG), H = ceil((TB[3] - TB[1]) / TG), TC = new Uint32Array(TW * H + 1);
   // the squares a triangle comes within BALL of; counted, then filled in
   const each = (fn) => { for (let t = 0; t < n; t++) {
     const o = t * 12, ax = TR[o], az = TR[o + 2], bx = TR[o + 3], bz = TR[o + 5], cx = TR[o + 6], cz = TR[o + 8], E = [ax, az, bx, bz, bx, bz, cx, cz, cx, cz, ax, az], s = (bx - ax) * (cz - az) - (bz - az) * (cx - ax) < 0 ? -1 : 1, far = TG * 0.7072 + BALL;
@@ -168,12 +168,12 @@ function setSolids(list) {
     }
   } };
   each((c) => { TC[c + 1]++; }); for (let c = 0; c < TW * H; c++) TC[c + 1] += TC[c];
-  TI = new Uint32Array(TC[TW * H]); const at = TC.slice(); each((c, t) => { TI[at[c]++] = t; });
+  const TI = new Uint32Array(TC[TW * H]), at = TC.slice(); each((c, t) => { TI[at[c]++] = t; }); SETS.push({ TR, TC, TI, TW, TB, on });
 }
-const bySolids = (x, y, z) => TR !== null && complexOn && x > TB[0] && x < TB[2] && z > TB[1] && z < TB[3] && y < TB[4];
+const bySolids = (x, y, z) => { for (const S of SETS) { const B = S.TB; if (x > B[0] && x < B[2] && z > B[1] && z < B[3] && y < B[4] && S.on()) return S; } return null; }; // (the sets stand well apart)
 function solidPush() {
   for (let it = 0; it < 6; it++) {
-    const x = F[CX], y = F[CY], z = F[CZ]; if (!bySolids(x, y, z)) return;
+    const x = F[CX], y = F[CY], z = F[CZ], S = bySolids(x, y, z); if (!S) return; const { TR, TC, TI, TW, TB } = S;
     const c = floor((z - TB[1]) / TG) * TW + floor((x - TB[0]) / TG); let deep = 0.001, nx = 0, ny = 0, nz = 0;
     for (let q = TC[c]; q < TC[c + 1]; q++) {
       const o = TI[q] * 12, px = x - TR[o], py = y - TR[o + 1], pz = z - TR[o + 2], h = px * TR[o + 9] + py * TR[o + 10] + pz * TR[o + 11]; if (h < 0 || h >= BALL) continue;

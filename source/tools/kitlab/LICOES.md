@@ -905,3 +905,12 @@ far renders and some section cuts, and for most angles the "kit" pane showed a p
 - **Paleta por prédio:** as cores vão para o desenho como `uniform` (viewer.js), não mais fixas no programa. Um prédio novo não precisa mais disputar as 256 cores com os outros.
 - **Separar:** `python reference/kb3d/mesh/tools/split.py <workbench inteiro> reference/kb3d/acervo [prédio]`. Com o prédio no fim, só o arquivo dele é escrito.
 - **Conferência ao mexer no formato:** soma de verificação de cada modelo, antes e depois (576 iguais).
+
+## Estátua orgânica redesenhada leve (esfinge, 2026-12-26)
+- **Medir por raios:** de um eixo ou de um ponto até a superfície, com mais estações onde ela curva. Dá metade da superfície a menos de 1 cm com 11 KB de código e tabelas.
+- **Pontas em cúpula, não em tampa:** frente do peito, traseira e dedos em raios que giram até a frente. Tampa reta deixa dobras.
+- **Cada membro com a sua medida:** rabo, braço ou barba medidos junto com o corpo viram lâminas ou sulcos. Tirar o membro da medida do corpo e desenhá-lo à parte.
+- **Duas peças que se encontram:** uma afunda aos poucos por baixo da outra; corte brusco aparece como faixa escura.
+- **Raio que não bate em nada** volta como distância enorme: tratar antes de comparar.
+- **Arredondar a 1 cm ondula superfície lisa** onde os raios se juntam: na cabeça e na traseira, 2,5 mm.
+- **Olhar por dentro e por baixo:** entre as patas, debaixo da barba, atrás do rabo e da pulseira.

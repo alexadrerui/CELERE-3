@@ -512,6 +512,17 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     o.alb = mix(vec3f(.8, .68, .52), i.tint.rgb, .55) * (1. - .08 * (A.r - .5) - .05 * (B.a - .5)); o.rough = .78; o.nb = triN(p, dx, dy, w, 3.3, false) * .2;
     // painted stone (eb = PAINT): a pigment picked by ea (red ochre, Egyptian blue, yellow ochre, white, black, green),
     // sun-faded and flaking where the noise wears through to the stone
+    // the great sphinx (eb = SPHINX_STONE): grey stone; its dark polished gems (ea 255)
+    if (i.uv.y > .93) { o.alb = select(vec3f(.525, .49, .45) * (.8 + .4 * A.r) * (.9 + .2 * B.a), vec3f(.05, .055, .08), i.uv.x > .5); o.rough = select(.8, .15, i.uv.x > .5); }
+    if (i.uv.y > .93 && i.uv.x > .3 && i.uv.x < .5) {
+      // its slab (ea 100): black granite as on the far pyramid, in blocks 5 x 4.8 m laid in running bond along the sphinx
+      let ax = vec2f(${(-SPHINX[0] / hypot(SPHINX[0], SPHINX[1])).toFixed(5)}, ${(-SPHINX[1] / hypot(SPHINX[0], SPHINX[1])).toFixed(5)}); let e = p.xz - vec2f(${SPHINX[0]}., ${SPHINX[1]}.); let az = vec2f(-ax.y, ax.x);
+      let v = dot(e, az) / 4.8 + .001; let u = dot(e, ax) / 5. + .5 * fract(floor(v) * .5) * 2. + .001; let bl = h21(vec2f(floor(u), floor(v)) + 3.);
+      let jd = min(select(min(fract(u), 1. - fract(u)) * 5., 9., abs(dot(N.xz, ax)) > .5), select(min(fract(v), 1. - fract(v)) * 4.8, 9., abs(dot(N.xz, az)) > .5));
+      let G = tri(tNoiseA, p, dx, dy, w, 4.5); let G2 = tri(tNoiseA, p, dx, dy, w, 1.3);
+      o.alb = vec3f(.03, .03, .034) * (.75 + .5 * bl) + vec3f(.07, .066, .06) * ss(.6, .85, G2.a) * .5 + vec3f(.26, .24, .22) * ss(.72, .9, G.r) * sat(1. - fw / .08);
+      o.alb *= 1. - .6 * line(jd, .02, fw); o.rough = .22 + .05 * G2.r; o.nb = triN(p, dx, dy, w, 2.3, false) * .015;
+    }
     if (i.uv.y > .7 && i.uv.y < .9) {
       let k = u32(i.uv.x * 5. + .5); let mono = i.uv.x * 5. - f32(k) > .25; let pg = array<vec3f, 6>(vec3f(.42, .12, .07), vec3f(.1, .24, .34), vec3f(.62, .45, .17), vec3f(.78, .74, .64), vec3f(.07, .06, .05), vec3f(.16, .28, .17));
       // pigments sun-faded toward the stone, flaking where the noise wears through
@@ -621,7 +632,7 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     let bank = ss(1.4 + .8 * S.g, 0., p.y - gy + (S2.r - .5) * .6) * ss(gy - .4, gy - .1, p.y) * (1. - ss(.6, .9, N.y));
     // (the polished granite of the far pyramid sheds the sand: its own dust is laid at its foot, above)
     let polished = mat == 0u && i.uv.y > .3 && i.uv.y < .5 && i.uv.x > .5;
-    let dr = sat(max(lie * select(1., .05, polished), bank * ss(.3, .55, S.r + .15))) * (1. - o.inlay); // the swept inlay stays clear
+    let dr = select(1., 0., mat == 2u && i.uv.y > .93 && i.uv.x > .5) * sat(max(lie * select(select(1., .05, polished), .14, mat == 2u && i.uv.y > .93 && i.uv.x > .3), bank * ss(.3, .55, S.r + .15))) * (1. - o.inlay); // the swept inlay stays clear
     o.alb = mix(o.alb, mix(vec3f(.67, .52, .35), vec3f(.74, .6, .42), S2.r) * (.9 + .2 * S2.a), dr);
     o.rough = mix(o.rough, .93, dr); o.inlay *= 1. - dr; o.metal *= 1. - dr; o.nb = mix(o.nb, o.nb * .2, dr);
   }

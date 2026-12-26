@@ -110,10 +110,8 @@ visível do kit sem a nossa a menos de 25 cm.
 ## Ficam como estão (decisões)
 - Granito preto polido na pirâmide.
 
-## Esfinge das pirâmides (decidido em 2026-12-25)
+## Esfinge das pirâmides (feita em 2026-12-26)
 
-- **Trocar a grande esfinge perto das pirâmides pela esfinge alada do Palácio real** (grupo `Sphinx`, chave `rp_Sphinx` do acervo). Ainda não feito.
-- Hoje ela é o `meshSphinx` ampliado: `src/city.js` ("the great sphinx"), posição `SPHINX` em `src/layout.js`, cerca de 75 m de comprimento.
-- A do palácio tem cerca de 22 m de comprimento: precisa de uns 3,4x para ocupar o mesmo lugar. São 88 mil triângulos.
-- Só a grande muda. As esfinges das avenidas e da praça usam o mesmo `meshSphinx` e ficam como estão.
-- Mostrar a prévia antes de aplicar; conferir a base, a cova na rocha e a colisão.
+- A grande esfinge perto das pirâmides agora é a esfinge alada do Palácio real, redesenhada por código: `meshWingedSphinx` em `src/meshes.js`, 36 mil triângulos de perto e 10 mil a mais de 420 m (a do kit tem 88 mil).
+- Fica na cova, com o fundo nivelado em 53 m (`SPHINX` em `src/layout.js`), na pedra cinza do kit (`SPHINX_STONE`). Colisão própria: Alt+P não a desliga. Deitada numa laje de granito preto de 80 x 28,8 m, 50 cm acima da areia (`meshSphinxSlab`).
+- As esfinges das avenidas e da praça continuam com o `meshSphinx`.

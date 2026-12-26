@@ -479,8 +479,8 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
       for (let z = F.aveA + 12; z < F.aveB; z += 11) tree('cypress', sd * rr(27, 31), F.y, z + rr(-2, 2), rr(0.95, 1.15), undefined, 0.6);
     }
   }
-  // the great sphinx: ~75 m long and ~25 m high (squashed upright), its plinth sunk into a bedrock enclosure
-  { const [x, z] = SPHINX; put(tSph, x, gH(x, z) - 1.5 * 11 * 0.55 + 0.5, z, 11, qYaw(atan2(z, -x)), 0xffffffff, 0.55); occ.push([x, z, SPHINX[2] + 5]); } // on the hollow's floor, its plinth sunk flush
+  // the great sphinx: winged, 75 m long and 29 m high, lying on a granite slab on the level floor of its hollow; solid (its far mesh is close enough)
+  { const [x, z] = SPHINX, y = gH(x, z), a = atan2(z, -x), L = [meshWingedSphinx(0), meshWingedSphinx(1)], S = meshSphinxSlab(); put(type(L, K.SOLID, 420, 1e9, 1e9), x, y + SLAB_H, z, 3.4, qYaw(a)); put(type([S], K.SOLID), x, y, z, 1, qYaw(a)); hard.sphinx = [[L[1], x, y + SLAB_H, z, a, 3.4], [S, x, y, z, a]]; occ.push([x, z, SPHINX[2] + 5]); }
   // feluccas on the Nile (open water, clear of the shore) and a few in the canals, all on the same tack
   for (let i = 0, n = 0; i < 400 && n < 34; i++) {
     const x = rr(-2600, 2600), z = rr(-400, 2600); if (gH(x, z) > -3 || gH(x + 12, z) > -3 || gH(x - 12, z) > -3 || hypot(x, z) < 500) continue;

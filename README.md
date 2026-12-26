@@ -23,7 +23,7 @@ Nothing to install, and it works offline. It needs a browser with **WebGPU**. If
 - **Canals of deep Nile green** that mirror the city, and wind-blown sand lying on the steps and paving of a city half reclaimed by the desert
 - **Temples** with battered pylons, flagpoles and obelisks at their gates, and the six spokes laid out as **avenues of sphinxes** under date palms
 - **The Nile**, a broad river with feluccas under sail, a far bank of sand, fields and palm groves along the water
-- **The desert**: dunes with sharp crests and wind ripples, the bare Theban cliffs, and three stepped pyramids with a great sphinx in its hollow, all under a hazy low sun
+- **The desert**: dunes with sharp crests and wind ripples, the bare Theban cliffs, and three stepped pyramids with a great winged sphinx in its hollow, all under a hazy low sun
 - **A calm chiptune soundtrack**, synthesised live in the browser
 
 | | |
