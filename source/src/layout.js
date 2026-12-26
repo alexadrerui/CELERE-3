@@ -497,6 +497,11 @@ const terrainH = (x, z) => {
   if (grading > 98 && inPyrWays(x, z)) h = pyrLand(x, z, h);
   // (the way's banks and the land's coarse squares keep under the river harbour's great stair, meshRiverQuay: s along it, n across)
   if (grading > 98 && inDam(x, z)) { const s = -10 - ((x - DAM.x) * DAM.tx + (z - DAM.z) * DAM.tz), n = (x - DAM.x) * -0.51 + (z - DAM.z) * -0.86; if (s < -30 && s > -90 && abs(n - RQ_MID) < 60) h = min(h, max(1.2, HARB.ry - 2.2 - (s + 53) * 0.49) + max(0, abs(n - RQ_MID) - (LV > 1 ? 22 : 15)) * 0.9); }
+  // the shore from the river harbour's quay on, where its cut met the old coast in two corners: one easy curve, shelving
+  if (grading > 98 && z > -960 && z < -858 && x > -1045 && x < -905) {
+    const t = clamp((z + 951) / 85, 0, 1), t2 = t * t, t3 = t2 * t, X = (2 * t3 - 3 * t2 + 1) * -999 + (t3 - 2 * t2 + t) * 85 * 0.3 + (3 * t2 - 2 * t3) * -956 + (t3 - t2) * 85 * 0.8, d = (x - X) * 0.88;
+    h = mix(h, d < 0 ? max(-6, d * 0.17) : d * 0.128, sstep(-952, -936, z) * sstep(-860, -882, z) * sstep(-40, -20, d) * sstep(38, 12, d));
+  }
   if (r > 4800) h = max(h, sstep(4800, 6000, r) * (1 - sstep(6300, 7100, r)) * (82 + 90 * fbm(x / 1400 + 3, z / 1400 + 6, 3) + dunes(x, z) * 0.6) - 12);
   return h;
 };

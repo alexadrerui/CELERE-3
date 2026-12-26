@@ -130,5 +130,13 @@ function buildWorld() {
       if (J[k] < 240 && !FARM[k] && GREEN[k] && hypot(x - WQ[0] - 14, z - WQ[1] - 14) > 85 /* (the headland stays sand) */) LANDMAP[o] = max(LANDMAP[o], 230 * sstep(max(6, 210 * (fbm(x / 34 + 1, z / 34 + 4, 3) - 0.2)), 0, J[k] / 3)); if (D[k] >= far) continue;
       if (FARM[k]) LANDMAP[o] = mix(max(GREEN[k], 205), LANDMAP[o], (FARM[k] - 1) / 254); else if (LANDMAP[o] < 215) LANDMAP[o] = max(LANDMAP[o], GREEN[k], 215 * sstep(5 + 24 * (fbm(x / 13 + 2, z / 13 + 7, 3) - 0.22), 0, D[k] / 5));
     } }
+  // where the buried quarter's sand lies along the fields by the outer canal, tongues of it run on over them down the wind (from the east)
+  for (let j = 545; j < 740; j++) for (let i = 1170; i < 1410; i++) {
+    const x = i - 1023.5, z = j - 1023.5, d = polyDist(STORM, x, z); if (d < 0 || d > 60) continue;
+    const o = (j * 2048 + i) * 4, w = sstep(-479, -455, z) * sstep(-284, -310, z); if (!w) continue;
+    const k = mix(1, sstep(-1.5, 2.5, d + 3 * (fbm(x / 7, z / 7, 2) - 0.5) - 9 - 85 * max(0, fbm(x / 50 + 2, z / 17 + 9, 3) - 0.33)), w); LANDMAP[o + 3] *= k; MAP[o + 3] *= k; if (MAP[o] !== MAP[o + 2]) { MAP[o] *= k; MAP[o + 2] *= k; }
+  }
+  // and at the painted map's northern end, where the plain and two fields were cut off along a ruler: worn away in lobes
+  for (let j = 0; j < 90; j++) for (let i = 480; i < 2048; i++) { const o = (j * 2048 + i) * 4 + 3; /* (not the inlet's bank) */ if (!LANDMAP[o] && !MAP[o]) continue; const x = i - 1023.5, k = sstep(0, 7, j - 4 - 150 * max(0, fbm(x / 38 + 3, j / 38 + 8, 3) - 0.28)); LANDMAP[o] *= k; if (MAP[o - 3] !== MAP[o - 1] || !MAP[o - 3]) { MAP[o] *= k; MAP[o - 1] *= k; } }
   return { meshes, types, inst: IB.slice(0, nI * 48), nI, MAP, LANDMAP, ground: land.drawnAt, hard };
 }

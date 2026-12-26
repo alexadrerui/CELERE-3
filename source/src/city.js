@@ -309,6 +309,9 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
       const [x, z] = parcelPt(b + fu, s + fv, b); if (open(x, z, 5)) tree(use.id < 0.65 ? 'cypress' : 'olive', x, gH(x, z), z, use.id < 0.65 ? 0.85 : 0.62, undefined, 0.6); // date-palm groves
     }
   }
+  // dry-stone walls that would enclose nothing (bare sand or wild growth on both sides) are left out: along these lines, x0, z0, x1, z1
+  const IDLE_WALLS = [[750,-118,760,-4],[-738,104,-747,-19],[-280,-1045,-174,-1050],[-129,-553,-59,-557],[-547,-190,-535,-234],[166,-692,218,-679],[830,82,810,138],[-64,-930,-62,-978],[-283,-1050,-303,-1093],[165,-680,216,-667],[227,-357,261,-400],[836,-74,849,-29],[844,262,829,289],[206,-882,220,-876],[847,5,840,35],[-118,-1052,-103,-1052],[-53,-556,-52,-556],[806,146,807,146],[904,32,905,32]];
+  const idleWall = (x, z) => IDLE_WALLS.some(([a, b, c, d]) => { const ex = c - a, ez = d - b, t = clamp(((x - a) * ex + (z - b) * ez) / (ex * ex + ez * ez), 0, 1); return hypot(x - a - ex * t, z - b - ez * t) < 3.2; });
   // a boundary from one parcel corner to the next: nothing, hedge, dry-stone wall or tree row; pts ~6 m apart
   const edgeRun = (pts, pick01) => {
     const kind = pick01 < 0.26 ? 0 : pick01 < 0.62 ? 1 : pick01 < 0.8 ? 2 : 3, sort = ['cypress', 'pine', 'cypress'][floor(pick01 * 97) % 3]; if (!kind) return;
@@ -321,10 +324,10 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
       if (w && w[0] < 6.3 && kind < 3) {
         if (abs((c[0] - a[0]) * w[4] + (c[1] - a[1]) * w[5]) / L < 0.8) continue;
         const X = x + w[2] * (6.3 - w[0]), Z = z + w[3] * (6.3 - w[0]); if (wayAt(X, Z)[0] < 6) continue;
-        put(kind === 1 ? tHedge[i & 1] : tWall, X, gH(X, Z) - (kind === 1 ? 0.1 : 0), Z, k, q, tt, hk / k); continue;
+        if (kind === 1 || !idleWall(X, Z)) put(kind === 1 ? tHedge[i & 1] : tWall, X, gH(X, Z) - (kind === 1 ? 0.1 : 0), Z, k, q, tt, hk / k); continue;
       }
       if (kind === 1) put(tHedge[i & 1], x, y - 0.1, z, k, q, tt, hk / k);
-      else if (kind === 2) { if (![-2, 0, 2].some((u) => trunkBy(x + (c[0] - a[0]) / L * u, z + (c[1] - a[1]) / L * u, 1.5))) put(tWall, x, y, z, k, q, FIELDSTONE, 1 / k); } // (open where a tree stands)
+      else if (kind === 2) { if (![-2, 0, 2].some((u) => trunkBy(x + (c[0] - a[0]) / L * u, z + (c[1] - a[1]) / L * u, 1.5)) && !idleWall(x, z)) put(tWall, x, y, z, k, q, FIELDSTONE, 1 / k); } // (open where a tree stands)
       else if (i % 2 === 0) tree(sort, x, y, z, 0.85, undefined, 0.6);
     }
   };
@@ -707,7 +710,8 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
     putHard([meshKitEntrance(0), meshKitEntrance(1)], 500, [[0, 0, KP.entranceZ]]);
     putHard([meshKitCauseway(-133.6)], 600, [[0, 0, 0]]);
     putHard([meshKitObelisk(0), meshKitObelisk(1)], 300, KP.obelisks.map(([x, z]) => [x, 0, z]));
-    putHard([meshKitUrn()], 300, [[-4.7, 0.32, -131.6], [4.7, 0.32, -131.6]]); // flanking the doorway
+    putHard([meshKitUrn()], 300, [[-4.7, 0.32, -131.6], [4.7, 0.32, -131.6]]); // flanking the doorway, an aloe in each
+    { const tAloe = type((LV > 1 ? [1] : [0, 1]).map((l) => meshDryPlant(0, l)), K.LEAF, 60, 1e9, 500); for (const sd of [-1, 1]) put(tAloe, sd * 4.7, F.y + 0.32 + 0.68, P0 - 131.6, 1.62, qYaw(sd + 0.4), rgb(0.42, 0.5, 0.35, 7 / 255)); }
     if (KP.terraceOn) { // the terrace building and all that is its own (the wall's bay round it: meshEnclosure)
       const tBan = type([meshKitBanner()], K.SOLID, 600, 1e9, 1e9); for (const [x, z] of KP.banners) put(tBan, x, F.y, P0 + z);
       const tTorch = type([meshKitTorch()], K.SOLID, 300, 1e9, 1e9);
