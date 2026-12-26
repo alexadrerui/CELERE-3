@@ -251,6 +251,10 @@ const polyDist = (P, x, z) => {
   return s * sqrt(d);
 };
 let damPlan = null;
+// the stream's gorge: the water's level [distance from the source, y]; GORGE: where it is cut, where its rock begins and ends
+const GORGE_Y = [[50, 97.4], [54, 95.6], [58.5, 83.6], [64.5, 82.6], [70, 67], [90, 66.2], [110, 63.3], [130, 60.2], [152, 57]], GORGE = { a: 53, b: 148, a1: 36, b1: 162 };
+const gorgeY = (e) => { const G = GORGE_Y; if (e < G[0][0] || e > G[G.length - 1][0]) return 1e9; let i = 1; while (G[i][0] < e) i++; return mix(G[i - 1][1], G[i][1], (e - G[i - 1][0]) / (G[i][0] - G[i - 1][0])); };
+let gorgeOn = true; // (false: the land before it was cut)
 const damWorks = () => {
   if (damPlan) return damPlan;
   // the lake's axis from the dam up: x, z, half width; its two banks g metres out (west, the desert's, wanders)
@@ -265,7 +269,9 @@ const damWorks = () => {
   const inside = F.findIndex((p) => p[2] > s - 36); for (let i = inside; i < n; i++) b[i] = min(b[i], b[inside] + (F[i][2] - F[inside][2]) * 0.015); // (all but level in its cave)
   let y = b[n - 1] - 0.8; for (let i = n - 1; i >= 0; i--) { y = max(DAM.y, min(y, b[i] - 0.8, DAM.y + max(0, F[i][2] - 70) * 0.3)); F[i][3] = y; }
   for (let k = 0; k < 6; k++) for (let i = 1; i < n - 1; i++) F[i][3] = (F[i - 1][3] + 2 * F[i][3] + F[i + 1][3]) / 4;
-  damPlan.feed = F;
+  // below its cave it has cut a gorge (meshGorge): it falls twice, into a pool; [4]: the level it had before
+  for (const p of F) { p[4] = p[3]; p[3] = min(p[3], gorgeY(s - p[2])); }
+  damPlan.feed = F; damPlan.len = s;
   // it comes out of a cave at the cliff's foot: its mouth, the way in (unit vector), the water's level
   { const e = F[n - 1], m = F.find((p) => p[2] > e[2] - 32), l = hypot(e[0] - m[0], e[1] - m[1]); damPlan.cave = { x: m[0], z: m[1], tx: (e[0] - m[0]) / l, tz: (e[1] - m[1]) / l, y: m[3] }; }
   return damPlan;
@@ -341,7 +347,9 @@ const damLand = (x, z, h) => {
   // by the stone quays (HARB) the bed drops under their decks, w wide and `up` over the water, not in front of them
   const quay = (d, L, w, up) => L + mix(1.2, up - 0.15, sstep(w - 4, w, d)) - 7.2 * sstep(5, -5, d);
   if (d < 220) { const g = cut(h, d, DAM.y, 6, 1.8); h = d < 13 ? mix(g, quay(d, DAM.y, HARB.w, HARB.y - DAM.y), e) : g; }
-  if (f < 260) { const q = f + (fbm(x / 23 + 7.7, z / 23 + 3.1, 2) - 0.5) * 3.2, L = W.feed[w.u][3], g = q < 4.5 ? L - 1.6 : q < 8 ? L - 1.6 + (q - 4.5) * 0.457 : q < RIV_SHELF ? L + (q - 8) * 0.14 : clamp(h, L + 0.56 - (q - RIV_SHELF) * 0.5, L + 0.56 + (q - RIV_SHELF) * mix(0.5, 3, sstep(33, 27, W.feed[W.feed.length - 1][2] - W.feed[w.u][2]))); h = mix(h, d < 6 ? min(h, g) : g, sstep(0, 6, W.feed[W.feed.length - 1][2] - W.feed[w.u][2])); }
+  if (f < 260) { const q = f + (fbm(x / 23 + 7.7, z / 23 + 3.1, 2) - 0.5) * 3.2, L = W.feed[w.u][4], g = q < 4.5 ? L - 1.6 : q < 8 ? L - 1.6 + (q - 4.5) * 0.457 : q < RIV_SHELF ? L + (q - 8) * 0.14 : clamp(h, L + 0.56 - (q - RIV_SHELF) * 0.5, L + 0.56 + (q - RIV_SHELF) * mix(0.5, 3, sstep(33, 27, W.feed[W.feed.length - 1][2] - W.feed[w.u][2]))); h = mix(h, d < 6 ? min(h, g) : g, sstep(0, 6, W.feed[W.feed.length - 1][2] - W.feed[w.u][2])); }
+  // (under the gorge's rock, which reaches well over this pit's edge)
+  if (gorgeOn && f < 40) { const e = W.len - W.feed[w.u][2]; if (e > GORGE.a && e < GORGE.b) h = min(h, min(W.feed[w.u][3], gorgeY(e + 13)) - 3 + max(0, f - (LV > 1 ? 20 : 13)) * 3); }
   if (p < 120) { const s = -10 - ((x - DAM.x) * DAM.tx + (z - DAM.z) * DAM.tz), n = (x - DAM.x) * -0.51 + (z - DAM.z) * -0.86, on = sstep(0, -14, s) * sstep(-14, -20, n) * sstep(-176, -166, n), g = p < 15 ? mix(cut(h, p, 0, 6, 2.5), quay(p, 0, HARB.rw, HARB.ry), on) : cut(h, p, 0, 6, 2.5); h = mix(min(h, g), g, sstep(-2, 1, h)); }
   // the dam's place (meshDam: s along it, its gates at 0, n upstream): the river's bed runs up to its gates; the ground lies
   // under its crest's way, and at its western end is cut back to it
@@ -363,7 +371,7 @@ let grading = 99;
 const wayY = (k) => {
   const W = eastWays()[k]; if (W.y) return W.y;
   const n = max(4, ceil(W.len / 4)), at = (d) => { let i = 1; while (i < W.P.length - 1 && W.P[i][2] < d) i++; const a = W.P[i - 1], b = W.P[i], t = clamp((d - a[2]) / max(b[2] - a[2], 1e-6), 0, 1); return [mix(a[0], b[0], t), mix(a[1], b[1], t)]; };
-  const was = grading; grading = k; let Y = []; for (let i = 0; i <= n; i++) Y.push(terrainH(...at(i / n * W.len))); grading = was;
+  const was = grading, e0 = eased; grading = k; eased = true; let Y = []; for (let i = 0; i <= n; i++) Y.push(terrainH(...at(i / n * W.len))); grading = was; eased = e0;
   const B = W.br, line = B && ((e) => { const i0 = floor((B.s0 - e) / W.len * n), i1 = ceil((B.s0 + B.L + e) / W.len * n), a = Y[i0], b = Y[i1]; for (let i = i0 + 1; i < i1; i++) Y[i] = mix(a, b, (i - i0) / (i1 - i0)); });
   if (B) line(6);
   for (let q = 0; q < 160; q++) Y = Y.map((y, i) => (i && i < n ? mix(y, (Y[i - 1] + Y[i + 1]) / 2, 0.9 * (W.len < 200 ? 1 : sstep(0, 10, min(i, n - i)))) : y));
@@ -375,6 +383,27 @@ const wayY = (k) => {
 const RISE = { x: -880, z: -1703, y: 48, hx: 158, hz: 156 };
 const riseOut = (x, z) => hypot(max(0, abs(x - RISE.x) - RISE.hx), max(0, abs(z - RISE.z) - RISE.hz)); // how far outside it
 const riseLand = (x, z, h) => { const e = riseOut(x, z); if (e > 140) return h; let w = sstep(min(140, max(50, 7 * abs(RISE.y - h)) * (0.8 + 0.4 * fbm(x / 60 + 2, z / 60 + 8, 2))), 3, e); for (const P of PYRAMIDS) w *= sstep(P[2] * 1.04, P[2] * 1.26, max(abs(x - P[0]), abs(z - P[1]))); return mix(h, RISE.y, w); };
+// the land where the north avenue leaves the city, once a bank of 20 m with a hollow behind it: smoothed over some 70 m to
+// one easy slope, for the avenue, the lane, the farm and its fields. eased: false, the land before this and the river's cave
+let eased = true, easeG = null;
+const EASE = { x0: -170, x1: 215, z0: -765, z1: -545 }, inEase = (x, z) => (x > EASE.x0 - 16 && x < EASE.x1 + 16 && z > EASE.z0 - 16 && z < EASE.z1 + 16) || (x > 80 && x < 340 && z < -1900 && z > -2030);
+const easeLand = (x, z, h) => {
+  const E = EASE, w = sstep(0, 50, min(x - E.x0, E.x1 - x, z - E.z0, E.z1 - z)); if (w <= 0) return h;
+  const st = 12, m = 6, nx = ceil((E.x1 - E.x0) / st) + 1, nz = ceil((E.z1 - E.z0) / st) + 1;
+  if (!easeG) {
+    const X = nx + 2 * m, Z = nz + 2 * m, A = new Float32Array(X * Z), B = new Float32Array(X * nz), was = grading; grading = 0; eased = false; easeG = new Float32Array(nx * nz);
+    for (let j = 0; j < Z; j++) for (let i = 0; i < X; i++) A[j * X + i] = terrainH(E.x0 + (i - m) * st, E.z0 + (j - m) * st);
+    grading = was; eased = true; const K = []; let s = 0; for (let k = -m; k <= m; k++) { const g = exp(-((k * st / 36) ** 2) / 2); K.push(g); s += g; }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < X; i++) { let v = 0; for (let k = 0; k <= 2 * m; k++) v += K[k] * A[(j + k) * X + i]; B[j * X + i] = v / s; }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let v = 0; for (let k = 0; k <= 2 * m; k++) v += K[k] * B[j * X + i + k]; easeG[j * nx + i] = v / s; }
+  }
+  const u = clamp((x - E.x0) / st, 0, nx - 1.001), v = clamp((z - E.z0) / st, 0, nz - 1.001), i = floor(u), j = floor(v), a = u - i, b = v - j, G = (p, q) => easeG[(j + q) * nx + i + p];
+  return mix(h, mix(mix(G(0, 0), G(1, 0), a), mix(G(0, 1), G(1, 1), a), b), w);
+};
+// the river's cave, as the stream's: its mouth, the way in, the water's level
+let rcave = null;
+const riverCave = () => { if (rcave) return rcave; const z = river().zh + 31, dx = riverX(z - 12) - riverX(z), l = hypot(dx, 12); return (rcave = { x: riverX(z), z, tx: dx / l, tz: -12 / l, y: riverLevel(z) }); };
+const inCave = (c, x, z) => { const s = (x - c.x) * c.tx + (z - c.z) * c.tz; return s > -5 && s < 50 && abs((z - c.z) * c.tx - (x - c.x) * c.tz) < 25; };
 const terrainH = (x, z) => {
   const r = hypot(x, z), t = atan2(z, x), ro = RB.out(t), rc = coastR(t), north = northOf(x, z), d = coastD(r, t, rc);
   let h = landH(x, z, r, ro, rc, north, d);
@@ -385,8 +414,8 @@ const terrainH = (x, z) => {
     const L = riverLevel(z), q = rd + (fbm(x / 23 + 7.7, z / 23 + 3.1, 2) - 0.5) * 3.2 * sstep(RIV_MOUTH.z - 4, RIV_MOUTH.z - 40, z);
     // over its last 30 m the bed sinks to the canal's floor, so the waters meet at one depth and colour
     const dp = mix(1.6, WATER - FLOOR_Y.out, sstep(RIV_MOUTH.z - 30, RIV_MOUTH.z - 2, z));
-    const g = q < 4.5 ? L - dp : q < 8 ? L - dp + (q - 4.5) * (dp / 3.5) : q < RIV_SHELF ? L + (q - 8) * 0.14 : clamp(h, L + 0.56 - (q - RIV_SHELF) * 0.5, L + 0.56 + (q - RIV_SHELF) * 0.5);
-    h = mix(h, g, sstep(RIV.zh, RIV.zh + 30, z));
+    const g = q < 4.5 ? L - dp : q < 8 ? L - dp + (q - 4.5) * (dp / 3.5) : q < RIV_SHELF ? L + (q - 8) * 0.14 : clamp(h, L + 0.56 - (q - RIV_SHELF) * 0.5, L + 0.56 + (q - RIV_SHELF) * (eased ? mix(0.5, 3, sstep(RIV.zh + 46, RIV.zh + 36, z)) : 0.5));
+    h = mix(h, g, eased ? sstep(RIV.zh + 8, RIV.zh + 14, z) : sstep(RIV.zh, RIV.zh + 30, z)); // (all of it up to the end of its cave)
   }
   // level ground under the harbour's quays and halls
   h = mix(h, LAND - 0.06 * sstep(439, 443, r), sstep(47 * DEG, 43 * DEG, abs(angd(t, PI / 2))) * (1 - sstep(452, 470, r)));
@@ -406,6 +435,7 @@ const terrainH = (x, z) => {
   for (const [ix, iz, ir, ih] of ISLES) { const q = hypot(x - ix, z - iz) / ir; if (q < 1) h = max(h, -6 + (ih + 6) * (1 - q * q) ** 2 * (0.6 + 0.8 * fbm(x / 300, z / 300, 3))); }
   // the desert: dunes wherever the land is out of reach of the Nile, the river and the fields along them
   if (d > 0) h += dunes(x, z) * sstep(150, 480, d) * sstep(90, 260, rd) * sstep(40, 200, r - ro) * (1 - north * sstep(1300, 1900, r));
+  if (eased) h = easeLand(x, z, h);
   // the eastern ways: the ground along them, evened out, with banks as wide as they are high; where ways meet, their
   // heights are weighed by nearness; they fade out only where they end on an avenue. (not in the river's valley: a bridge crosses it)
   if (grading && inRing(x, z)) {
@@ -445,7 +475,10 @@ const terrainH = (x, z) => {
   return h;
 };
 // the same without the eastern ways after the first
-const landWas = (x, z) => { const g = grading; grading = 1; const h = terrainH(x, z); grading = g; return h; };
+const landWas = (x, z) => { const g = grading, e = eased; grading = 1; eased = false; const h = terrainH(x, z); grading = g; eased = e; return h; };
+// and before the stream's gorge
+const landUncut = (x, z) => { gorgeOn = false; const h = terrainH(x, z); gorgeOn = true; return h; };
+const inGorge = (x, z, m) => { if (z > -1850 || !inDam(x, z)) return false; const w = damAt(x, z), W = damWorks(), p = W.feed[w.u], e = W.len - p[2]; return e > GORGE.a1 && e < GORGE.b1 && w.f < (m < 0 ? 45 : 8.5 + 0.3 * (p[4] - p[3]) + m); };
 // farmland on the shelf
 // parcels: bands PB deep around the city, cut into sectors, slightly warped. parcelAt: band, sector, distance to the
 // nearest boundary and coordinates u, v (whole numbers on boundaries); parcelPt is the inverse. Used by world.js and city.js.

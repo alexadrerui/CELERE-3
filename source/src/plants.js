@@ -207,8 +207,29 @@ function meshUrn() { const mb = new MB(256); mb.mat = M.TRIM; mb.lathe([[0.26, 0
 // the cave the lake's stream comes out of (damWorks): an outcrop against the cliff with a tunnel into it, one sheet of
 // rock from the tunnel's dark end out over the brow and back into the mountain. Rows [distance in, half width, crown,
 // foot, roughness, occlusion]; x, z from the mouth, y from the water. In the mountain's own rock (TERRAIN, steep)
-function meshCave() {
-  const { cave: c } = damWorks(), n = LV > 1 ? 18 : 48, R = [], G = [], mb = new MB(4096); mb.mat = M.TERRAIN; mb.ea = 255; mb.eb = 0; mb.ec = 128;
+// the gorge below the stream's cave, x, z from the cave's mouth c: a sheet of the mountain's rock along the stream, over a pit
+// in the coarse land. Across it: the bed, ledgy walls, and the land as it was about them, dipping out of sight at its edges
+function meshGorge(c, land) {
+  const W = damWorks(), F = W.feed, lo = LV > 1, mb = new MB(8192), G = [], T = lo ? [0, 0.4, 0.75, 1] : [0, 0.12, 0.27, 0.42, 0.57, 0.72, 0.86, 1], O = lo ? [2, 8, 15, 24] : [1.2, 3.5, 7, 12, 18, 24]; mb.mat = M.TERRAIN;
+  for (let e = GORGE.a1; e <= GORGE.b1; e += lo ? 4 : e > 50 && e < 74 ? 1 : 2) {
+    const d = W.len - e; let i = 1; while (F[i][2] < d) i++; const a = F[i - 1], b = F[i], t = (d - a[2]) / (b[2] - a[2]), A = F[max(0, i - 5)], B = F[min(F.length - 1, i + 4)], l = hypot(B[0] - A[0], B[1] - A[1]), nx = (B[1] - A[1]) / l, nz = -(B[0] - A[0]) / l;
+    const x = mix(a[0], b[0], t), z = mix(a[1], b[1], t), was = mix(a[4], b[4], t), L = min(was, gorgeY(e)), D = was - L, bed = min(L, gorgeY(e + 1.6)), k = sstep(0, 2.5, D), end = sstep(0, 5, min(e - GORGE.a1, GORGE.b1 - e)), row = [];
+    const at = (sd, o, y, s, ao) => { const X = x + nx * o * sd, Z = z + nz * o * sd; const H = land(X, Z) + 0.3 - 1.9 * (1 - end); row.push([X - c.x, (s ? H - (s - 1) * (lo ? 5 : 2.2) : mix(H, y, k)) - c.y, Z - c.z, s ? 255 * damWet(X, Z) : 0, ao]); };
+    for (const sd of [-1, 1]) {
+      const w0 = 6.4 + (fbm(e / 9 + sd * 7, 2.7, 2) - 0.5) * 2.6, w1 = w0 + 1.6 + D * 0.27, half = [];
+      const wall = T.map((t) => { const o = mix(w0, w1, t), X = x + nx * o * sd, Z = z + nz * o * sd, y0 = mix(L - 0.4, max(land(X, Z), was + 0.3), t), q = (y0 + 2 * fbm(X / 13, Z / 13, 2)) / 3.1, led = sstep(0, 0.7, q - floor(q)) - 0.5, r = sin(PI * t) * min(1, D / 6) * ((fbm(X / 9 + y0 / 7, Z / 9 - y0 / 9, 3) - 0.5) * 4.6 - led * 1.1); return [o + r, y0, 0, mix(0.72, 1, t)]; }); wall.forEach((p, i) => { p[0] = max(p[0], (i ? wall[i - 1][0] : 4.6) + 0.12); }); // (no overhangs)
+      const lip = O.map((v, i) => [max(w1, wall[wall.length - 1][0]) + v, 0, 1 + (i === O.length - 1 ? 1 : 0), 1]); half.push([2.2, bed - 1.9, 0, 0.8], [4.6, bed - 1.5, 0, 0.75], ...wall, ...lip);
+      if (sd < 0) half.reverse(); else at(1, 0, bed - 2, 0, 0.8); for (const h of half) at(sd, ...h);
+    }
+    // (the lip's own heights: the land's)
+    G.push(row);
+  }
+  const n = G[0].length, id = G.map((r, i) => r.map((p, j) => { const A = G[min(i + 1, G.length - 1)][j], B = G[max(i - 1, 0)][j], C = r[min(j + 1, n - 1)], D = r[max(j - 1, 0)]; let N = vcross([C[0] - D[0], C[1] - D[1], C[2] - D[2]], [A[0] - B[0], A[1] - B[1], A[2] - B[2]]); if (N[1] < 0) N = N.map((v) => -v); const l = hypot(...N) || 1; mb.ea = round(clamp((1 - N[1] / l) * 400, 0, 255)); mb.eb = round(p[3]); mb.ec = 128; return mb.v(p[0], p[1], p[2], N[0], N[1], N[2], p[4]); }));
+  for (let i = 0; i + 1 < G.length; i++) for (let j = 0; j + 1 < n; j++) mb.quad(id[i][j], id[i][j + 1], id[i + 1][j + 1], id[i + 1][j]);
+  return mb.build();
+}
+function meshCave(c) {
+  const n = LV > 1 ? 18 : 48, R = [], G = [], mb = new MB(4096); mb.mat = M.TERRAIN; mb.ea = 255; mb.eb = 0; mb.ec = 128;
   for (const s of [13, 12, 11, 9.5, 8, 6, 4.5, 3, 1]) R.push([s * (LV > 1 ? 0.55 : 1), mix(8.8, 6, s / 13) * (s > 12 ? 0.02 : 1), mix(8.2, 5, s / 13) * (s > 12 ? 0.1 : 1), -3, 1.3, mix(0.55, 0, sstep(0, 11, s))]);
   for (const [s, w, h, a] of [[-0.6, 9.3, 8.9, 0.6], [-1.8, 10.8, 10.4, 0.85], [-1.7, 12.8, 12.4, 1], [0.6, 15.4, 14, 1], [3.4, 18, 15.6, 1]]) R.push([s, w, h, -13, 2.4, a]);
   for (let s = 6; s <= 48; s += LV > 1 ? 6 : 2.4) R.push([s, 20 + 5 * sstep(4, 22, s), 17 + 6 * sstep(4, 20, s) + 0.12 * s, -20, 4, 1]);

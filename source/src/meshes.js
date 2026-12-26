@@ -343,7 +343,7 @@ function meshTerrain() {
   }
   // quads split from the inner lower-angle corner to the outer higher one; no allocation (collision runs it every frame)
   // (nat: before the way to the north avenue was levelled, see gN in city.js)
-  const V = (o, nat) => (nat ? landWas(P[o - 1], P[o + 1]) : P[o]);
+  const V = (o, nat) => (nat === 2 ? landUncut(P[o - 1], P[o + 1]) : nat ? landWas(P[o - 1], P[o + 1]) : P[o]);
   const heightAt = (x, z, nat = false) => {
     let t = atan2(z, x); if (t < 0) t += TAU;
     const fj = t / TAU * NA, j = min(floor(fj), NA - 1), a = fj - j, rel = hypot(x, z) - RB.out(t) - 0.66; if (rel <= 0) return LAND;
