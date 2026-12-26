@@ -69,9 +69,9 @@ function surfaceAt(x, z, y0) {
   if (x > 280 && x < 430 && z < -560) {
     const b = wbrY(), dx = x - b.x, dz = z - b.z, u = dx * b.ux + dz * b.uz;
     const o = max(-u, u - b.L); // (o: beyond its ends, down the slopes to the paving)
-    if (o < 3.2 && abs(dx * b.uz - dz * b.ux) < WBR.hw) {
-      const c = (u - b.mid) / WBR.arch, y = mix(b.y0, b.y1, clamp(u / b.L, 0, 1)) - WBR.up * max(o, 0) / 3.2 + (abs(c) < 1 ? WBR.hump * cos(PI / 2 * c) : 0);
-      if (abs(c) < 1) deck(y, max(landY(x, z), b.water), y0); else COL[0] = max(y, o > 0 ? landY(x, z) : 0) + CLEAR; return;
+    if (o < WBR.run && abs(dx * b.uz - dz * b.ux) < WBR.hw) {
+      const c = (u - b.mid) / WBR.arch, g = landY(x, z), y = mix(mix(b.y0, b.y1, clamp(u / b.L, 0, 1)), g, clamp(o / WBR.run, 0, 1)) + (abs(c) < 1 ? WBR.hump * cos(PI / 2 * c) : 0);
+      if (abs(c) < 1) deck(y, max(g, b.water), y0); else COL[0] = max(y, g) + CLEAR; return;
     }
   }
   const ro = RB.out(t), sy = lat < SPOKE_W ? spokeY(r, t, sk) : -1e9;

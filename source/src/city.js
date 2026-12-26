@@ -551,9 +551,15 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
   { const cm = new MB(4096), b = wbrY(), { hw, arch, hump, up } = WBR, y = (u) => mix(b.y0, b.y1, u / b.L), P = (u) => [b.x + b.ux * u, b.z + b.uz * u];
     for (const [u0, u1, h, n] of [[0, b.mid - arch, 0, 0], [b.mid - arch, b.mid + arch, hump, 3], [b.mid + arch, b.L, 0, 0]]) {
       const p = P(u0), q = P(u1), B = bridge(cm, p[0], p[1], q[0], q[1], hw, y(u0), y(u1), h, n, b.water - 4, 0, undefined, undefined, b.water);
-      if (!n) bridgeEnd(cm, B, hw, u0 ? 1 : 0, y(u0 ? b.L : 0) - up + (LV > 1 ? 0.24 : 0.012), 3.2, WAY_HW);
+      if (!n) bridgeEnd(cm, B, hw, u0 ? 1 : 0, y(u0 ? b.L : 0) - up + 0.012, LV > 1 ? 0 : 3.2, WAY_HW);
       const a = u0 ? 0 : POST_IN, e = u1 === b.L ? B.L - POST_IN : B.L, S = max(1, round((e - a) / 7.8));
       for (const sd of [-1, 1]) for (let i = 0; i < S; i++) { const V = (u) => { const g = B.at(u, sd * (hw - 0.19)); return [g[0], B.top(u) + 0.34, g[1]]; }; balRun(V(mix(a, e, i / S)), V(mix(a, e, (i + 1) / S)), i === S - 1 && u1 === b.L); }
+    }
+    // Low: ramps from the deck's ends down to the land as drawn, never under it
+    if (LV > 1) for (const sg of [-1, 1]) {
+      const top = (o, v) => { const u = sg < 0 ? -o : b.L + o, p = P(u), x = p[0] - b.uz * v, z = p[1] + b.ux * v, g = gD(x, z) + 0.07; return [x, max(g, mix(y(clamp(u, 0, b.L)) + 0.01, g, clamp(o / WBR.run, 0, 1))), z]; };
+      const at = (o, k, dy = 0) => { const v = (k / 4 - 1) * (o > 0 ? WAY_HW + 0.3 : WAY_HW), q = top(o, v), a = top(o + 0.5, v), c = top(o - 0.5, v), d = (c[1] - a[1]) * sg; return dy ? cm.v(q[0], q[1] - dy, q[2], -b.uz * (k - 4), 0, b.ux * (k - 4), 0.7) : cm.v(q[0], q[1], q[2], b.ux * d, 1, b.uz * d); };
+      for (let o = -5; o < WBR.run; o++) { cm.mat = M.PAVE; for (let k = 0; k < 8; k++) cm.quad(at(o, k), at(o, k + 1), at(o + 1, k + 1), at(o + 1, k)); cm.mat = M.TRIM; if (o >= 0) for (const k of [0, 8]) cm.quad(at(o, k, 0.001), at(o + 1, k, 0.001), at(o + 1, k, 2.5), at(o, k, 2.5)); }
     }
     put(type([cm.build()], K.SOLID), 0, 0, 0); for (let u = 4; u < b.L; u += 9) { const p = P(u); occ.push([p[0], p[1], 7]); } }
   const grad = (x, z) => [(gH(x + 4, z) - gH(x - 4, z)) / 8, (gH(x, z + 4) - gH(x, z - 4)) / 8];

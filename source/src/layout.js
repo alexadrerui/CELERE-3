@@ -208,8 +208,8 @@ const eastWays = () => {
     wayOf(bend([], Q, T, E, 24), [0, 1], none), wayOf([T, M(0.8), [mix(E[0], T[0], 0.4), mix(E[1], T[1], 0.4)], E], [0, 1], none), wayOf([F, M(0.86), at(Q, T, E, 0.37), M(0.72), F], none, none)]);
 };
 // that bridge: half width, distance of its ends from the river's middle, half length of the arched part, its hump, and
-// how far its deck lies above the way's level
-const WBR = { hw: WAY_HW + 0.5, reach: 27, arch: 19, hump: 0.45, up: 0.3 };
+// how far its deck lies above the way's level, the length of the slopes at its ends (Low's coarse land lies up to 2 m off)
+const WBR = { hw: WAY_HW + 0.5, reach: 27, arch: 19, hump: 0.45, up: 0.3, run: LV > 1 ? 12 : 3.2 };
 const wbrY = () => { const W = eastWays()[1], Y = wayY(1), at = (s) => { const k = s / W.len * (Y.length - 1), i = floor(k); return mix(Y[i], Y[min(i + 1, Y.length - 1)], k - i) + WBR.up; }, B = W.br; return B.y0 ? B : Object.assign(B, { y0: at(B.s0), y1: at(B.s0 + B.L) }); };
 // half width of a way at arc length s: an avenue's where it leaves one
 const wayHw = (W, s) => mix(KERB.road, WAY_HW + 0.15, sstep(0, 4, min(W.flare[0] ? s : 9, W.flare[1] ? W.len - s : 9)));
