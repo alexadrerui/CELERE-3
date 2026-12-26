@@ -362,7 +362,15 @@ function meshTerrain() {
     const a = (fj - ja) / (jb - ja), q = clamp((rel - radii[ia]) / (radii[ib] - radii[ia]), 0, 1), h00 = hk(ia, ja, k), h01 = hk(ia, jb, k), h10 = hk(ib, ja, k), h11 = hk(ib, jb, k);
     return a >= q ? h00 + a * (h01 - h00) + q * (h11 - h01) : h00 + q * (h10 - h00) + a * (h11 - h10);
   };
-  return { chunks: out, heightAt, drawnAt: LV > 1 ? (x, z) => drawnK(x, z, 2) : heightAt };
+  // its look at x, z: normal, steepness, wetness, hollow (what is laid on it takes them at its edge: meshQuayBank)
+  const lookAt = (x, z) => {
+    let t = atan2(z, x); if (t < 0) t += TAU;
+    const fj = t / TAU * NA, j = min(floor(fj), NA - 1), a = fj - j, rel = hypot(x, z) - RB.out(t) - 0.66;
+    let lo = 0, hi = NR - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (radii[m] <= rel) lo = m; else hi = m; }
+    const b = clamp((rel - radii[lo]) / (radii[hi] - radii[lo]), 0, 1), o = (lo * W1 + j) * 3, q = (hi * W1 + j) * 3, f = (A, c) => mix(mix(A[o + c], A[o + 3 + c], a), mix(A[q + c], A[q + 3 + c], a), b);
+    return [vnorm([f(N, 0), f(N, 1), f(N, 2)]), f(E, 0), f(E, 1), f(E, 2)];
+  };
+  return { chunks: out, heightAt, lookAt, drawnAt: LV > 1 ? (x, z) => drawnK(x, z, 2) : heightAt };
 }
 
 // water surfaces

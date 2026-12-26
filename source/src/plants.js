@@ -203,10 +203,61 @@ function meshLanding(lod) {
   return mb.build();
 }
 function meshUrn() { const mb = new MB(256); mb.mat = M.TRIM; mb.lathe([[0.26, 0], [0.3, 0.05], [0.3, 0.1], [0.16, 0.2], [0.2, 0.34], [0.42, 0.62], [0.47, 0.84], [0.4, 0.98], [0.44, 1.04], [0.4, 1.08], [0.3, 1.02]], { seg: 12 }); return mb.build(); }
+// what grows in the urns (its foot is the urn's), plants of dry land, leaf by leaf: 0 aloe with its flower spikes, 1 a
+// broad blue-grey aloe, 2 a tuft of dry grass with plumes
+function meshDryPlant(kind, lod) {
+  const mb = new MB(4096), rng = RNG(401 + kind), y0 = 1.0; mb.mat = M.CORE; mb.lathe([[0.345, y0 - 0.02], [0.22, y0 + 0.03], [0, y0 + 0.05]], { seg: lod ? 6 : 12 }); mb.mat = M.LEAF + LT.BLADE;
+  // a leaf from p: heading a, rising at el, bending by `bend` to its tip; L long, w half wide, t half thick, hollowed above
+  const leaf = (p, a, el, bend, L, w, t, S, ao, taper) => {
+    const ca = cos(a), sa = sin(a), side = [-sa, 0, ca]; mb.ec = rng() * 255 | 0; let prev = null;
+    for (let k = 0; k <= S; k++) {
+      const s = k / S, e = el - bend * s * s, d = [cos(e) * ca, sin(e), cos(e) * sa], up = [-sin(e) * ca, cos(e), -sin(e) * sa], W = w * (taper ? min(1, 0.6 + s * 2) * pow(1 - s, 0.62) : (1 - s * 0.92)) + 0.002, T = t * (1 - s) + 0.001;
+      if (k) p = [p[0] + d[0] * L / S, p[1] + d[1] * L / S, p[2] + d[2] * L / S];
+      const P = (u, h, nu, nh, tu) => { mb.ea = round(255 * tu); mb.eb = round(255 * (0.82 - 0.64 * s)); return mb.v(p[0] + side[0] * u + up[0] * h, p[1] + up[1] * h, p[2] + side[2] * u + up[2] * h, side[0] * nu + up[0] * nh, up[1] * nh, side[2] * nu + up[2] * nh, ao * (0.55 + 0.45 * min(1, s * 2.5))); };
+      const c = t ? [P(-W, T, -0.7, 0.6, 0.2), P(0, 0, 0, 1, 0.31), P(W, T, 0.7, 0.6, 0.42), P(0, -T * 1.6, 0, -1, 0.31)] : [P(-W, 0, -0.3, 1, 0.2), P(W, 0, 0.3, 1, 0.42)];
+      if (prev) for (let i = 0; i < (t ? 4 : 1); i++) { const j = (i + 1) % c.length; mb.quad(prev[i], prev[j], c[j], c[i]); }
+      prev = c;
+    }
+    return p;
+  };
+  // a flower: a small spindle hanging or standing at p along d
+  const bud = (p, d, L, r) => { mb.ec = rng() * 255 | 0; const x = vnorm(vcross(d, [0.3, 0.2, 0.93])), z = vcross(d, x), n = lod ? 3 : 4, V = (q, N, v) => { mb.ea = round(255 * (0.6 + 0.2 * v)); mb.eb = 128; return mb.v(...q, ...N, 1); }, a = V(p, d.map((v) => -v), 0), b = V(p.map((v, i) => v + d[i] * L), d, 1), R = [];
+    for (let i = 0; i < n; i++) { const t = i / n * TAU, N = x.map((v, k) => v * cos(t) + z[k] * sin(t)); R.push(V(p.map((v, k) => v + d[k] * L * 0.55 + N[k] * r), N, 0.5)); }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; mb.tri(a, R[i], R[j]); mb.tri(b, R[j], R[i]); } };
+  if (kind < 2) {
+    const n = [19, 24][kind], S = lod ? 2 : 6;
+    for (let i = 0; i < n; i++) { // oldest and lowest first, the young upright in the middle
+      const g = i / (n - 1), a = i * 2.39996 + (rng() - 0.5) * 0.3, r = 0.13 * (1 - g), p = [cos(a) * r, y0 + 0.02 + 0.05 * g, sin(a) * r];
+      if (kind) leaf(p, a, (24 + 58 * g + 8 * rng()) * DEG, (0.05 + 0.2 * (1 - g)) - 0.25 * (1 - g), 0.68 - 0.18 * g + 0.07 * rng(), 0.1 - 0.034 * g, 0.024, S, 0.6 + 0.4 * g, true);
+      else leaf(p, a, (46 + 38 * g + 8 * rng()) * DEG, 0.75 * (1 - g) + 0.15 * rng(), 0.62 + 0.14 * g + 0.1 * rng(), 0.043, 0.022, S, 0.6 + 0.4 * g, false);
+    }
+    if (!kind) for (let q = 0; q < 2; q++) { const a = 1.1 + q * 2.6, H = 1.12 - q * 0.2, p = [cos(a) * 0.05, y0, sin(a) * 0.05], e = leaf(p, a, 80 * DEG, -0.12, H, 0.013, 0.012, lod ? 2 : 4, 1, false), m = lod ? 9 : 26;
+      for (let i = 0; i < m; i++) { const s = 0.66 + 0.33 * i / m, t = i * 2.4, c = [mix(p[0], e[0], s), mix(p[1], e[1], s), mix(p[2], e[2], s)], k = 1.25 - (s - 0.66) * 2.2; bud(c, vnorm([cos(t), -0.9 + (s - 0.66) * 4.4, sin(t)]), 0.075 * k, (lod ? 0.026 : 0.014) * k); } }
+  } else {
+    const n = lod ? 34 : 110; for (let i = 0; i < n; i++) { const a = i * 2.39996 + rng(), g = rng(), r = 0.2 * sqrt(rng()); leaf([cos(a) * r, y0, sin(a) * r], a + (rng() - 0.5) * 0.8, (58 + 30 * g) * DEG, 0.7 + 1.3 * (1 - g) * rng(), 0.55 + 0.42 * rng(), lod ? 0.017 : 0.0085, 0, lod ? 3 : 5, 0.6 + 0.4 * rng(), false); }
+    for (let i = 0; i < 9; i++) { const a = i * 2.39996 + 0.4, p = [cos(a) * 0.08, y0, sin(a) * 0.08], L = 0.95 + 0.25 * rng(), el = (68 + 16 * rng()) * DEG, e = leaf(p, a, el, 0.35, L, 0.006, 0, 4, 1, false), d = vnorm([cos(a) * 0.55, 1, sin(a) * 0.55]), m = lod ? 1 : 7;
+      if (lod) bud(e, d, 0.26, 0.03); else for (let k = 0; k < m; k++) { const q = d.map((v, j) => e[j] + v * (k * 0.03 - 0.05)), t = k * 2.2; bud(q, vnorm([d[0] + cos(t) * 0.4, d[1], d[2] + sin(t) * 0.4]), 0.085, 0.013); } }
+  }
+  mb.ea = mb.eb = mb.ec = 0; return mb.build();
+}
 // shore boulder: a noise-pushed sphere (n rings; Low: 4)
 // the cave the lake's stream comes out of (damWorks): an outcrop against the cliff with a tunnel into it, one sheet of
 // rock from the tunnel's dark end out over the brow and back into the mountain. Rows [distance in, half width, crown,
 // foot, roughness, occlusion]; x, z from the mouth, y from the water. In the mountain's own rock (TERRAIN, steep)
+// the ground against a quay end's wall (sd: which), which the coarse land falls short of: from the wall, along its flights,
+// to a small beach at its foot; it eases into the land (its height as drawn, `land`) some 14 m out and dips under it.
+// x, z from c
+function meshQuayBank(sd, c, land, look) {
+  const a = PI / 2 + sd * QUAY_END, co = cos(a), si = sin(a), tx = -si * sd, tz = co * sd, mb = new MB(4096), G = [], W = [0.3, 0.9, 1.7, 2.6, 3.6, 4.8, 6.2, 8, 10, 12, 14, 16]; mb.mat = M.TERRAIN;
+  const S = (r) => { let y = 0; for (let k = -4; k <= 4; k++) y += quayY(r + k * 1.3) / 9; y = min(y - 0.25, quayY(r) + 0.1); return mix(y, 0.9 - (r - 479.5) * 0.27, sstep(473, 481, r)); };
+  for (let r = 442; r <= 491; r += LV > 1 ? 2 : 1) G.push(W.map((w, j) => {
+    const x = r * co + tx * w, z = r * si + tz * w, g = 0.7 * (1 - sstep(8, 12, w)), h = max(land(x, z), land(x + g, z), land(x - g, z), land(x, z + g), land(x, z - g)), s = S(r) + (fbm(x / 5, z / 5, 2) - 0.5) * 0.5 * sstep(0.5, 3, w) * sstep(444, 450, r), e = sstep(442, 446, r);
+    return [x - c[0], h + 0.05 + max(0, s - h - 0.05) * (1 - sstep(2, 14, w)) * e - (j === W.length - 1 ? 1.2 : 0) - (1 - e) * 0.5 - 4 * sstep(488, 491, r), z - c[1]]; }));
+  const n = W.length, id = G.map((q, i) => q.map((p, j) => { const A = G[min(i + 1, G.length - 1)][j], B = G[max(i - 1, 0)][j], C = q[min(j + 1, n - 1)], D = q[max(j - 1, 0)]; let N = vnorm(vcross([C[0] - D[0], C[1] - D[1], C[2] - D[2]], [A[0] - B[0], A[1] - B[1], A[2] - B[2]])); if (N[1] < 0) N = N.map((v) => -v); // (towards its edge it takes the land's own look, so no line shows where it ends)
+    const k = sstep(5, 12, W[j]), L = look(p[0] + c[0], p[2] + c[1]), h = mix(128, L[3], k); mb.ea = round(mix(clamp((1 - N[1]) * 400, 0, 255), L[1], k)); mb.eb = round(L[2] * k); mb.ec = round(h); return mb.v(...p, ...vnorm(N.map((v, q) => mix(v, L[0][q], k))), 1 - 0.3 * clamp((h - 128) / 90, 0, 1)); }));
+  for (let i = 0; i + 1 < G.length; i++) for (let j = 0; j + 1 < n; j++) { const q = [id[i][j], id[i][j + 1], id[i + 1][j + 1], id[i + 1][j]]; mb.quad(...(sd > 0 ? q : q.reverse())); }
+  return mb.build();
+}
 // the gorge below the stream's cave, x, z from the cave's mouth c: a sheet of the mountain's rock along the stream, over a pit
 // in the coarse land. Across it: the bed, ledgy walls, and the land as it was about them, dipping out of sight at its edges
 function meshGorge(c, land) {

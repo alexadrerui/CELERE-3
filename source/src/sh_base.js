@@ -232,6 +232,7 @@ fn carpet(c0: LA, p: vec2f, n: i32, sd: f32, ln: f32, wd: f32) -> LA {
     c = put(c, seg(p, vec2f(.5, 0.), vec2f(.5, .985)) - .007 * (1. - p.y * .7), .4, 0., .5);
     return vec4f(c.sh, c.fl, c.id, sat(.5 - c.d * 180.));
   }
+  if (tile == 11) { let s = h11(floor(p.x * 70.)); let f = step(.5, p.x); return vec4f(mix(.3 + .45 * p.y + .22 * s, .55 + .5 * s, f), f, .5, 1.); } // modelled blades: streaked, paler to the tip
   // cypress: upright sprays, four mirrored copies per tile, around a solid core
   if (tile == 3) { let q = p * 2.; let cl = floor(q) % 2.; p = fract(q); if (cl.x > .5) { p.x = 1. - p.x; } p = p * .96 + .02; }
   if (tile == 3) { // cypress: dense sprays of scale leaves

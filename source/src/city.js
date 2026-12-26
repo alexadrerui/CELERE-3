@@ -1,7 +1,7 @@
 // populating the world: domes, halls, villas, trees, flowers, vines, rocks, craft
 // gH: land mesh height. hard (for collide.js): domes [x, z, R], halls [radius, mid angle, half angle, depth],
 // villas [x, y, z, cos, sin, scale, variant], and each variant's shape
-function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, hard }) {
+function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, look, hard }) {
   const gH = (x, z, nat) => gH0(x, z, nat || (inGorge(x, z, -1) ? 2 : false)); // (about the stream's gorge the land is the gorge's own rim)
   // farmland and wild land draw from their own stream, so changes there move nothing in the city
   const rngA = RNG(20261), rngB = RNG(90210); let rng = rngA; const rr = (a, b) => a + (b - a) * rng();
@@ -66,7 +66,9 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, h
   // width, drop, cards, blossom share
   const vines = [[2.8, 2.3, 36, 0.0], [2.8, 2.6, 40, 0.55], [2.6, 1.6, 30, 0.3]].map((d, i) => type([meshVine(71 + i, d[0], d[1], d[2], d[3]), meshVine(71 + i, d[0], d[1], ceil(d[2] / 3), d[3], 1.7), meshVine(71 + i, d[0], d[1], 7, d[3], 3.4)], K.LEAF, 140, 300, 1200, 400));
   const vine = (x, y, z, yaw, k = (rng() * 3) | 0) => put(vines[k], x, y, z, rr(0.9, 1.25), qYaw(yaw), tintOf('shrub', [0, 5, 1, 0, 2][(rng() * 5) | 0]), rr(0.8, 1.3));
-  const tPlanter = type([meshPlanter(0), meshPlanter(1)], K.SOLID, 100, 1e9, 420), tUrn = type([meshUrn()], K.SOLID, 1e9, 1e9, 200);
+  const tPlanter = type([meshPlanter(0), meshPlanter(1)], K.SOLID, 100, 1e9, 420), tUrn = type([meshUrn()], K.SOLID, 1e9, 1e9, 200), tDry = [0, 1, 2].map((k) => type((LV > 1 ? [1] : [0, 1]).map((l) => meshDryPlant(k, l)), K.LEAF, 40, 1e9, 200));
+  // an urn and the dry-land plant in it, k (its turn and tone from its place: no random number is drawn)
+  const urn = (x, y, z, s, k) => { put(tUrn, x, y, z, s); const h = (n) => { const v = sin(x * 12.99 + z * 78.23 + n * 37.7) * 43758.5453; return v - floor(v); }, c = [[0.44, 0.52, 0.36], [0.5, 0.55, 0.45], [0.72, 0.63, 0.42]][k ??= floor(h(1) * 3)], v = 0.9 + 0.2 * h(2); put(tDry[k], x, y, z, s * (0.94 + 0.12 * h(3)), qYaw(h(4) * TAU), rgb(c[0] * v, c[1] * v, c[2] * v, [7, 7, 4][k] / 255)); };
   const planter = (x, y, z, yaw) => { put(tPlanter, x, y, z, 1, qYaw(yaw)); const c = cos(yaw), s = sin(yaw), k = [1, 4, 0, 2, 1][(rng() * 5) | 0]; for (const o of [-0.65, 0.65]) shrub(k, x + c * o, y + 0.7, z - s * o, 0.62); };
   // trees on paving stand in a kerbed bed of grass; nearBed: within d of one
   const soil = []; // bushes round the temples: each in its own patch of soil
@@ -122,7 +124,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, h
     if (!mute && hypot(x, z) < 420) { paint(x, z, 9.5, 2, 200, 2.5); paint(x, z, 7, 1, 230, 2); }
     for (const a of v.anchors) {
       const X = x + (a[0] * co + a[2] * si) * s, Z = z + (-a[0] * si + a[2] * co) * s, Y = y + a[1] * s;
-      if (a[4] === 0) { if (rng() < 0.7) vine(X, Y, Z, a[3] + yaw, rng() < 0.6 ? 1 : (rng() * 3) | 0); } else if (a[4] === 1) { shrub((rng() * 5) | 0, X, Y, Z, 1.1); if (rng() < 0.5) put(tUrn, X + 1, Y, Z + 0.6, 1.2); } else if (rng() < 0.8) planter(X, Y, Z, a[3] + yaw);
+      if (a[4] === 0) { if (rng() < 0.7) vine(X, Y, Z, a[3] + yaw, rng() < 0.6 ? 1 : (rng() * 3) | 0); } else if (a[4] === 1) { shrub((rng() * 5) | 0, X, Y, Z, 1.1); if (rng() < 0.5) urn(X + 1, Y, Z + 0.6, 1.2); } else if (rng() < 0.8) planter(X, Y, Z, a[3] + yaw);
     }
   };
   const quarter = () => { for (const [fi, fo] of [[RB.mid, RB.chi], [RB.cho, RB.gar]]) for (let r = 262; r < 372; r += 21.5) {
@@ -426,6 +428,8 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, h
     }
     Qd([Wp(487, 1.76, 0), Wp(487, 1.76, 0.6), Wp(487, -7, 0.6), Wp(487, -7, 0)], [c, 0, s], 0.9);
     Qd([Wp(444, 10.4, 0), Wp(444, 10.4, 0.6), Wp(444, 8.6, 0.6), Wp(444, 8.6, 0)], [-c, 0, -s]);
+    // the ground up against it
+    const b = [466 * c, 466 * s], bank = meshQuayBank(sd, b, gD, look); put(type([bank], K.SOLID), b[0], 0, b[1]); (hard.banks ||= []).push([bank, b[0], 0, b[1], 0]);
   }
   xm.ea = 255;
   for (const sd of [-1, 1]) {
@@ -465,7 +469,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, h
       // (10 m clear of the pavilions, which stand at every other finger pier)
       const pv = S90 + clamp(2 * round(((a - S90) / (6.6 * DEG) - 1) / 2) + 1, -5, 5) * 6.6 * DEG, b = abs(a - pv) < 10 / 465 ? pv + (a < pv ? -10 : 10) / 465 : a, X = 465 * cos(b), Z = 465 * sin(b);
       if (tree(i % 2 ? 'bloom' : 'olive', X, 5.68, Z, 0.9)) bedAt(X, 5.68, Z, -b + S90);
-      put(tUrn, 484.5 * c, 1.36, 484.5 * s, 1.5); }
+      urn(484.5 * c, 1.36, 484.5 * s, 1.5, ((i / 3) % 3 + 3) % 3); }
     if (i % 5 === 2) put(tCraftIdle, 494 * c, 0.02, 494 * s, 0.75, qYaw(-a + (i % 2 ? 0.3 : 2.8)), rgb(1, 1, 1, (i * 37 % 255) / 255));
   }
   // (one hall, east of the pier: the one west of it stood on the quay's walk. Its random numbers are still drawn)
