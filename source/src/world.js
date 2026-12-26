@@ -20,6 +20,7 @@ function buildWorld() {
   // crop, b parcel verge, a tilled field; LANDMAP there: crop colour (sqrt) and in alpha the earth between rows.
   // CROP per parcel kind: colour, earth between rows, wide rows.
   const MAP = new Uint8Array(2048 * 2048 * 4), LANDMAP = new Uint8Array(2048 * 2048 * 4);
+  const GREEN = new Uint8Array(2048 * 2048), FARM = new Uint8Array(2048 * 2048); // how green the land is, under the fields too; where they are, and how much of each texel's earth is theirs
   const CROP = [null, [0.4, 0.31, 0.12, 0.3, 0], [0.3, 0.33, 0.12, 0.85, 1], [0.1, 0.19, 0.055, 0.9, 1], null, [0.2, 0.145, 0.095, 0.5, 0], [0.085, 0.2, 0.06, 0.22, 0]];
   const paint = (x, z, rad, ch, val, soft = 1.5) => {
     const x0 = max(0, floor(x + 1024 - rad - soft)), x1 = min(2047, ceil(x + 1024 + rad + soft)), z0 = max(0, floor(z + 1024 - rad - soft)), z1 = min(2047, ceil(z + 1024 + rad + soft));
@@ -33,12 +34,13 @@ function buildWorld() {
       LANDMAP[o] = 140; LANDMAP[o + 1] = 162; LANDMAP[o + 2] = 115; // grass, for a crop's edge to blend into
       // alpha off the fields: how green the land is (the Nile's flood plain and the river banks); the rest is sand
       const dc = coastT(t) - r, rdist = riverDist(x, z);
-      LANDMAP[o + 3] = 255 * max(sstep(380, 230, dc) * sstep(-30, 10, dc), sstep(150, 40, rdist), sstep(70, 20, eo) * 0.7, sstep(46, 24, eo)); // (all grass by the city's outer quay)
+      LANDMAP[o + 3] = 255 * max(sstep(380, 230, dc) * sstep(-30, 10, dc), sstep(150, 40, rdist), sstep(70, 20, eo) * 0.7, sstep(46, 24, eo)); GREEN[j * 2048 + i] = max(1, LANDMAP[o + 3]); /* (0: in the city) */ // (all grass by the city's outer quay)
       // no fields at the canal, coast, river or under the woods
       const zone = r < 1250 ? sstep(20, 50, eo) * sstep(25, 60, coastT(t) - r) * sstep(RIV_SHELF + 2, RIV_SHELF + 10, riverDist(x, z)) * (1 - sstep(0.57, 0.62, woodAt(x, z))) : 0;
+      if (zone <= 0.5 && LANDMAP[o + 3] < 205 && r < 1250 && eo > 35 && dc > 45 && rdist > RIV_SHELF + 6 && woodAt(x, z) > 0.57) { const pa = parcelAt(x, z); if (parcelUse(pa.b, pa.s).farm) FARM[j * 2048 + i] = 1; } // (a wood's edge across a field: grass)
       if (zone > 0) {
         const pa = parcelAt(x, z), use = parcelUse(pa.b, pa.s), C = CROP[use.kind], tone = 0.8 + 0.4 * use.id;
-        if (use.farm) MAP[o + 2] = 255 * zone * (1 - sstep(1, 3.2, pa.edge));
+        if (use.farm) { MAP[o + 2] = 255 * zone * (1 - sstep(1, 3.2, pa.edge)); if (zone > 0.5) FARM[j * 2048 + i] = 1 + (C ? 254 * sstep(2.2, 3.4, pa.edge) * zone : 0); }
         if (C) { MAP[o + 3] = 255 * zone * sstep(1.4, 3.4, pa.edge); MAP[o + 1] = 255 * C[4]; for (let k = 0; k < 3; k++) LANDMAP[o + k] = 255 * sqrt(min(1, C[k] * tone)); LANDMAP[o + 3] = 255 * C[3]; }
       }
     }
@@ -113,5 +115,20 @@ function buildWorld() {
 
   const hard = { domes: [], halls: [], villas: [], shapes: [], solids: [], groups: { bell: [], complex: [] } };
   populate({ tPost, type, put, paint, MAP, LANDMAP, balRun, gH: land.heightAt, gD: land.drawnAt, look: land.lookAt, hard });
+  // once all is planted (what grows wild looks at the map as it was): the borders of the fields and the ground of the groves
+  // are grass, never a strip of bare sand, and where fields lie in the desert the grass thins out round them, raggedly
+  // (so too where the plain's green would stop short, within 16 m, the shore turning away from it: in long lobes there)
+  { const N = 2048, D = new Uint8Array(N * N), J = new Uint8Array(N * N), far = 120, spread = (D, a1) => { // (D: metres to the nearest field, in fifths; J: to such an edge, in thirds)
+    const step = (k, a, b, c, d) => { if (D[k]) D[k] = min(D[k], D[k + a] + a1, D[k + b] + a1, D[k + c] + a1 * 1.42, D[k + d] + a1 * 1.42); };
+    for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) step(j * N + i, -1, -N, -N - 1, -N + 1);
+    for (let j = N - 2; j > 0; j--) for (let i = N - 2; i > 0; i--) step(j * N + i, 1, N, N + 1, N - 1); };
+    for (let k = 0; k < N * N; k++) { D[k] = FARM[k] ? 0 : far; J[k] = 240; }
+    for (let j = 16; j < N - 16; j++) for (let i = 16; i < N - 16; i++) { const k = j * N + i; if (GREEN[k] > 180) for (const q of [16, -16, 16 * N, -16 * N]) if (GREEN[k + q] && GREEN[k + q] < 60) { J[k] = 0; break; } }
+    spread(D, 5); spread(J, 3);
+    for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
+      const k = j * N + i, o = k * 4 + 3; if (D[k] >= far && J[k] >= 240) continue; const x = i + 0.5 - 1024, z = j + 0.5 - 1024; if (inStorm(x, z, 14)) continue;
+      if (J[k] < 240 && !FARM[k] && GREEN[k] && hypot(x - WQ[0] - 14, z - WQ[1] - 14) > 85 /* (the headland stays sand) */) LANDMAP[o] = max(LANDMAP[o], 230 * sstep(max(6, 210 * (fbm(x / 34 + 1, z / 34 + 4, 3) - 0.2)), 0, J[k] / 3)); if (D[k] >= far) continue;
+      if (FARM[k]) LANDMAP[o] = mix(max(GREEN[k], 205), LANDMAP[o], (FARM[k] - 1) / 254); else if (LANDMAP[o] < 215) LANDMAP[o] = max(LANDMAP[o], GREEN[k], 215 * sstep(5 + 24 * (fbm(x / 13 + 2, z / 13 + 7, 3) - 0.22), 0, D[k] / 5));
+    } }
   return { meshes, types, inst: IB.slice(0, nI * 48), nI, MAP, LANDMAP, ground: land.drawnAt, hard };
 }

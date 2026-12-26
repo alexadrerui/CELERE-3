@@ -457,6 +457,8 @@ const terrainH = (x, z) => {
   for (const [ix, iz, ir, ih] of ISLES) { const q = hypot(x - ix, z - iz) / ir; if (q < 1) h = max(h, -6 + (ih + 6) * (1 - q * q) ** 2 * (0.6 + 0.8 * fbm(x / 300, z / 300, 3))); }
   // the desert: dunes wherever the land is out of reach of the Nile, the river and the fields along them
   if (d > 0) h += dunes(x, z) * sstep(150, 480, d) * sstep(90, 260, rd) * sstep(40, 200, r - ro) * (1 - north * sstep(1300, 1900, r));
+  // the headland's shoulder carried out under the villa behind the west quay, then down to the plain in a long slope
+  if (eased && h < 14) { const u = x - WQ[0] - 38, v = z - WQ[1] - 28, q = hypot(u * (u > 0 ? 0.85 : 1), v * (v > 0 ? 1.3 : 1)); if (q < 46) h = mix(14, h, sstep(10.5, 46, q)); }
   if (eased) h = easeLand(x, z, h);
   // the eastern ways: the ground along them, evened out, with banks as wide as they are high; where ways meet, their
   // heights are weighed by nearness; they fade out only where they end on an avenue. (not in the river's valley: a bridge crosses it)
