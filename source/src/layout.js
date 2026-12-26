@@ -400,12 +400,24 @@ const easeLand = (x, z, h) => {
   const u = clamp((x - E.x0) / st, 0, nx - 1.001), v = clamp((z - E.z0) / st, 0, nz - 1.001), i = floor(u), j = floor(v), a = u - i, b = v - j, G = (p, q) => easeG[(j + q) * nx + i + p];
   return mix(h, mix(mix(G(0, 0), G(1, 0), a), mix(G(0, 1), G(1, 1), a), b), w);
 };
+// where the coast runs almost straight at the city (east and west of the northern land) `coastD`'s few directions scallop
+// it: there, the true distance to its line. [how much of it, how much of a shelving beach (the inlet's city side)]
+const inShore = (x, z) => { const r = hypot(x, z); if (r < 680 || r > 2250) return false; const a = atan2(x, -z) / DEG; return a > -64 && a < -20 || a > 54 && a < 99; };
+const shoreW = (x, z, r) => {
+  const a = atan2(x, -z) / DEG, w = sstep(690, 760, r) * sstep(2200, 1900, r), port = inDam(x, z) ? sstep(0, 14, damAt(x, z).p) : 1;
+  return [w * (a < 0 ? sstep(-63, -57, a) * sstep(-21, -26, a) : sstep(55, 60, a) * sstep(98, 92, a)) * port, w * sstep(-63, -55, a) * sstep(-34, -40, a) * sstep(1400, 1280, r) * port];
+};
+const shoreD = (x, z, r, t, d) => {
+  const m = abs(d) + 1, n = min(CTN >> 2, ceil(asin(min(1, m / r)) / TAU * CTN) + 1), i0 = floor(t / TAU * CTN); let b = d * d, px = 0, pz = 0;
+  for (let i = -n; i <= n + 1; i++) { const k = i0 + i, a = k / CTN * TAU, R = CTAB[((k % CTN) + CTN) % CTN], X = R * cos(a), Z = R * sin(a); if (i > -n) { const ex = X - px, ez = Z - pz, u = clamp(((x - px) * ex + (z - pz) * ez) / (ex * ex + ez * ez), 0, 1); b = min(b, (x - px - ex * u) ** 2 + (z - pz - ez * u) ** 2); } px = X; pz = Z; }
+  return sqrt(b) * (d < 0 ? -1 : 1);
+};
 // the river's cave, as the stream's: its mouth, the way in, the water's level
 let rcave = null;
 const riverCave = () => { if (rcave) return rcave; const z = river().zh + 31, dx = riverX(z - 12) - riverX(z), l = hypot(dx, 12); return (rcave = { x: riverX(z), z, tx: dx / l, tz: -12 / l, y: riverLevel(z) }); };
 const inCave = (c, x, z) => { const s = (x - c.x) * c.tx + (z - c.z) * c.tz; return s > -5 && s < 50 && abs((z - c.z) * c.tx - (x - c.x) * c.tz) < 25; };
 const terrainH = (x, z) => {
-  const r = hypot(x, z), t = atan2(z, x), ro = RB.out(t), rc = coastR(t), north = northOf(x, z), d = coastD(r, t, rc);
+  const r = hypot(x, z), t = atan2(z, x), ro = RB.out(t), rc = coastR(t), north = northOf(x, z), d0 = coastD(r, t, rc), sw = eased && abs(d0) < 140 && inShore(x, z) ? shoreW(x, z, r) : null, d = sw && sw[0] ? mix(d0, shoreD(x, z, r, t, d0), sw[0] * sstep(140, 80, abs(d0))) : d0;
   let h = landH(x, z, r, ro, rc, north, d);
   // river valley: a 9 m bed, a slope, a low shelf of gravel and grass, then a V cut into higher ground; a levee where
   // the land falls away. Banks wander a metre or two (not at the mouth, under the quay).
@@ -420,7 +432,7 @@ const terrainH = (x, z) => {
   // level ground under the harbour's quays and halls
   h = mix(h, LAND - 0.06 * sstep(439, 443, r), sstep(47 * DEG, 43 * DEG, abs(angd(t, PI / 2))) * (1 - sstep(452, 470, r)));
   // coast: cliffs or shelving beaches, then the sea bed
-  const cw = 24 + 70 * sstep(0.35, 0.7, fbm(t * 6 + 4, 1.5, 2)), ha = abs(angd(t, PI / 2)), land = sstep(-cw * 0.5, cw * 0.5, d);
+  const cw = 24 + 70 * sstep(0.35, 0.7, fbm(t * 6 + 4, 1.5, 2)), ha = abs(angd(t, PI / 2)), land = sw && sw[1] ? mix(sstep(-cw * 0.5, cw * 0.5, d), sstep(-28, 64, d), sw[1]) : sstep(-cw * 0.5, cw * 0.5, d);
   const sea = -1.2 - min(60, max(0, -d) * 0.035) - 4 * sstep(0, 60, -d) + (fbm(x / 23, z / 23, 3) - 0.5) * 2.2 * sstep(0, 30, -d);
   // (behind the quays the land holds its level to 5 m under their top terrace, then drops out of sight beneath it: no gap)
   const held = sstep(-cw * 0.05, 3, d); h = mix(sea, h, ha < 41 * DEG ? held : ha < QUAY_END ? max(held, land) : land);
@@ -471,6 +483,8 @@ const terrainH = (x, z) => {
   // the great sphinx's hollow, its sides drifted over with sand
   { const e = hypot(x - SPHINX[0], z - SPHINX[1]) / (SPHINX[2] * (0.9 + 0.2 * fbm(x / 12 + 5, z / 12 + 3, 2))); if (e < 1.7) h = mix(h, SPHINX[3], sstep(1.7, 0.96, e)); }
   if (grading > 98 && inPyrWays(x, z)) h = pyrLand(x, z, h);
+  // (the way's banks and the land's coarse squares keep under the river harbour's great stair, meshRiverQuay: s along it, n across)
+  if (grading > 98 && inDam(x, z)) { const s = -10 - ((x - DAM.x) * DAM.tx + (z - DAM.z) * DAM.tz), n = (x - DAM.x) * -0.51 + (z - DAM.z) * -0.86; if (s < -30 && s > -90 && abs(n - RQ_MID) < 60) h = min(h, max(1.2, HARB.ry - 2.2 - (s + 53) * 0.49) + max(0, abs(n - RQ_MID) - (LV > 1 ? 22 : 15)) * 0.9); }
   if (r > 4800) h = max(h, sstep(4800, 6000, r) * (1 - sstep(6300, 7100, r)) * (82 + 90 * fbm(x / 1400 + 3, z / 1400 + 6, 3) + dunes(x, z) * 0.6) - 12);
   return h;
 };

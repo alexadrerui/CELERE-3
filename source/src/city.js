@@ -7,7 +7,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, h
   const rngA = RNG(20261), rngB = RNG(90210); let rng = rngA; const rr = (a, b) => a + (b - a) * rng();
   // what decides whether something is placed at all looks at the land as it was before the way to the north avenue: a
   // different answer would shift every random number after it, and with them the whole countryside
-  const gN = (x, z) => gH(x, z, inEase(x, z) || inDam(x, z) || inPyrWays(x, z) || inRing(x, z) && eastWays().some((W, i) => i && wayNear(W, x, z)));
+  const gN = (x, z) => gH(x, z, inEase(x, z) || inShore(x, z) || inDam(x, z) || inPyrWays(x, z) || inRing(x, z) && eastWays().some((W, i) => i && wayNear(W, x, z)));
   // bushes and rocks (`loose`) are not put down on the way to the west quay
   const inWalk = (x, z, m) => { const zn = zoneOf(x, z); return (zn === 4 || zn === 6) && (edgeDist(x, z) < KERB.bank + m || spokeLat(x, z) < KERB.city + m); }; // the garden quarters' paved ways
   const onWalk = (x, z, m) => { if (inWalk(x, z, m)) return true; const e = hypot(x, z) - RB.out(atan2(z, x)); return e > -1 && e < QWALK.b + m; }; // the outer quay's walk (and coping)
@@ -349,7 +349,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, h
   };
   for (let gx = -1160; gx < 1160; gx += 13) for (let gz = -1160; gz < 1160; gz += 13) {
     const x = gx + rr(0, 13), z = gz + rr(0, 13), r = hypot(x, z), t = atan2(z, x);
-    if (r < RB.out(t) + 16 || r > 1160 || coastT(t) - r < 8 || abs(angd(t, PI / 2)) < 45 * DEG || onMap(x, z, 3) > 80 || onMap(x, z, 0) > 80 || spokeLat(x, z) < 7 || riverDist(x, z) < RIV_SHELF || !free(x, z, 2) || gH(x, z) < 2.5) continue;
+    if (r < RB.out(t) + 16 || r > 1160 || coastT(t) - r < 8 || abs(angd(t, PI / 2)) < 45 * DEG || onMap(x, z, 3) > 80 || onMap(x, z, 0) > 80 || spokeLat(x, z) < 7 || riverDist(x, z) < RIV_SHELF || !free(x, z, 2) || gN(x, z) < 2.5) continue;
     wild(x, z, false);
   }
   for (let gx = -2900; gx < 3100; gx += 16) for (let gz = -3400; gz < -500; gz += 16) {
