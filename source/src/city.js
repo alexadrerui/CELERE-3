@@ -1,7 +1,7 @@
 // populating the world: domes, halls, villas, trees, flowers, vines, rocks, craft
 // gH: land mesh height. hard (for collide.js): domes [x, z, R], halls [radius, mid angle, half angle, depth],
 // villas [x, y, z, cos, sin, scale, variant], and each variant's shape
-function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, look, hard }) {
+function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balRun, gH: gH0, gD, look, hard }) {
   const gH = (x, z, nat) => gH0(x, z, nat || (inGorge(x, z, -1) ? 2 : false)); // (about the stream's gorge the land is the gorge's own rim)
   // farmland and wild land draw from their own stream, so changes there move nothing in the city
   const rngA = RNG(20261), rngB = RNG(90210); let rng = rngA; const rr = (a, b) => a + (b - a) * rng();
@@ -13,7 +13,8 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
   const onWalk = (x, z, m) => { if (inWalk(x, z, m)) return true; const e = hypot(x, z) - RB.out(atan2(z, x)); return e > -1 && e < QWALK.b + m; }; // the outer quay's walk (and coping)
   let mute = false; // nothing is planted while set
   let onMoved = () => false;
-  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute) return; if (loose.has(ty) && (onPyrWay(x, z, 0.8) || riseOut(x, z) < 2 || inGorge(x, z, 1) || inCave(riverCave(), x, z))) return; if (loose.has(ty) && inDam(x, z)) { const w = damAt(x, z); const c = damWorks().cave, s = (x - c.x) * c.tx + (z - c.z) * c.tz; if (min(w.d, w.p) < 18 || onDam(x, z) || w.f < RIV_SHELF || (s > -5 && s < 50 && abs((z - c.z) * c.tx - (x - c.x) * c.tz) < 25)) return; } if (loose.has(ty) && (y < 16 || (z < 420 && (x > -46 || z < -290) && y - gH(x, z) < 2))) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
+  const leafy = new Set(), type = (lods, kind, ...a) => { const t = typeAny(lods, kind, ...a); if (kind === K.LEAF) leafy.add(t); return t; };
+  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute || (leafy.has(ty) && inStorm(x, z, 10))) return; if (loose.has(ty) && (onPyrWay(x, z, 0.8) || riseOut(x, z) < 2 || inGorge(x, z, 1) || inCave(riverCave(), x, z))) return; if (loose.has(ty) && inDam(x, z)) { const w = damAt(x, z); const c = damWorks().cave, s = (x - c.x) * c.tx + (z - c.z) * c.tz; if (min(w.d, w.p) < 18 || onDam(x, z) || w.f < RIV_SHELF || (s > -5 && s < 50 && abs((z - c.z) * c.tx - (x - c.x) * c.tz) < 25)) return; } if (loose.has(ty) && (y < 16 || (z < 420 && (x > -46 || z < -290) && y - gH(x, z) < 2))) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
   // plant types
   // leaf tints are square roots (the shader squares them); alpha seeds the flower colour
   // olive: tamarisk, plane: sycamore fig, pine: umbrella acacia, bloom: flowering acacia, cypress: date palm
@@ -670,6 +671,11 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
   if (tops.length) put(type([fm.build()], K.SOLID, 1e9, 1e9, 1e9, 0, NO_NEAR), 0, 0, 0);
 
   // the pyramids, and a great sphinx below them watching the city
+  // the quarter the sandstorm buried, east of the city, and the sand heaped on it
+  for (const g of BURIED) { const L = [0, 1, 2].map((l) => meshBuried(g, l, gD)), S = meshBuriedSand(g, gD, look); put(type(L, K.SOLID, 190, 480, 3000), g.c[0], 0, g.c[1]); put(type([S], K.SOLID, 1e9, 1e9, 3000), g.c[0], 0, g.c[1]); (hard.banks ||= []).push([L[1], g.c[0], 0, g.c[1], 0], [S, g.c[0], 0, g.c[1], 0]); }
+  for (let j = 450; j < 1260; j++) for (let i = 1240; i < 1825; i++) { const o = (j * 2048 + i) * 4, X = i + 0.5 - 1024, Z = j + 0.5 - 1024, r = hypot(X, Z); if (Z < -100 && r > 448 && r < WAY_END - 14 && spokeLat(X, Z) < 7) { const l = spokeLat(X, Z), v = 255 * clamp(0.775 + (KERB.road - l) * 0.4, 0, 1); MAP[o] = MAP[o + 2] = max(v, l < 5 ? 255 : 0); MAP[o + 3] *= sstep(5.2, 7, l); } if ((MAP[o] | MAP[o + 2] | MAP[o + 3]) && waySand(i + 0.5 - 1024, j + 0.5 - 1024) > 0.12) MAP[o] = MAP[o + 1] = MAP[o + 2] = MAP[o + 3] = 0;
+    if (inStorm(X, Z, 14)) { const k = 1 - sstep(-9, -2, 9 * (fbm(X / 11 + 5, Z / 11, 3) - 0.44) - polyDist(STORM, X, Z)); LANDMAP[o + 3] *= k; MAP[o + 3] *= k; if (MAP[o] !== MAP[o + 2]) { MAP[o] *= k; MAP[o + 2] *= k; } } } // (no paving painted on the sand; nothing green or tilled under it, with a ragged edge)
+  for (let x = 305; x < 860; x += 160) for (let z = -485; z < 260; z += 160) { const S = sandSheet([x, z], 80, waySand, gD, look); if (!S.nv) continue; put(type([S], K.SOLID, 1e9, 1e9, 3000), x, 0, z); (hard.banks ||= []).push([S, x, 0, z, 0]); } // (their ways, under sand)
   // the pyramid still going up, its ramp to the west; solid with the ways (their squares overlap)
   for (const [f, d0, d1, dm] of [[meshPyramidRise, 420, 900, 1e9], [meshRiseWorks, 420, 900, 1e9], [meshRiseGear, 380, 800, 1e9], [meshRiseCamp, 420, 900, 1e9], [meshRiseGoods, 300, 520, 1400]]) { const L = [f(0), f(1), f(2)]; put(type(L, K.SOLID, d0, d1, dm), RISE.x, RISE.y, RISE.z, 1, qYaw(PI / 2)); hard.ways.push([L[1], RISE.x, RISE.y, RISE.z, PI / 2]); }
   occ.push([RISE.x, RISE.z, RISE.hx * 1.3]);

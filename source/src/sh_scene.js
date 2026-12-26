@@ -373,6 +373,7 @@ fn terrain(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f, tv: vec3f) -> Mt {
   var road = (1. - ss(5.05, 5.25, lat)) * ss(-3., 1., h) * (1. - ss(760., 900., r)) * step(0., cos(a6));
   // (the south-west one bends into the way to the west quay, the eastern ones into the way between them, which the map marks as track and verge at once)
   if (p.z > 0. || abs(p.x) > 100.) { road *= 1. - ss(${WAY_END - 15}., ${WAY_END - 14}., r); }
+  if (p.x > 100. && p.z < -100. && r > 450.) { road = 0.; } // (the north-east one, from the map too: a sandstorm buried it)
   road = max(road, ss(.5, .7, mp.r * mp.b) * ss(-3., 1., h));
   if (road > 0.) { let m = marble(p, dx, dy, w, vec3f(0.)); let g = p.xz / 1.6; let f = min(fract(g), 1. - fract(g)) * 1.6; o.alb = mix(o.alb, vec3f(.72, .69, .62) * m.rgb * (1. - .4 * line(min(f.x, f.y), .012, fw)), road); o.rough = mix(o.rough, .5, road); o.nb *= 1. - road; }
   // shore: wet rock and sand, then the sea bed with weed

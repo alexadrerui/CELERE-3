@@ -112,6 +112,6 @@ function buildWorld() {
   put(type([meshCascades()], K.CASCADE), 0, 0, 0);
 
   const hard = { domes: [], halls: [], villas: [], shapes: [], solids: [], groups: { bell: [], complex: [] } };
-  populate({ tPost, type, put, paint, MAP, balRun, gH: land.heightAt, gD: land.drawnAt, look: land.lookAt, hard });
+  populate({ tPost, type, put, paint, MAP, LANDMAP, balRun, gH: land.heightAt, gD: land.drawnAt, look: land.lookAt, hard });
   return { meshes, types, inst: IB.slice(0, nI * 48), nI, MAP, LANDMAP, ground: land.drawnAt, hard };
 }

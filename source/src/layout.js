@@ -31,6 +31,8 @@ const RB = {
 // 0 podium, 1 moat, 2 civic ring, 3 middle canal, 4 garden (inner), 5 channel, 6 garden (outer), 7 outer canal, 8 beyond
 const zoneOf = (x, z) => { const r = hypot(x, z), t = atan2(z, x); return r < 85 ? 0 : r < RB.moat(t) ? 1 : r < RB.civ(t) ? 2 : r < RB.mid(t) ? 3 : r < RB.chi(t) ? 4 : r < RB.cho(t) ? 5 : r < RB.gar(t) ? 6 : r < RB.out(t) ? 7 : 8; };
 // distance to the nearest spoke's centre line
+// the quarter east of the city that a sandstorm buried: its outline (nothing grows there; its ways lie under sand)
+const STORM = [[559, -530], [634, -469], [692, -340], [730, -304], [783, -155], [650, 53], [620, 146], [587, 187], [526, 218], [477, 209], [447, 147], [449, 106], [467, 32], [468, -57], [442, -187], [390, -249], [256, -327], [235, -364], [232, -421], [247, -451], [281, -467], [370, -453], [402, -489], [490, -510], [534, -557]], inStorm = (x, z, m = 0) => x > 215 && x < 800 && z > -575 && z < 235 && polyDist(STORM, x, z) < m;
 const spokeLat = (x, z) => { const r = hypot(x, z), t = atan2(z, x); let d = 1e9; for (const s of SPOKES) { const a = angd(t, s); if (abs(a) < PI / 2) d = min(d, abs(r * sin(a))); } return d; };
 // distance to the nearest water edge in the city (negative on water)
 const edgeDist = (x, z) => {
