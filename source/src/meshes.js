@@ -1651,3 +1651,44 @@ const GREEN_PIG = 5;
 // where the boats lie: the river harbour's in the dam's frame [mesh, x, z, yaw]; the lake's in the world's
 const RIVER_BOATS = [['barge', -30, -52.0, 0], ['barge', -31, -128.6, 0], ['skiff', -32, -118.0, PI], ['skiff', -31, -62.0, 0], ['skiff', -39.0, -146, PI / 2]], LAKE_BOATS = [['barque', -1112, -1470, 0], ['barge', -1112, -1379.2, PI], ['skiff', -1076.9, -1398, PI / 2], ['skiff', -1181, -1438.2, 0]];
 const boatMesh = (k, lod) => (k === 'barque' ? meshBarque(lod) : k === 'barge' ? meshBarge(lod) : meshSkiff(lod));
+// ======== the pyramids' causeways (layout: pyrWays) ========
+// one of them, relative to c: a deck and its flights of steps between low kerbs, on walls that go into the ground; no kerb
+// and no wall across another's paving. lod 1: flights as slopes
+function meshCauseway(W, c, lod) {
+  const mb = new MB(1 << 13), { P, hw, Y, dirt } = W, kw = dirt ? 0 : 0.7, kh = 0.36, dp = 5, n = P.length, all = pyrWays();
+  const D = P.slice(1).map((p, i) => { const l = p[2] - P[i][2]; return [(p[0] - P[i][0]) / l, (p[1] - P[i][1]) / l]; });
+  const off = P.map((_, i) => { const a = D[max(i - 1, 0)], b = D[min(i, n - 2)], k = 1 + a[0] * b[0] + a[1] * b[1]; return [-(a[1] + b[1]) / k, (a[0] + b[0]) / k]; });
+  const seg = (s) => { let i = 0; while (i < n - 2 && P[i + 1][2] <= s + 1e-6) i++; return i; };
+  // the place at s along it, o to its left (corners mitred): i, its stretch
+  const at = (s, o, i) => { const a = P[i], b = P[i + 1], d = D[i], m = -d[1] * o, q = d[0] * o, k = (e) => off[e][0] * d[0] + off[e][1] * d[1]; // (along it, the mitre's lean)
+    const u = s + (s - a[2] < 2e-3 ? k(i) * o : b[2] - s < 2e-3 ? k(i + 1) * o : 0) - a[2]; return [a[0] + d[0] * u + m - c[0], a[1] + d[1] * u + q - c[1]]; };
+  const covered = (x, z) => all.some((V) => { if (V === W) return false; for (let i = 0; i + 1 < V.P.length; i++) { const a = V.P[i], b = V.P[i + 1], l = b[2] - a[2], dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, t = (x - a[0]) * dx + (z - a[1]) * dz, v = abs((z - a[1]) * dx - (x - a[0]) * dz); if (t > -0.01 && t < l + 0.01 && v < V.hw + 0.02) return true; } return false; });
+  const Q = (p, N) => mb.quad(...p.map((q) => mb.v(...q, ...N)));
+  const S = [...new Set([...Y.map((y) => y[0]), ...P.map((p) => p[2])].map((v) => round(v * 1000) / 1000))].sort((a, b) => a - b), deck = () => { if (dirt) paint2(mb, REED); else unpaint(mb, M.PAVE); };
+  for (let j = 0; j + 1 < S.length; j++) {
+    const a = S[j], b = S[j + 1], L = b - a; if (L < 1e-3) continue; const i = seg((a + b) / 2), d = D[i], ya = pyrY(W, a), yb = pyrY(W, b), g = (yb - ya) / L, up = [-d[0] * g, 1, -d[1] * g];
+    const top = (s0, s1, y0, y1, N) => { const A = at(s0, -hw, i), B = at(s1, -hw, i), C = at(s1, hw, i), E = at(s0, hw, i); Q([[A[0], y0, A[1]], [B[0], y1, B[1]], [C[0], y1, C[1]], [E[0], y0, E[1]]], N); };
+    if (g > 0.2 && !lod) { const m = round((yb - ya) / 0.26), h = (yb - ya) / m, t = L / m; unpaint(mb, M.STEP);
+      for (let k = 0; k < m; k++) { const s0 = a + k * t, y = ya + k * h, A = at(s0, -hw, i), E = at(s0, hw, i); Q([[A[0], y, A[1]], [A[0], y + h, A[1]], [E[0], y + h, E[1]], [E[0], y, E[1]]], [-d[0], 0, -d[1]]); top(s0, s0 + t, y + h, y + h, [0, 1, 0]); } }
+    else { if (g > 0.2) { unpaint(mb, M.STEP); mb.eb = 255; } else deck(); top(a, b, ya, yb, g > 0.2 ? [0, 1, 0] : up); }
+    // kerbs and walls, but for the gaps
+    for (const sd of [-1, 1]) { const o0 = hw * sd, o1 = (hw + kw) * sd, side = [-d[1] * sd, d[0] * sd], open = (s) => { const q = at(s, o0 + (o1 - o0) / 2, i); return covered(q[0] + c[0], q[1] + c[1]); };
+      const y = (s) => ya + g * (s - a), wall = (s0, s1, kerb) => {
+        const p = (s, o, Yv) => { const q = at(s, o, i); return [q[0], Yv, q[1]]; }, F = (v, N) => Q(sd > 0 ? v : v.slice().reverse(), N);
+        if (dirt) { deck(); const f = (s) => p(s, o0 + sd * 5, y(s) - 3.4); F([p(s0, o0, y(s0)), p(s1, o0, y(s1)), f(s1), f(s0)], [side[0] * 0.55, 1, side[1] * 0.55]); return; }
+        const t = kerb ? kh : -0.06; unpaint(mb); F([p(s0, o1, y(s0) + t), p(s1, o1, y(s1) + t), p(s1, o1, y(s1) - dp), p(s0, o1, y(s0) - dp)], [side[0], 0, side[1]]);
+        if (!kerb) return; unpaint(mb, M.TRIM); F([p(s0, o0, y(s0) + kh), p(s1, o0, y(s1) + kh), p(s1, o1, y(s1) + kh), p(s0, o1, y(s0) + kh)], up); F([p(s0, o0, y(s0) - 0.05), p(s1, o0, y(s1) - 0.05), p(s1, o0, y(s1) + kh), p(s0, o0, y(s0) + kh)], [-side[0], 0, -side[1]]);
+        for (const [s, k] of [[s0, -1], [s1, 1]]) if (s < 0.01 || s > W.len - 0.01 || open(s + k * 0.06)) F(k < 0 ? [p(s, o0, y(s) - 0.05), p(s, o0, y(s) + kh), p(s, o1, y(s) + kh), p(s, o1, y(s) - 0.05)] : [p(s, o0, y(s) + kh), p(s, o0, y(s) - 0.05), p(s, o1, y(s) - 0.05), p(s, o1, y(s) + kh)], [d[0] * k, 0, d[1] * k]); };
+      const m = max(1, ceil(L / 0.5)); let from = a, was = open(a + 0.01); for (let k = 1; k <= m; k++) { const s = a + L * k / m, now = k < m ? open(s) : null; if (now !== was) { let e = s; if (k < m) { let u = s - L / m; for (let q = 0; q < 10; q++) { const v = (u + e) / 2; if (open(v) === was) u = v; else e = v; } } wall(from, e, !was); from = e; was = now; } } }
+  }
+  // its ends: a wall down into the ground (with a kerb over it, where asked)
+  if (!dirt) for (const [s, k] of [[0, -1], [W.len, 1]]) { const i = k < 0 ? 0 : n - 2, d = D[i], y = pyrY(W, s), A = at(s, -(hw + kw), i), B = at(s, hw + kw, i), N = [d[0] * k, 0, d[1] * k], F = (v, N) => Q(k > 0 ? v : v.slice().reverse(), N);
+    unpaint(mb); F([[A[0], y - dp, A[1]], [A[0], y, A[1]], [B[0], y, B[1]], [B[0], y - dp, B[1]]], N);
+    if (W.ends) { const E = 0.7, m = 104; let from = null; const op = (o) => { const q = at(s, o, i); return covered(q[0] + c[0] + d[0] * k * 0.4, q[1] + c[1] + d[1] * k * 0.4); };
+      for (let j = 0; j <= m; j++) { const o = -(hw + kw) + (2 * (hw + kw)) * j / m, shut = j < m && !op(o + (hw + kw) / m); if (shut && from === null) from = o; if (!shut && from !== null) { unpaint(mb, M.TRIM); const p = at(s, from, i), q = at(s, o, i), x = d[0] * k * E, z = d[1] * k * E, t = y + kh;
+        const V = [[p[0], p[1]], [q[0], q[1]], [q[0] + x, q[1] + z], [p[0] + x, p[1] + z]], C = [(V[0][0] + V[2][0]) / 2, (V[0][1] + V[2][1]) / 2]; Q((k > 0 ? V : V.slice().reverse()).map((v) => [v[0], t, v[1]]), [0, 1, 0]);
+        V.forEach((v, h) => { const w = V[(h + 1) % 4], N = [w[1] - v[1], 0, v[0] - w[0]], f = N[0] * ((v[0] + w[0]) / 2 - C[0]) + N[2] * ((v[1] + w[1]) / 2 - C[1]) > 0 ? 1 : -1, r = [[v[0], y - dp, v[1]], [v[0], t, v[1]], [w[0], t, w[1]], [w[0], y - dp, w[1]]]; Q(f > 0 ? r : r.reverse(), N.map((e) => e * f)); }); from = null; } } } }
+  if (dirt) { paint2(mb, TIMBER); for (let s = 2.2; s < W.len - 1; s += lod ? 5.2 : 2.6) { const i = seg(s), d = D[i], y = pyrY(W, s), w = hw - 0.9 + 0.35 * sin(s * 7.3), q = 0.17, a = [-1, 1].map((k) => at(s, k * w + 0.3 * sin(s * 3.1), i)), e = [-1, 1].map((k) => at(s + 0.24 * sin(s * 5.7), k * w + 0.3 * sin(s * 3.1), i)); if (P.some((p) => abs(p[2] - s) < 1.2)) continue; rod(mb, [[a[0][0], y - 0.03, a[0][1], q], [e[1][0], y - 0.03, e[1][1], q]], lod ? 4 : 6); } }
+  for (const s of W.posts || []) for (const sd of [-1, 1]) { const q = at(s, sd * (hw + 0.35), seg(s)), d = D[seg(s)]; mb.fr = [q[0], pyrY(W, s), q[1], d[0], -d[1], 1]; quayPost(mb, 0, 0, 0, lod ? 0 : 0.05); mb.fr = null; }
+  return mb.build();
+}

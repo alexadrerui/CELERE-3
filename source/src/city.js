@@ -6,13 +6,13 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
   const rngA = RNG(20261), rngB = RNG(90210); let rng = rngA; const rr = (a, b) => a + (b - a) * rng();
   // what decides whether something is placed at all looks at the land as it was before the way to the north avenue: a
   // different answer would shift every random number after it, and with them the whole countryside
-  const gN = (x, z) => gH(x, z, inDam(x, z) || inRing(x, z) && eastWays().some((W, i) => i && wayNear(W, x, z)));
+  const gN = (x, z) => gH(x, z, inDam(x, z) || inPyrWays(x, z) || inRing(x, z) && eastWays().some((W, i) => i && wayNear(W, x, z)));
   // bushes and rocks (`loose`) are not put down on the way to the west quay
   const inWalk = (x, z, m) => { const zn = zoneOf(x, z); return (zn === 4 || zn === 6) && (edgeDist(x, z) < KERB.bank + m || spokeLat(x, z) < KERB.city + m); }; // the garden quarters' paved ways
   const onWalk = (x, z, m) => { if (inWalk(x, z, m)) return true; const e = hypot(x, z) - RB.out(atan2(z, x)); return e > -1 && e < QWALK.b + m; }; // the outer quay's walk (and coping)
   let mute = false; // nothing is planted while set
   let onMoved = () => false;
-  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute) return; if (loose.has(ty) && inDam(x, z)) { const w = damAt(x, z); const c = damWorks().cave, s = (x - c.x) * c.tx + (z - c.z) * c.tz; if (min(w.d, w.p) < 18 || onDam(x, z) || w.f < RIV_SHELF || (s > -5 && s < 50 && abs((z - c.z) * c.tx - (x - c.x) * c.tz) < 25)) return; } if (loose.has(ty) && (y < 16 || (z < 420 && (x > -46 || z < -290) && y - gH(x, z) < 2))) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
+  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute) return; if (loose.has(ty) && onPyrWay(x, z, 0.8)) return; if (loose.has(ty) && inDam(x, z)) { const w = damAt(x, z); const c = damWorks().cave, s = (x - c.x) * c.tx + (z - c.z) * c.tz; if (min(w.d, w.p) < 18 || onDam(x, z) || w.f < RIV_SHELF || (s > -5 && s < 50 && abs((z - c.z) * c.tx - (x - c.x) * c.tz) < 25)) return; } if (loose.has(ty) && (y < 16 || (z < 420 && (x > -46 || z < -290) && y - gH(x, z) < 2))) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
   // plant types
   // leaf tints are square roots (the shader squares them); alpha seeds the flower colour
   // olive: tamarisk, plane: sycamore fig, pine: umbrella acacia, bloom: flowering acacia, cypress: date palm
@@ -53,7 +53,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
     const w = (y < 16 || y - gH(x, z) < 2) && wayAt(x, z); if (w && w[0] < 7.4) { const m = 7.4 + (seed & 3) * 0.4 - w[0]; x += w[2] * m; z += w[3] * m; y = gH(x, z);
       // (where ways meet, that may be on the next one: once more, or not at all)
       let v = wayAt(x, z); if (v && v[0] < 5.8) { x += v[2] * (7.6 - v[0]); z += v[3] * (7.6 - v[0]); y = gH(x, z); v = wayAt(x, z); if (v && v[0] < 5.8) { nCut++; return false; } } }
-    if ((walls && !free(x, z, crowns[ty] * sc * 0.45 - 1.2)) || !roomFor(x, z, crowns[ty] * sc, lap) || inVilla(x, z) || onMoved(x, z) || inCanal(x, z) || (spokeLat(x, z) < 9.3 && !(abs(x) > 100 && (z > 0 || x < 0) && hypot(x, z) > WAY_END + 24))) { nCut++; return false; }
+    if ((walls && !free(x, z, crowns[ty] * sc * 0.45 - 1.2)) || !roomFor(x, z, crowns[ty] * sc, lap) || inVilla(x, z) || onMoved(x, z) || onPyrWay(x, z, 1.6) || inCanal(x, z) || (spokeLat(x, z) < 9.3 && !(abs(x) > 100 && (z > 0 || x < 0) && hypot(x, z) > WAY_END + 24))) { nCut++; return false; }
     put(ty, x, y, z, sc, q, tint, sy); nTree++; return true;
   };
   const shrubDef = [[0.9, 0.8, LT.HYDRANGEA, 40, 0.34, { tile2: LT.BROAD, frac2: 0.5 }], [0.6, 0.55, LT.LAVENDER, 30, 0.34, { up: 1 }], [1.1, 0.9, LT.BLOSSOM, 44, 0.36, { tile2: LT.BROAD, frac2: 0.5 }], [1.0, 1.1, LT.BROAD, 30, 0.46, {}], [0.8, 0.5, LT.BLOSSOM, 30, 0.32, { tile2: LT.LAVENDER, frac2: 0.5 }]];
@@ -636,6 +636,8 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
 
   // the pyramids, and a great sphinx below them watching the city
   for (const P of PYRAMIDS) { put(type([meshPyramid(P[2], P[3])], K.SOLID), P[0], pyrBase(P) - 0.5, P[1]); occ.push([P[0], P[1], P[2] * 1.5]); }
+  // their causeways
+  hard.ways = pyrWays().map((W) => { const c = W.P[W.P.length >> 1], L = [meshCauseway(W, c, 0), meshCauseway(W, c, 1)]; put(type(L, K.SOLID, 260), c[0], 0, c[1]); return [L[1], c[0], 0, c[1], 0]; });
   // the pyramid complex across the Nile, facing the city (layout: FARPYR)
   {
     const F = FARPYR, north = qYaw(PI / 2); // meshTemple faces local +x; turned to face -z, the city

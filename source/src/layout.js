@@ -283,6 +283,51 @@ const damAt = (x, z) => {
 };
 // how far the works reach over what the land was: water's level there, or -1e9
 const damWater = (x, z) => { if (!inDam(x, z)) return -1e9; const w = damAt(x, z); return w.d < 9 && (x - DAM.x) * -0.51 + (z - DAM.z) * -0.86 > 2 ? DAM.y : w.f < RIV_SHELF - 2 ? damWorks().feed[w.u][3] : -1e9; };
+// the pyramids' causeways: P, middle line; hw, half width of the paving; Y: the deck's height [arc length, y] with even
+// slopes between (steeper than 1 in 5: a flight of steps); posts: arc lengths of pairs of gilt-capped posts; dirt: a
+// builders' road of beaten earth over sleepers. [0] the harbour's, to the middle pyramid; [1] to the small one; [2] the
+// river stair to the small one, [3] the dam to it; [4] past the pyramids to the sphinx, [5], [6] its branches to the
+// great and the middle one; [7] the forecourt, [8] from there to the sphinx; [9] the blocks' road to the building site
+let PWAYS = null;
+const pyrWays = () => {
+  if (PWAYS) return PWAYS;
+  const D = (s, n) => [DAM.x + DAM.tx * (-10 - s) - 0.51 * n, DAM.z + DAM.tz * (-10 - s) - 0.86 * n], [bx0, bz0, bx1, bz1] = damWorks().basin, e = HARB.w - 0.6, y0 = HARB.y + 0.16;
+  const l = hypot(SPHINX[0], SPHINX[1]), u = [-SPHINX[0] / l, -SPHINX[1] / l], S = (d, v) => [SPHINX[0] + u[0] * d - u[1] * v, SPHINX[1] + u[1] * d + u[0] * v], q = SPHINX[3] + 0.42;
+  const W = (P, hw, Y, o) => { const w = Object.assign(wayOf(P), { hw, Y }, o); Y[Y.length - 1][0] = w.len; w.near = wayOf(w.P.flatMap((p, i) => { const q = w.P[i + 1], n = q ? ceil((q[2] - p[2]) / 20) : 1; return Array.from({ length: n }, (_, j) => (q ? [mix(p[0], q[0], j / n), mix(p[1], q[1], j / n)] : p)); })); return w; }; // (near: in short lengths, for wayNear)
+  const via = [[-956.5, -1250], [-944, -1250], [-852, -1297], [-806, -1303], S(86, 23)], vy = 53.4;
+  const V = (x) => { const a = via[3], b = via[4], t = (x - a[0]) / (b[0] - a[0]); return [x, mix(a[1], b[1], t)]; };
+  return (PWAYS = [
+    W([[bx1 + e, (bz0 + bz1) / 2], [-882.5, (bz0 + bz1) / 2]], 7, [[0, y0], [10, y0], [34, 23.3], [42, 23.3], [66, 32.5], [74, 32.5], [98, 41.7], [106, 41.7], [130, 50.9], [0, 50.9]], { posts: [9, 131] }),
+    W([[bx1 + e, bz1 - 7], [bx1 + e + 12, bz1 - 7], [-1010, -1326], [-1010, -1303.5]], 4.5, [[0, y0], [20, y0], [43, 22.3], [0, 22.3]], { posts: [19, 44] }),
+    W([D(-89.6, RQ_MID), D(-104, RQ_MID), [-1001, -1145], [-1010, -1180], [-1010, -1196.5]], 4.5, [[0, HARB.y + 0.06], [110, HARB.y + 0.06], [133, 22.3], [0, 22.3]], { posts: [109, 134] }),
+    W([D(-101.9, 0), [-1003.4, -1143.6]], 2.9, [[0, HARB.y + 0.06], [0, HARB.y + 0.03]]),
+    W(via, 7, [[0, 22.3], [15, 22.3], [34, 31.8], [40, 31.8], [59, 41.3], [65, 41.3], [84, 50.8], [260, 51.2], [355, 57], [385, 57], [440, 52.6], [0, vy - 0.03]], { posts: [14, 85] }),
+    W([[V(-430)[0], V(-430)[1] - 6], [-430, -1404.5]], 5, [[0, 52.1], [17, 52.1], [39, 61.1], [45, 61.1], [67, 70.1], [100, 73.1], [0, 73.1]], { posts: [16, 68] }),
+    W([[V(-780)[0], V(-780)[1] - 6], [-780, -1316.5]], 7, [[0, 50.82], [0, 50.82]]),
+    W([S(66, 0), S(106, 0)], 26, [[0, vy], [0, vy]], { ends: true, posts: [1.2, 38.8] }),
+    W([S(67, 0), S(40.5, 0)], 7, [[0, vy - 0.03], [0, vy - 0.03]]),
+    W([[(bx0 + bx1) / 2, bz0 - e], [-1118, -1510], [-1135, -1600], [-1124, -1672], [-1092, -1703], [-1033, -1703]], 4.5, [[0, y0], [14, y0], [104, 31], [190, 40], [240, 45.5], [0, 48.6]], { dirt: true }),
+  ]);
+};
+const RQ_MID = -90;
+const pyrY = (W, s) => { const Y = W.Y; let i = 1; while (i < Y.length - 1 && Y[i][0] < s) i++; const a = Y[i - 1], b = Y[i]; return mix(a[1], b[1], clamp((s - a[0]) / max(b[0] - a[0], 1e-6), 0, 1)); };
+// the ground under them, every 2 m: lower than the deck where its slope changes, as the coarse land cuts those corners
+const pyrG = (W) => {
+  if (W.G) return W.G; const C = LV > 1 ? 24 : 12, n = ceil(W.len / 2), G = []; let X = [];
+  for (let i = 0; i <= n; i++) { const s = i / n * W.len, y = pyrY(W, s); let e = 0; for (let a = 1; a < C; a += 1) e = max(e, mix(pyrY(W, max(0, s - a)), pyrY(W, min(W.len, s - a + C)), a / C) - y); X.push(e); }
+  const k = C >> 1; for (let i = 0; i <= n; i++) { let e = 0; for (let j = max(0, i - k); j <= min(n, i + k); j++) e = max(e, X[j]); G.push(pyrY(W, i / n * W.len) - 0.4 - e); }
+  return (W.G = G);
+};
+const inPyrWays = (x, z) => x > -1190 && x < -180 && z > -1760 && z < -1000;
+// whether one of them lies within m of a place
+const onPyrWay = (x, z, m) => inPyrWays(x, z) && pyrWays().some((W) => { const w = wayNear(W.near, x, z); return w && w[0] < W.hw + 0.7 + m; });
+const pyrLand = (x, z, h) => {
+  let a = 0, sy = 0, sw = 0; const wet = inDam(x, z) ? damAt(x, z) : null, dry = wet ? sstep(6, 12, min(wet.d, wet.p)) : 1; if (!dry) return h;
+  for (const W of pyrWays()) { const w = wayNear(W.near, x, z); if (!w) continue;
+    const G = pyrG(W), u = clamp(w[1] / W.len * (G.length - 1), 0, G.length - 1.001), i = floor(u), y = mix(G[i], G[i + 1], u - i), f = W.hw + (LV > 1 ? 19 : 10);
+    const q = sstep(min(45, f + max(6, 2.4 * abs(y - h))), f, w[0]), g = q * q / (max(0, w[0] - W.hw) ** 2 + 4); a = max(a, q); sy += g * y; sw += g; }
+  return a > 0 ? mix(h, sy / sw, a * dry) : h;
+};
 // the land they are dug into
 const damLand = (x, z, h) => {
   const W = damWorks(), w = damAt(x, z), { d, p, f, e } = w;
@@ -384,6 +429,7 @@ const terrainH = (x, z) => {
   // (falling away again before the land's edge at ~7 km, so no hard rim shows against the sky)
   // the great sphinx's hollow, its sides drifted over with sand
   { const e = hypot(x - SPHINX[0], z - SPHINX[1]) / (SPHINX[2] * (0.9 + 0.2 * fbm(x / 12 + 5, z / 12 + 3, 2))); if (e < 1.7) h = mix(h, SPHINX[3], sstep(1.7, 0.96, e)); }
+  if (grading > 98 && inPyrWays(x, z)) h = pyrLand(x, z, h);
   if (r > 4800) h = max(h, sstep(4800, 6000, r) * (1 - sstep(6300, 7100, r)) * (82 + 90 * fbm(x / 1400 + 3, z / 1400 + 6, 3) + dunes(x, z) * 0.6) - 12);
   return h;
 };
