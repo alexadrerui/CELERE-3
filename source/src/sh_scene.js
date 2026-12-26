@@ -267,7 +267,7 @@ fn ground(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f) -> Mt {
   let w = vec3f(0., 1., 0.);
   let A = tri(tNoiseA, p, dx, dy, w, .45); let B = tri(tNoiseA, p, dx, dy, w, 2.7);
   let edge = (A.r - .5) * .5 + (B.a - .5) * .25;
-  if (mp.r + edge * .3 > .5) { return pave(p, dx, dy, fw, n); }
+  if (mp.r + edge * .18 > .5) { return pave(p, dx, dy, fw, n); }
   var o: Mt; o.metal = 0.; o.inlay = 0.; o.trans = 0.;
   let C = tri(tNoiseA, p, dx, dy, w, .06);
   o.alb = mix(vec3f(.07, .115, .035), vec3f(.15, .18, .06), ss(.3, .7, C.r + (A.g - .3) * .4)) * (.7 + .6 * B.a) * (.85 + .3 * A.a); o.rough = .85;
@@ -348,9 +348,10 @@ fn terrain(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f, tv: vec3f) -> Mt {
   let earth = vec3f(.24, .175, .115) * (.72 + .56 * B.a) * (.85 + .3 * A.a);
   let plant = crop.rgb * crop.rgb * (.74 + .52 * A.a) * (.8 + .4 * B.a) * (.9 + .2 * M.r);
   o.alb = mix(grass, mix(plant, earth, crop.a * (1. - row)), field); o.rough = mix(.94, .88, lush); o.nb = mix(snb, triN(p, dx, dy, w, 1.4, true) * .5, lush);
+  let notWay = 1. - ss(.1, .3, min(mp.r, mp.b)); // (track and verge at once: a paved way, below)
   // verge: rank darker grass; track: pale trodden earth
-  o.alb = mix(o.alb, grass * vec3f(.66, .78, .62), mp.b * .8);
-  let track = ss(.35, .6, mp.r + (A.r - .5) * .4 + (M.r - .5) * .2);
+  o.alb = mix(o.alb, grass * vec3f(.66, .78, .62), mp.b * .8 * notWay);
+  let track = ss(.35, .6, mp.r + (A.r - .5) * .4 + (M.r - .5) * .2) * notWay;
   o.alb = mix(o.alb, mix(vec3f(.43, .37, .28), vec3f(.52, .49, .43), ss(.2, .1, B.g)) * (.72 + .5 * B.a) * (.85 + .3 * A.a), track * .9);
   // forest floor under the mountain woods
   let wood = lush * north * ss(25., 60., h) * (1. - ss(260., 430., h + L.r * 160.)) * ss(.3, .5, L.r + A.r * .3);
@@ -368,10 +369,10 @@ fn terrain(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f, tv: vec3f) -> Mt {
   // roads: the spokes continue as pale stone ways
   let a6 = (fract((th - PI * .5) / (PI / 3.) + .5) - .5) * (PI / 3.); let lat = abs(r * sin(a6));
   var road = (1. - ss(5.05, 5.25, lat)) * ss(-3., 1., h) * (1. - ss(760., 900., r)) * step(0., cos(a6));
-  // (the south-west one bends into the way to the west quay, which the map marks as track and verge at once)
-  if (p.x < 0. && p.z > 0.) { road *= 1. - ss(${WAY_END - 15}., ${WAY_END - 14}., r); }
+  // (the south-west one bends into the way to the west quay, the eastern ones into the way between them, which the map marks as track and verge at once)
+  if (p.z > 0. || abs(p.x) > 100.) { road *= 1. - ss(${WAY_END - 15}., ${WAY_END - 14}., r); }
   road = max(road, ss(.5, .7, mp.r * mp.b) * ss(-3., 1., h));
-  if (road > 0.) { let m = marble(p, dx, dy, w, vec3f(0.)); let g = p.xz / 1.6; let f = min(fract(g), 1. - fract(g)) * 1.6; o.alb = mix(o.alb, vec3f(.72, .69, .62) * m.rgb * (1. - .4 * line(min(f.x, f.y), .012, fw)), road); o.rough = mix(o.rough, .5, road); o.nb *= 1. - road * .8; }
+  if (road > 0.) { let m = marble(p, dx, dy, w, vec3f(0.)); let g = p.xz / 1.6; let f = min(fract(g), 1. - fract(g)) * 1.6; o.alb = mix(o.alb, vec3f(.72, .69, .62) * m.rgb * (1. - .4 * line(min(f.x, f.y), .012, fw)), road); o.rough = mix(o.rough, .5, road); o.nb *= 1. - road; }
   // shore: wet rock and sand, then the sea bed with weed
   let bsand = vec3f(.62, .5, .36) * (.8 + .4 * B.a);
   let shore = 1. - ss(.3, 2.2, h + (A.r - .5) * 1.5);

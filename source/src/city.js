@@ -1,15 +1,18 @@
 // populating the world: domes, halls, villas, trees, flowers, vines, rocks, craft
 // gH: land mesh height. hard (for collide.js): domes [x, z, R], halls [radius, mid angle, half angle, depth],
 // villas [x, y, z, cos, sin, scale, variant], and each variant's shape
-function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
+function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }) {
   // farmland and wild land draw from their own stream, so changes there move nothing in the city
   const rngA = RNG(20261), rngB = RNG(90210); let rng = rngA; const rr = (a, b) => a + (b - a) * rng();
+  // what decides whether something is placed at all looks at the land as it was before the way to the north avenue: a
+  // different answer would shift every random number after it, and with them the whole countryside
+  const gN = (x, z) => gH(x, z, inRing(x, z) && eastWays().some((W, i) => i && wayNear(W, x, z)));
   // bushes and rocks (`loose`) are not put down on the way to the west quay
   const inWalk = (x, z, m) => { const zn = zoneOf(x, z); return (zn === 4 || zn === 6) && (edgeDist(x, z) < KERB.bank + m || spokeLat(x, z) < KERB.city + m); }; // the garden quarters' paved ways
   const onWalk = (x, z, m) => { if (inWalk(x, z, m)) return true; const e = hypot(x, z) - RB.out(atan2(z, x)); return e > -1 && e < QWALK.b + m; }; // the outer quay's walk (and coping)
   let mute = false; // nothing is planted while set
   let onMoved = () => false;
-  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute) return; if (loose.has(ty) && y < 16) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
+  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute) return; if (loose.has(ty) && (y < 16 || (z < 420 && (x > -46 || z < -290) && y - gH(x, z) < 2))) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
   // plant types
   // leaf tints are square roots (the shader squares them); alpha seeds the flower colour
   // olive: tamarisk, plane: sycamore fig, pine: umbrella acacia, bloom: flowering acacia, cypress: date palm
@@ -47,8 +50,10 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
   const tree = (k, x, y, z, s = 1, seed = (rng() * 256) | 0, lap = 0.69, walls = false) => {
     const ty = trees[k][seed & 1], sc = s * rr(0.85, 1.2), q = qYaw(rng() * TAU), tint = tintOf(k, seed), sy = rr(0.9, 1.15);
     // (one in the way to the west quay moves to its side)
-    const w = y < 16 && wayAt(x, z); if (w && w[0] < 7.4) { const m = 7.4 + (seed & 3) * 0.4 - w[0]; x += w[2] * m; z += w[3] * m; y = gH(x, z); }
-    if ((walls && !free(x, z, crowns[ty] * sc * 0.45 - 1.2)) || !roomFor(x, z, crowns[ty] * sc, lap) || inVilla(x, z) || onMoved(x, z) || inCanal(x, z) || (spokeLat(x, z) < 9.3 && !(x < 0 && z > 0 && hypot(x, z) > WAY_END + 24))) { nCut++; return false; }
+    const w = (y < 16 || y - gH(x, z) < 2) && wayAt(x, z); if (w && w[0] < 7.4) { const m = 7.4 + (seed & 3) * 0.4 - w[0]; x += w[2] * m; z += w[3] * m; y = gH(x, z);
+      // (where ways meet, that may be on the next one: once more, or not at all)
+      let v = wayAt(x, z); if (v && v[0] < 5.8) { x += v[2] * (7.6 - v[0]); z += v[3] * (7.6 - v[0]); y = gH(x, z); v = wayAt(x, z); if (v && v[0] < 5.8) { nCut++; return false; } } }
+    if ((walls && !free(x, z, crowns[ty] * sc * 0.45 - 1.2)) || !roomFor(x, z, crowns[ty] * sc, lap) || inVilla(x, z) || onMoved(x, z) || inCanal(x, z) || (spokeLat(x, z) < 9.3 && !(abs(x) > 100 && (z > 0 || x < 0) && hypot(x, z) > WAY_END + 24))) { nCut++; return false; }
     put(ty, x, y, z, sc, q, tint, sy); nTree++; return true;
   };
   const shrubDef = [[0.9, 0.8, LT.HYDRANGEA, 40, 0.34, { tile2: LT.BROAD, frac2: 0.5 }], [0.6, 0.55, LT.LAVENDER, 30, 0.34, { up: 1 }], [1.1, 0.9, LT.BLOSSOM, 44, 0.36, { tile2: LT.BROAD, frac2: 0.5 }], [1.0, 1.1, LT.BROAD, 30, 0.46, {}], [0.8, 0.5, LT.BLOSSOM, 30, 0.32, { tile2: LT.LAVENDER, frac2: 0.5 }]];
@@ -227,12 +232,18 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
   const lushAt = (x, z) => { const r = hypot(x, z), d = coastR(atan2(z, x)) - r; return max(sstep(380, 230, d), sstep(150, 40, riverDist(x, z))); };
   const inWood = (x, z) => woodAt(x, z) > 0.62 && lushAt(x, z) > 0.5;
   const onMap = (x, z, ch) => (abs(x) < 1023 && abs(z) < 1023 ? MAP[(floor(z + 1024) * 2048 + floor(x + 1024)) * 4 + ch] : 0);
+  const cleared = [];
   for (let i = 0, n = 0; i < 900 && n < 46; i++) {
     const t = rng() * TAU, r = rr(455, 800); let x = r * cos(t), z = r * sin(t);
     if (coastR(t) - r < 45 || lushAt(x, z) < 0.4 || spokeLat(x, z) < 20 || !free(x, z, 22) || abs(angd(t, PI / 2)) < 0.85 || riverDist(x, z) < 45) continue;
-    let h = gH(x, z); if (abs(gH(x + 6, z) - h) + abs(gH(x, z + 6) - h) > 1.3 || h < 6) continue;
-    { const w = wayAt(x, z); if (w && w[0] < 18) { x += w[2] * (18 - w[0]); z += w[3] * (18 - w[0]); h = gH(x, z); } } // back from the way to the west quay
-    villa(x, h - 0.1, z, rng() * TAU); n++; paint(x, z, 15, 3, 0, 6);
+    let h = gN(x, z), out = false; if (abs(gN(x + 6, z) - h) + abs(gN(x, z + 6) - h) > 1.3 || h < 6) continue;
+    h = gH(x, z);
+    let X0 = x, Z0 = z; if (x < 0 && z > 0) { const w = wayNear(way(), x, z); if (w && w[0] < 18) { X0 += w[2] * (18 - w[0]); Z0 += w[3] * (18 - w[0]); } }
+    { const w = wayAt(x, z); if (w && w[0] < 18) { out = w[6] >= 0; x += w[2] * (18 - w[0]); z += w[3] * (18 - w[0]); h = gH(x, z); } } // back from the ways outside the city
+    villa(x, h - 0.1, z, rng() * TAU); n++; { const o = occ[occ.length - 1]; if (out) { o[0] = X0; o[1] = Z0; } }
+    // (what is planted looks at the cleared ground round it: for one moved back, that moves only once all is planted)
+    if (out) { const i0 = floor(X0 + 1024) - 24, j0 = floor(Z0 + 1024) - 24, keep = []; for (let j = 0; j < 49; j++) for (let i = 0; i < 49; i++) keep.push(MAP[((j0 + j) * 2048 + i0 + i) * 4 + 3]); paint(X0, Z0, 15, 3, 0, 6);
+      cleared.push(() => { keep.forEach((v, k) => { MAP[((j0 + floor(k / 49)) * 2048 + i0 + k % 49) * 4 + 3] = v; }); paint(x, z, 15, 3, 0, 6); }); } else paint(x, z, 15, 3, 0, 6);
     for (let k = 0; k < 9; k++) { const b = rng() * TAU, q = rr(10, 20), X = x + q * cos(b), Z = z + q * sin(b); tree(k < 3 ? 'cypress' : pick(X, Z), X, gH(X, Z), Z); }
     for (let k = 0; k < 14; k++) { const b = rng() * TAU, q = rr(8.5, 13), X = x + q * cos(b), Z = z + q * sin(b); shrub((rng() * 5) | 0, X, gH(X, Z), Z); }
   }
@@ -247,15 +258,15 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
   for (const t of rocks) loose.add(t);
   for (let t = 0; t < TAU; t += 0.004) {
     if (abs(angd(t, PI / 2)) < 0.8 || rng() < 0.35) continue;
-    const r = coastR(t) + rr(-16, 26), x = r * cos(t), z = r * sin(t), h = gH(x, z); if (h > 3.5 || h < -3) continue;
+    const r = coastR(t) + rr(-16, 26), x = r * cos(t), z = r * sin(t), g = gN(x, z), h = gH(x, z); if (g > 3.5 || g < -3) continue;
     put(rocks[(rng() * 3) | 0], x, h - 0.2, z, rr(0.8, 4.2), qMul(qYaw(rng() * 6), qAxis(1, 0, 0.3, rr(-0.5, 0.5))), 0xffffffff, rr(0.6, 1.1));
   }
   // forest on the lower mountain slopes, thinning with height
   for (let gx = -2900; gx < 3100; gx += 15) for (let gz = -3300; gz < -430; gz += 15) {
     const x = gx + rr(0, 15), z = gz + rr(0, 15), r = hypot(x, z); if (r < 700 || northOf(x, z) < 0.25 || riverDist(x, z) > 60) continue; // desert hills: trees only along the river
-    const h = gH(x, z); if (h < 12 || h > 330 + 130 * fbm(x / 300, z / 300, 2)) continue;
-    if (abs(gH(x + 8, z) - h) + abs(gH(x, z + 8) - h) > 9 || fbm(x / 210 + 1, z / 210 + 5, 3) < 0.36 + h / 1400 || riverDist(x, z) < 15) continue;
-    tree(rng() < 0.45 ? 'pine' : rng() < 0.15 ? 'plane' : 'cypress', x, h, z, rr(1.0, 1.4), undefined, 0.55);
+    const h = gN(x, z); if (h < 12 || h > 330 + 130 * fbm(x / 300, z / 300, 2)) continue;
+    if (abs(gN(x + 8, z) - h) + abs(gN(x, z + 8) - h) > 9 || fbm(x / 210 + 1, z / 210 + 5, 3) < 0.36 + h / 1400 || riverDist(x, z) < 15) continue;
+    tree(rng() < 0.45 ? 'pine' : rng() < 0.15 ? 'plane' : 'cypress', x, gH(x, z), z, rr(1.0, 1.4), undefined, 0.55);
   }
 
   // farmland: lanes, farms, orchards, hedges and walls
@@ -276,8 +287,8 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
     const use = parcelUse(b, s); if (!use.farm) continue;
     // a farmstead with trees in the corner of every other parcel with level ground
     if (h2(b * 3 + 1, s * 11 + 5) < 0.5) {
-      const [x, z] = parcelPt(b + 0.24, s + 0.26, b), h = gH(x, z);
-      if (open(x, z, 15) && noTree(x, z, 11) && h > 6 && abs(gH(x + 8, z) - h) + abs(gH(x, z + 8) - h) < 1.1) {
+      const [x, z] = parcelPt(b + 0.24, s + 0.26, b), g = gN(x, z), h = gH(x, z);
+      if (open(x, z, 15) && noTree(x, z, 11) && g > 6 && abs(gN(x + 8, z) - g) + abs(gN(x, z + 8) - g) < 1.1) {
         const c = PLASTER[(rng() * PLASTER.length) | 0], yaw = -atan2(z, x) + (rng() < 0.5 ? 0 : PI) + rr(-0.3, 0.3);
         put(tFarm[nFarm++ % 3], x, h - 0.12, z, rr(0.95, 1.1), qYaw(yaw), rgb(c[0], c[1], c[2])); occ.push([x, z, 11.5]); paint(x, z, 13, 3, 0, 4); paint(x, z, 12, 2, 0, 3); paint(x, z, 9.5, 0, 255, 3);
         for (let k = 0; k < 5; k++) { const a = rng() * TAU, q = rr(12.5, 17), X = x + q * cos(a), Z = z + q * sin(a); tree(k < 3 ? 'cypress' : k < 4 ? 'pine' : 'olive', X, gH(X, Z), Z); }
@@ -342,16 +353,25 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
     const h = gH(x, z); if (h < 2.5 || h > 520 || abs(gH(x + 8, z) - h) + abs(gH(x, z + 8) - h) > 11) continue;
     wild(x, z, true);
   }
+  for (const f of cleared) f();
   // the way to the west quay: paved like the avenue (track and verge at once, see `terrain`); palms along its last
   // stretch, and a grove where the avenue used to run on to the shore
   { const { P, lane } = way();
-    for (let j = 1024 + 95; j < 1024 + 420; j++) for (let i = 1024 - 875; i < 1024 - 560; i++) {
+    for (const [x0, x1, z0, z1] of [[-875, -560, 95, 420], [-14, 830, -835, 420], [-760, -14, -835, -290], [-875, -560, -290, 95]]) for (let j = 1024 + z0; j < 1024 + z1; j++) for (let i = 1024 + x0; i < 1024 + x1; i++) {
       const w = wayAt(i + 0.5 - 1024, j + 0.5 - 1024), o = (j * 2048 + i) * 4; if (!w || w[0] > 8) continue;
-      const k = clamp(0.775 + WAY_HW + 0.15 - w[0], 0, 1), v = w[0] < 6.5 ? 255 * k : 0; if (v > 0) { MAP[o] = max(MAP[o] * (1 - k), v); MAP[o + 2] = max(MAP[o + 2] * (1 - k), v); } else MAP[o] *= sstep(6, 8, w[0]);
+      if (w[6] === 1 && riverDist(i + 0.5 - 1024, j + 0.5 - 1024) < 22) { MAP[o] = MAP[o + 2] = MAP[o + 3] = 0; continue; } // (under the bridge)
+      const k = clamp(0.775 + (WAY_HW + 0.15 - w[0]) * 0.4, 0, 1), v = w[0] < 7 ? 255 * k : 0; if (v > 0) { MAP[o] = max(MAP[o] * (1 - k), v); MAP[o + 2] = max(MAP[o + 2] * (1 - k), v); } else MAP[o] *= sstep(6, 8, w[0]);
       MAP[o + 3] *= sstep(5.5, 8, w[0]); }
     rng = RNG(4711);
     for (let i = lane + 6; i < P.length - 16; i += 5) for (const sd of [-1, 1]) { const a = P[i], b = P[i + 1], l = b[2] - a[2], x = a[0] - (b[1] - a[1]) / l * 7.6 * sd, z = a[1] + (b[0] - a[0]) / l * 7.6 * sd; if (free(x, z, 1)) tree('cypress', x, gH(x, z), z, 0.9, undefined, 0.55); }
-    const s = SPOKES[1]; for (let i = 0; i < 60; i++) { const r = rr(WAY_END + 30, 866), l = rr(-8, 8), x = r * cos(s) - l * sin(s), z = r * sin(s) + l * cos(s), w = wayAt(x, z); if (w && w[0] < 9) continue; if (i % 3) shrub((rng() * 5) | 0, x, gH(x, z), z, 1.1); else tree(i % 2 ? 'cypress' : 'pine', x, gH(x, z), z, 1, undefined, 0.6); } }
+    const s = SPOKES[1]; for (let i = 0; i < 60; i++) { const r = rr(WAY_END + 30, 866), l = rr(-8, 8), x = r * cos(s) - l * sin(s), z = r * sin(s) + l * cos(s), w = wayAt(x, z); if (w && w[0] < 9) continue; if (i % 3) shrub((rng() * 5) | 0, x, gH(x, z), z, 1.1); else tree(i % 2 ? 'cypress' : 'pine', x, gH(x, z), z, 1, undefined, 0.6); }
+    // the eastern way: palms along it through the green land, and the same grove at the south-east avenue's old end
+    const palms = (E) => { for (let i = 16; i < E.length - 30; i += 5) for (const sd of [-1, 1]) { const a = E[i], b = E[i + 1], l = b[2] - a[2], x = a[0] - (b[1] - a[1]) / l * 7.8 * sd, z = a[1] + (b[0] - a[0]) / l * 7.8 * sd, k = lushAt(x, z); const T = [undefined, 0.55]; if (k > 0.35 && riverDist(x, z) > 24 && free(x, z, 1)) tree('cypress', x, gH(x, z), z, 0.9, ...T); } };
+    palms(eastWays()[0].P);
+    const e = SPOKES[5]; for (let i = 0; i < 60; i++) { const r = rr(WAY_END + 34, 850), l = rr(-8, 8), x = r * cos(e) - l * sin(e), z = r * sin(e) + l * cos(e), w = wayAt(x, z), h = gH(x, z); if ((w && w[0] < 9) || h < 3.5) continue; if (i % 3) shrub((rng() * 5) | 0, x, h, z, 1.1); else tree(i % 2 ? 'cypress' : 'pine', x, h, z, 1, undefined, 0.6); }
+    palms(eastWays()[1].P); palms(eastWays()[7].P);
+    const g = SPOKES[2]; for (let i = 0; i < 60; i++) { const r = rr(WAY_END + 58, 860), l = rr(-8, 8), x = r * cos(g) - l * sin(g), z = r * sin(g) + l * cos(g), w = wayAt(x, z), h = gH(x, z); if ((w && w[0] < 9) || h < 3.5) continue; if (i % 3) shrub((rng() * 5) | 0, x, h, z, 1.1); else tree(i % 2 ? 'cypress' : 'pine', x, h, z, 1, undefined, 0.6); }
+    palms(eastWays()[10].P); }
   rng = rngA;
 
   // feluccas: moored in the harbour, under sail on the Nile and in the canals
@@ -431,9 +451,17 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
     put(type([hm2.build()], K.SOLID), 0, 0, 0); an.forEach((a, i) => { mute = i >= west; if (a[4] === 0) { if (rng() < 0.5) vine(a[0], a[1], a[2], a[3]); } else shrub((rng() * 5) | 0, a[0], a[1], a[2], 1.1); }); mute = false; }
 
   // kerbs along the paved ways, by sectors and near / far from the city
-  { const sets = new Map(), add = (pts) => { // (cut into lengths, each in its sector's mesh)
-      for (let i = 0; i + 1 < pts.length; i += 24) { const l = pts.slice(i, i + 25), m = l[l.length >> 1], k = floor(atan2(m[2], m[0]) / TAU * 12) + ',' + floor(hypot(m[0], m[2]) / 210); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(l); } };
-    const step = LV > 1 ? 7 : 3, G = (x, z) => [x, gH(x, z), z];
+  { const sets = new Map(), addAll = (pts) => { // (cut into lengths, each in its sector's mesh)
+      for (let i = 0; i + 1 < pts.length; i += 24) { const l = pts.slice(i, i + 25), m = l[l.length >> 1], k = floor(atan2(m[2], m[0]) / TAU * 12) + ',' + floor(hypot(m[0], m[2]) / 210); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(l); } }, add = addAll;
+    const step = LV > 1 ? 7 : 3, G = (x, z) => [x, gD(x, z), z]; // (gD: the ground as drawn, coarser in Low)
+    // a line [x, z] without what lies on other ways (or, for a way, on the avenues)
+    const over = (x, z, W) => (W && spokeLat(x, z) < KERB.road - 0.02 && hypot(x, z) < (z > 0 || abs(x) > 100 ? 706 : 770)) || [way(), ...eastWays()].some((V) => { if (V === W) return false; const w = wayNear(V, x, z); return w && w[0] < wayHw(V, w[1]) - 0.1; }); // (kerbs run a little into each other)
+    const clip = (p, W) => { let q = []; const add = (l) => { const a = l[0], b = l[l.length - 1]; if (l.length > 2 || hypot(a[0] - b[0], a[2] - b[2]) > 1) addAll(l); }; // (no crumbs)
+      for (let i = 0; i < p.length; i++) {
+      const c = p[i], o = over(c[0], c[1], W), b = p[i - 1];
+      if (b && o !== over(b[0], b[1], W)) { let u = 0, v = 1; for (let n = 0; n < 12; n++) { const m = (u + v) / 2; if (over(mix(b[0], c[0], m), mix(b[1], c[1], m), W) === o) v = m; else u = m; } q.push(G(mix(b[0], c[0], v), mix(b[1], c[1], v))); if (o) { if (q.length > 1) add(q); q = []; } }
+      if (!o) q.push(G(c[0], c[1])); } if (q.length > 1) add(q); };
+    const line = (p) => (p.some((q) => inRing(q[0], q[2])) ? clip(p.map((q) => [q[0], q[2]]), null) : add(p));
     for (let k = 0; k < 6; k++) {
       const s = SPOKES[k], s1 = s + PI / 3, at = (r, l) => [r * cos(s) - l * sin(s), LAND, r * sin(s) + l * cos(s)];
       // round each garden: along both banks, and up the avenues either side
@@ -444,13 +472,14 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
       }
       // the avenue outside the city, as far as its paving is whole
       for (const sd of [-1, 1]) {
-        let p = []; const end = k === 0 ? 444 : k === 1 ? 706 : 770, r0 = RB.out(s + sd * KERB.road / 420) + QWALK.b - 0.2;
-        for (let r = r0; r < end + step; r += step) { const q = at(min(r, end), sd * KERB.road), h = gH(q[0], q[2]); if (h < 2 || riverDist(q[0], q[2]) < RIV_SHELF + 4) { if (p.length > 1) add(p); p = []; } else p.push([q[0], h, q[2]]); }
-        if (p.length > 1) add(p);
+        let p = []; const end = k === 0 ? 444 : k === 3 ? 770 : 706, r0 = RB.out(s + sd * KERB.road / 420) + QWALK.b - 0.2;
+        for (let r = r0; r < end + step; r += step) { const q = at(min(r, end), sd * KERB.road), h = gD(q[0], q[2]); if (h < 2 || riverDist(q[0], q[2]) < RIV_SHELF + 4) { if (p.length > 1) line(p); p = []; } else p.push([q[0], h, q[2]]); }
+        if (p.length > 1) line(p);
       }
     }
     // the way to the west terrace, from the avenue's width to its own
-    { const { P } = way(); for (const sd of [-1, 1]) { const p = []; for (let i = 0; i + 1 < P.length; i++) { const a = P[max(i - 1, 0)], b = P[i + 1], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, w = mix(KERB.road, WAY_HW + 0.15, sstep(0, 4, P[i][2])) * sd, x = P[i][0] - (b[1] - a[1]) / l * w, z = P[i][1] + (b[0] - a[0]) / l * w; if (hypot(x - WQ[0], z - WQ[1]) < 24.5) break; p.push(G(x, z)); } add(p); } }
+    // (and the eastern ones; none across another's paving, or over the bridge)
+    for (const W of [way(), ...eastWays()]) { const { P } = W, last = P.length - 1; for (const sd of [-1, 1]) { const p = []; for (let i = 0; i <= last; i++) { const a = P[max(i - 1, 0)], b = P[min(i + 1, last)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, w = wayHw(W, P[i][2]) * sd, x = P[i][0] - (b[1] - a[1]) / l * w, z = P[i][1] + (b[0] - a[0]) / l * w; if (hypot(x - WQ[0], z - WQ[1]) < 24.5) break; p.push([x, z]); if (W.br && P[i][2] === W.br.s0) { clip(p, W); p.length = 0; } } clip(p, W); } }
     // the harbour's top terrace against the grass
     for (const sd of [-1, 1]) { const p = [], a = asin(KERB.road / 443.9), b = QUAY_END, n = ceil((b - a) * 444 / step); for (let i = 0; i <= n; i++) { const t = S90 + sd * mix(a, b, i / n); p.push([443.9 * cos(t), LAND, 443.9 * sin(t)]); } add(p); }
     for (const l of sets.values()) { const m = l[l.length >> 1], c = m[m.length >> 1]; put(type([meshKerb(l, c)], K.SOLID, 1e9, 1e9, 1100), c[0], c[1], c[2]); } }
@@ -518,6 +547,15 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
     // the quay's copings end in a stone pier either side of the arch
     for (const sd of [-1, 1]) { const p = at(sd * (arch - 0.9), -hw - 0.1); cm.fr = [p[0], 0, p[1], -sin(t), -cos(t), 1]; cm.mat = M.QUAY; cm.box(-0.9, FLOOR_Y.out - 0.2, -0.45, 0.9, 10.3, 0.45, 0.05, false); cm.mat = M.TRIM; cm.box(-1, 10.3, -0.52, 1, 10.5, 0.52, 0.05); cm.fr = null; }
     put(type([cm.build()], K.SOLID), 0, 0, 0); for (const l of [-20, 0, 20]) { const p = at(l); occ.push([p[0], p[1], l ? 7 : 14]); } }
+  // the eastern way's bridge over the river: three arches between causeways that reach level ground (WBR)
+  { const cm = new MB(4096), b = wbrY(), { hw, arch, hump, up } = WBR, y = (u) => mix(b.y0, b.y1, u / b.L), P = (u) => [b.x + b.ux * u, b.z + b.uz * u];
+    for (const [u0, u1, h, n] of [[0, b.mid - arch, 0, 0], [b.mid - arch, b.mid + arch, hump, 3], [b.mid + arch, b.L, 0, 0]]) {
+      const p = P(u0), q = P(u1), B = bridge(cm, p[0], p[1], q[0], q[1], hw, y(u0), y(u1), h, n, b.water - 4, 0, undefined, undefined, b.water);
+      if (!n) bridgeEnd(cm, B, hw, u0 ? 1 : 0, y(u0 ? b.L : 0) - up + (LV > 1 ? 0.24 : 0.012), 3.2, WAY_HW);
+      const a = u0 ? 0 : POST_IN, e = u1 === b.L ? B.L - POST_IN : B.L, S = max(1, round((e - a) / 7.8));
+      for (const sd of [-1, 1]) for (let i = 0; i < S; i++) { const V = (u) => { const g = B.at(u, sd * (hw - 0.19)); return [g[0], B.top(u) + 0.34, g[1]]; }; balRun(V(mix(a, e, i / S)), V(mix(a, e, (i + 1) / S)), i === S - 1 && u1 === b.L); }
+    }
+    put(type([cm.build()], K.SOLID), 0, 0, 0); for (let u = 4; u < b.L; u += 9) { const p = P(u); occ.push([p[0], p[1], 7]); } }
   const grad = (x, z) => [(gH(x + 4, z) - gH(x - 4, z)) / 8, (gH(x, z + 4) - gH(x, z - 4)) / 8];
   // walk the fall line a step at a time; keeps its heading across the mountains' level benches. Returns the points
   const fallLine = (x, z, sg, step, n, stop) => {

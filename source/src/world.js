@@ -28,7 +28,7 @@ function buildWorld() {
   for (let j = 0; j < 2048; j++) for (let i = 0; i < 2048; i++) {
     const x = i + 0.5 - 1024, z = j + 0.5 - 1024, r = hypot(x, z), o = (j * 2048 + i) * 4;
     const t = atan2(z, x), eo = r - RB.out(t); // (eo: how far outside the city)
-    if (eo < -3) { const zn = zoneOf(x, z), lat = spokeLat(x, z); MAP[o] = zn === 2 ? 255 : 255 * clamp(0.5 + max(KERB.city - lat, zn === 4 || zn === 6 ? KERB.bank - edgeDist(x, z) : -9), 0, 1); }
+    if (eo < -3) { const zn = zoneOf(x, z), lat = spokeLat(x, z); MAP[o] = zn === 2 ? 255 : 255 * clamp(0.5 + 0.5 * max(KERB.city - lat, zn === 4 || zn === 6 ? KERB.bank - edgeDist(x, z) : -9), 0, 1); }
     else {
       LANDMAP[o] = 140; LANDMAP[o + 1] = 162; LANDMAP[o + 2] = 115; // grass, for a crop's edge to blend into
       // alpha off the fields: how green the land is (the Nile's flood plain and the river banks); the rest is sand
@@ -112,6 +112,6 @@ function buildWorld() {
   put(type([meshCascades()], K.CASCADE), 0, 0, 0);
 
   const hard = { domes: [], halls: [], villas: [], shapes: [], solids: [], groups: { bell: [], complex: [] } };
-  populate({ tPost, type, put, paint, MAP, balRun, gH: land.heightAt, hard });
+  populate({ tPost, type, put, paint, MAP, balRun, gH: land.heightAt, gD: land.drawnAt, hard });
   return { meshes, types, inst: IB.slice(0, nI * 48), nI, MAP, LANDMAP, ground: land.drawnAt, hard };
 }

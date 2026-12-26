@@ -228,9 +228,9 @@ function meshKerb(lines, c) {
 // bridges
 // marble deck (x0, z0) -> (x1, z1) over `arches`, heights ya -> yb with a hump, half width hw, piers to `floor`.
 // e0, e1 (v): how far each end reaches along the deck at v across it, so that it follows a bank it meets at an angle
-function bridge(mb, x0, z0, x1, z1, hw, ya, yb, hump, arches, floor, sea = 0, e0 = () => 0, e1 = e0) {
+function bridge(mb, x0, z0, x1, z1, hw, ya, yb, hump, arches, floor, sea = 0, e0 = () => 0, e1 = e0, water = WATER) {
   const L = hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, vx = -uz, vz = ux;
-  const top = (u) => mix(ya, yb, u / L) + hump * sin(PI * u / L), pier = min(1.5, L * 0.06), span = (L - pier * (arches + 1)) / arches, wl = sea ? 0 : WATER;
+  const top = (u) => mix(ya, yb, u / L) + hump * sin(PI * u / L), pier = min(1.5, L * 0.06), span = (L - pier * (arches + 1)) / arches, wl = sea ? 0 : water;
   const spring = wl + 0.5;
   // lower outline (u, y): piers to the floor, half-ellipse arches up to just under the deck
   const low = [[0, floor]];
@@ -342,11 +342,13 @@ function meshTerrain() {
     out.push({ lods: [mb.build()], c });
   }
   // quads split from the inner lower-angle corner to the outer higher one; no allocation (collision runs it every frame)
-  const heightAt = (x, z) => {
+  // (nat: before the way to the north avenue was levelled, see gN in city.js)
+  const V = (o, nat) => (nat ? landWas(P[o - 1], P[o + 1]) : P[o]);
+  const heightAt = (x, z, nat = false) => {
     let t = atan2(z, x); if (t < 0) t += TAU;
     const fj = t / TAU * NA, j = min(floor(fj), NA - 1), a = fj - j, rel = hypot(x, z) - RB.out(t) - 0.66; if (rel <= 0) return LAND;
     let lo = 0, hi = NR - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (radii[m] <= rel) lo = m; else hi = m; }
-    const b = clamp((rel - radii[lo]) / (radii[hi] - radii[lo]), 0, 1), o0 = (lo * W1 + j) * 3 + 1, o1 = (hi * W1 + j) * 3 + 1, h00 = P[o0], h01 = P[o0 + 3], h10 = P[o1], h11 = P[o1 + 3];
+    const b = clamp((rel - radii[lo]) / (radii[hi] - radii[lo]), 0, 1), o0 = (lo * W1 + j) * 3 + 1, o1 = (hi * W1 + j) * 3 + 1, h00 = V(o0, nat), h01 = V(o0 + 3, nat), h10 = V(o1, nat), h11 = V(o1 + 3, nat);
     return a >= b ? h00 + a * (h01 - h00) + b * (h11 - h01) : h00 + b * (h10 - h00) + a * (h11 - h10);
   };
   // the land as drawn, for collision: the mesh on High/Medium; on Low the finest level (every 2nd vertex, up to a metre or

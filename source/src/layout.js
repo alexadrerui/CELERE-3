@@ -159,19 +159,92 @@ const way = () => {
   { const a = parcelPt(5, v1, 5), b = parcelPt(5, v1 + 0.02, 5), e = G(72), k = (e[1] - a[1]) / (b[1] - a[1]); q(a, [a[0] + (b[0] - a[0]) * k * 0.9, a[1] + (b[1] - a[1]) * k * 0.9], e, 16); }
   for (let r = 70; r >= 22; r -= 2) P.push(G(r));
   let l = 0; P.forEach((p, i) => { if (i) l += hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); p[2] = l; });
-  return (WAY = { P, len: l, lane: P.findIndex((p) => hypot(p[0] - parcelPt(5, v1, 5)[0], p[1] - parcelPt(5, v1, 5)[1]) < 0.01) });
+  return (WAY = { P, len: l, flare: [1, 0], box: [-875, -560, 95, 420], lane: P.findIndex((p) => hypot(p[0] - parcelPt(5, v1, 5)[0], p[1] - parcelPt(5, v1, 5)[1]) < 0.01) });
 };
-const wayAt = (x, z) => {
-  if (x > -560 || x < -875 || z < 95 || z > 420) return null;
-  const { P } = way(); let D = 45, R = null;
+// the eastern ways, in the same lane: [0] the south-east avenue bends left into it, follows it north and over the dunes,
+// and bends into the north-east one; [1] the lane runs on from there, over the river by a bridge, to the north avenue;
+// [2], [3]: the other bend out of the north-east avenue and the avenue itself up to the lane; [4], [5]: the same two
+// bends at the north avenue; [6]: the paving between the bends of [0] and [2];
+// [7]: the lane west of the north avenue, over the dunes and down to the north-west one, which it bends into; [8], [9]:
+// its bends at the north avenue; [10]: on along the shore to the way to the west quay; [11]-[13], [14]-[16]: bend, middle
+// and filling of the junctions at its ends. fade, flare: whether, at its start and end, its levelling fades out and it
+// widens to an avenue. y: graded height every ~4 m (wayY); box: where it can matter
+// (copies the points: ways share some)
+const wayOf = (pts, fade, flare) => {
+  let l = 0; const P = pts.map((p) => [p[0], p[1], 0]); P.forEach((p, i) => { if (i) l += hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); p[2] = l; });
+  const X = P.map((p) => p[0]), Z = P.map((p) => p[1]); return { P, len: l, y: null, fade, flare, box: [min(...X) - 46, max(...X) + 46, min(...Z) - 46, max(...Z) + 46] };
+};
+let EAST = null;
+const eastWays = () => {
+  if (EAST) return EAST;
+  const at = (a, b, c, t) => { const u = 1 - t; return [u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]; };
+  const bend = (P, a, b, c, n) => { for (let i = 0; i <= n; i++) P.push(at(a, b, c, i / n)); return P; };
+  const lane = (P, a, b) => { const n = ceil(abs(b - a) / 0.035); for (let i = 1; i < n; i++) P.push(parcelPt(5, mix(a, b, i / n), 5)); return P; };
+  const C = (k, r) => [r * cos(SPOKES[k]), r * sin(SPOKES[k])], L = (v) => parcelPt(5, v, 5), v0 = 4.1, v1 = -2.23, v2 = -2.97;
+  const A = bend([], C(5, 706), C(5, 743), L(v0), 18); for (let v = v0 - 0.035; v > v1; v -= 0.035) A.push(L(v)); bend(A, L(v1), C(4, 757), C(4, 706), 24);
+  // where the lane meets the north avenue's middle line
+  let a = -9.4, b = -10; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (L(m)[0] > 0) a = m; else b = m; }
+  const X = L(a), B = lane([L(v1)], v1, a); B.push(X);
+  // the bridge: straight between two places on level ground either side of the valley
+  let m = 0; B.forEach((p, i) => { if (riverDist(p[0], p[1]) < riverDist(B[m][0], B[m][1])) m = i; });
+  let i0 = m, i1 = m; while (riverDist(B[i0][0], B[i0][1]) < WBR.reach) i0--; while (riverDist(B[i1][0], B[i1][1]) < WBR.reach) i1++;
+  B.splice(i0 + 1, i1 - i0 - 1);
+  const W = wayOf(B), p = W.P[i0], q = W.P[i0 + 1], l = q[2] - p[2]; W.br = { x: p[0], z: p[1], ux: (q[0] - p[0]) / l, uz: (q[1] - p[1]) / l, L: l, s0: p[2], mid: 0 };
+  { let d = 1e9; for (let u = 0; u < l; u += 0.25) { const e = riverDist(p[0] + W.br.ux * u, p[1] + W.br.uz * u); if (e < d) { d = e; W.br.mid = u; } } W.br.water = riverLevel(p[1] + W.br.uz * W.br.mid); }
+  const e = L(a + 0.17), f = L(a - 0.17), v3 = -16.2;
+  // the north-west avenue's junction, like the north-east one's, and the one at the west quay: the lane [10] runs on into
+  // the way there (`way`), T: where it meets the line of that way's last stretch, from E on
+  const v4 = -17.04, vN = (v3 + v4) / 2, S = way(), a0 = S.P[S.lane], E = [WQ[0] + 72 * cos(WGATE), WQ[1] + 72 * sin(WGATE)];
+  let g = -20.8, h = -21.8; for (let i = 0; i < 30; i++) { const m = (g + h) / 2, p = L(m); if (p[1] < E[1] + (p[0] - E[0]) * tan(WGATE)) g = m; else h = m; }
+  const T = L(g), Q = L(g + 0.45), M = (k) => [mix(E[0], T[0], k), mix(E[1], T[1], k)], U = at(C(2, 706), C(2, 765), L(v3), 0.63), F = S.P.reduce((b, p) => (abs(p[2] - a0[2] - 32) < abs(b[2] - a0[2] - 32) ? p : b));
+  const both = [1, 1], from = [1, 0], none = [0, 0];
+  return (EAST = [wayOf(A, both, both), Object.assign(W, { fade: [0, 1], flare: none }),
+    wayOf(bend([], C(4, 706), C(4, 757), L(v2), 24), from, from), wayOf([C(4, 706), C(4, 720), C(4, 735), C(4, 746), L((v1 + v2) / 2)], from, from),
+    wayOf(bend([], [0, X[1] + 22], X, e, 12), from, from), wayOf(bend([], [0, X[1] - 22], X, e, 12), from, from),
+    wayOf([A[A.length - 16], C(4, 749.5), at(C(4, 706), C(4, 757), L(v2), 0.63)], none, none),
+    wayOf(bend(lane([X], a, v3), L(v3), C(2, 765), C(2, 706), 24), both, both), wayOf(bend([], [0, X[1] + 22], X, f, 12), from, from), wayOf(bend([], [0, X[1] - 22], X, f, 12), from, from),
+    wayOf([...lane([L(v3)], v3, -21.8), a0], [0, 1], none), wayOf(bend([], C(2, 706), C(2, 765), L(v4), 24), from, from), wayOf([C(2, 706), C(2, 722), C(2, 738), C(2, 752), L(vN)], from, from),
+    wayOf([U, C(2, 757), at(C(2, 706), C(2, 765), L(v4), 0.63), C(2, 751.5), U], none, none),
+    wayOf(bend([], Q, T, E, 24), [0, 1], none), wayOf([T, M(0.8), [mix(E[0], T[0], 0.4), mix(E[1], T[1], 0.4)], E], [0, 1], none), wayOf([F, M(0.86), at(Q, T, E, 0.37), M(0.72), F], none, none)]);
+};
+// that bridge: half width, distance of its ends from the river's middle, half length of the arched part, its hump, and
+// how far its deck lies above the way's level
+const WBR = { hw: WAY_HW + 0.5, reach: 27, arch: 19, hump: 0.45, up: 0.3 };
+const wbrY = () => { const W = eastWays()[1], Y = wayY(1), at = (s) => { const k = s / W.len * (Y.length - 1), i = floor(k); return mix(Y[i], Y[min(i + 1, Y.length - 1)], k - i) + WBR.up; }, B = W.br; return B.y0 ? B : Object.assign(B, { y0: at(B.s0), y1: at(B.s0 + B.L) }); };
+// half width of a way at arc length s: an avenue's where it leaves one
+const wayHw = (W, s) => mix(KERB.road, WAY_HW + 0.15, sstep(0, 4, min(W.flare[0] ? s : 9, W.flare[1] ? W.len - s : 9)));
+// the nearest place on one way (see above), or null beyond 45 m
+const wayNear = ({ P, box }, x, z) => {
+  if (x < box[0] || x > box[1] || z < box[2] || z > box[3]) return null;
+  let D = 45, R = null;
   for (let i = 0; i + 1 < P.length; i++) {
-    const a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = b[2] - a[2]; if (L < 1e-6) continue;
+    const a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = b[2] - a[2]; if (L < 1e-6 || abs(x - a[0]) > 55 || abs(z - a[1]) > 55) continue;
     const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (L * L), 0, 1), ex = x - a[0] - dx * t, ez = z - a[1] - dz * t, d = hypot(ex, ez);
     if (d < D) { D = d; const k = d > 1e-3 ? 1 / d : 0; R = [d, a[2] + L * t, k ? ex * k : -dz / L, k ? ez * k : dx / L, dx / L, dz / L]; }
   }
   return R;
 };
+const inRing = (x, z) => (x > -46 || z < -290 || (x < -560 && z < 260)) && z < 420 && abs(hypot(x, z) - 740) < 95;
+// on any of them; [6]: which of the eastern ones, -1: the west quay's
+const wayAt = (x, z) => {
+  let R = null; if (x < -560 && z > 0) { R = wayNear(way(), x, z); if (R) R.push(-1); }
+  if (inRing(x, z)) eastWays().forEach((W, i) => { const w = wayNear(W, x, z); if (w && (!R || w[0] < R[0])) { R = w; w.push(i); } });
+  return R;
+};
 // height of the land (and sea bed) outside the outer canal
+// heights along eastern way k, every ~4 m: the land's own as the ways before it left it, smoothed over some 50 m (less
+// toward its ends); straight across the river
+let grading = 99;
+const wayY = (k) => {
+  const W = eastWays()[k]; if (W.y) return W.y;
+  const n = max(4, ceil(W.len / 4)), at = (d) => { let i = 1; while (i < W.P.length - 1 && W.P[i][2] < d) i++; const a = W.P[i - 1], b = W.P[i], t = clamp((d - a[2]) / max(b[2] - a[2], 1e-6), 0, 1); return [mix(a[0], b[0], t), mix(a[1], b[1], t)]; };
+  const was = grading; grading = k; let Y = []; for (let i = 0; i <= n; i++) Y.push(terrainH(...at(i / n * W.len))); grading = was;
+  const B = W.br, line = B && ((e) => { const i0 = floor((B.s0 - e) / W.len * n), i1 = ceil((B.s0 + B.L + e) / W.len * n), a = Y[i0], b = Y[i1]; for (let i = i0 + 1; i < i1; i++) Y[i] = mix(a, b, (i - i0) / (i1 - i0)); });
+  if (B) line(6);
+  for (let q = 0; q < 160; q++) Y = Y.map((y, i) => (i && i < n ? mix(y, (Y[i - 1] + Y[i + 1]) / 2, 0.9 * (W.len < 200 ? 1 : sstep(0, 10, min(i, n - i)))) : y));
+  if (B) line(0);
+  return (W.y = Y);
+};
 const terrainH = (x, z) => {
   const r = hypot(x, z), t = atan2(z, x), ro = RB.out(t), rc = coastR(t), north = northOf(x, z), d = coastD(r, t, rc);
   let h = landH(x, z, r, ro, rc, north, d);
@@ -198,11 +271,23 @@ const terrainH = (x, z) => {
   // rocky headland under the west quay
   { const q = hypot(x - WQ[0] - 14, z - WQ[1] - 14); if (q < 95) h = max(h, mix(14, -8, sstep(30, 66, q)) + (fbm(x / 9, z / 9, 3) - 0.5) * 3 * sstep(24, 44, q)); }
   // the way's last stretch: an even climb from the lane to the terrace, its banks as wide as it stands above the ground
-  { const w = wayAt(x, z); if (w) { const W = way(), s0 = W.P[W.lane][2], u = sstep(0, 1, (w[1] - s0) / (W.len - 12 - s0)); if (w[1] > s0) { const y = mix(10.5, 16.2, u); h = mix(h, y, sstep(7 + max(8, 2.8 * abs(y - h)), 7, w[0]) * sstep(0, 12, w[1] - s0)); } } }
+  { const w = x < -560 && z > 0 && wayNear(way(), x, z); if (w) { const W = way(), s0 = W.P[W.lane][2], u = sstep(0, 1, (w[1] - s0) / (W.len - 12 - s0)); if (w[1] > s0) { const y = mix(10.5, 16.2, u); h = mix(h, y, sstep(7 + max(8, 2.8 * abs(y - h)), 7, w[0]) * sstep(0, 12, w[1] - s0)); } } }
   // low sandy islands in the Nile
   for (const [ix, iz, ir, ih] of ISLES) { const q = hypot(x - ix, z - iz) / ir; if (q < 1) h = max(h, -6 + (ih + 6) * (1 - q * q) ** 2 * (0.6 + 0.8 * fbm(x / 300, z / 300, 3))); }
   // the desert: dunes wherever the land is out of reach of the Nile, the river and the fields along them
   if (d > 0) h += dunes(x, z) * sstep(150, 480, d) * sstep(90, 260, rd) * sstep(40, 200, r - ro) * (1 - north * sstep(1300, 1900, r));
+  // the eastern ways: the ground along them, evened out, with banks as wide as they are high; where ways meet, their
+  // heights are weighed by nearness; they fade out only where they end on an avenue. (not in the river's valley: a bridge crosses it)
+  if (grading && inRing(x, z)) {
+    let a = 0, sy = 0, sw = 0;
+    eastWays().forEach((W, k) => {
+      if (k >= grading) return; const w = wayNear(W, x, z); if (!w) return;
+      const Y = wayY(k), u = clamp(w[1] / W.len * (Y.length - 1), 0, Y.length - 1.001), i = floor(u), y = mix(Y[i], Y[i + 1], u - i);
+      const q = sstep(7.5 + max(6, 3.2 * abs(y - h)), 7.5, w[0]) * sstep(0, min(14, W.len / 3), min(W.fade[0] ? w[1] : 99, W.fade[1] ? W.len - w[1] : 99)) * (W.br ? sstep(15, 21, rd) : 1), g = q * q / (w[0] * w[0] + 25);
+      a = max(a, q); sy += g * y; sw += g;
+    });
+    if (a > 0) h = mix(h, sy / sw, a);
+  }
   // the far bank, across the Nile to the south: a low sandy shore rising into dunes
   const fb = z - FAR_BANK(x);
   if (fb > -120) h = max(h, mix(-9, 3 + 0.004 * max(fb, 0), sstep(-120, 140, fb)) + dunes(x + 517, z - 233) * sstep(160, 700, fb));
@@ -227,6 +312,8 @@ const terrainH = (x, z) => {
   if (r > 4800) h = max(h, sstep(4800, 6000, r) * (1 - sstep(6300, 7100, r)) * (82 + 90 * fbm(x / 1400 + 3, z / 1400 + 6, 3) + dunes(x, z) * 0.6) - 12);
   return h;
 };
+// the same without the eastern ways after the first
+const landWas = (x, z) => { const g = grading; grading = 1; const h = terrainH(x, z); grading = g; return h; };
 // farmland on the shelf
 // parcels: bands PB deep around the city, cut into sectors, slightly warped. parcelAt: band, sector, distance to the
 // nearest boundary and coordinates u, v (whole numbers on boundaries); parcelPt is the inverse. Used by world.js and city.js.
