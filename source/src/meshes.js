@@ -430,8 +430,9 @@ const GLYPH = 255, COURSES = 100, WEATHERED = 60, PAINT = 204;
 // painted plaster (M.PLASTER, eb = PAINT), the pigment by ea: 0 red ochre, 1 Egyptian blue, 2 yellow ochre, 3 white, 4 black, 5 green
 const RED = 0, BLUE = 1, OCHRE = 2, WHITE = 3, BLACK = 4;
 const paint = (mb, k) => { mb.mat = M.PLASTER; mb.eb = PAINT; mb.ea = k * 51; };
-// a second set of pigments (eb = PAINT2): 0 turquoise, 1 teal-green dyed cloth, 2 madder red cloth
-const PAINT2 = 216, TURQ = 0, TEAL = 1, MADDER = 2;
+// a second set of pigments (eb = PAINT2): 0 turquoise, 1 teal-green dyed cloth, 2 madder red cloth, 3 cedar, 4 dark timber,
+// 5 reed
+const PAINT2 = 216, TURQ = 0, TEAL = 1, MADDER = 2, CEDAR = 3, TIMBER = 4, REED = 5;
 const paint2 = (mb, k) => { mb.mat = M.PLASTER; mb.eb = PAINT2; mb.ea = k * 51; };
 const unpaint = (mb, m = M.MARBLE) => { mb.mat = m; mb.eb = mb.ea = 0; }; // ea = WEATHERED (eb 0): coarse, pitted, wind-scoured stone // eb = COURSES: big stepped courses of weathered blocks (the pyramids)
 // four-sided block battered from half sizes (hx0, hz0) at y0 to (hx1, hz1) at y1 around (cx, cz); flat faces, no bottom
@@ -1451,3 +1452,202 @@ function sigilAtlas() { // 12 signs of 64 px: r the stroke, softened a little, g
   const blur = (s, r) => { let a = s; for (const [dx, dy] of [[1, 0], [0, 1], [1, 0], [0, 1]]) { const o = new Float32Array(a.length); for (let y = 0; y < 64; y++) for (let x = 0; x < W; x++) { let v = 0; for (let k = -r; k <= r; k++) { const X = x + k * dx, Y = y + k * dy; if (X >> 6 === x >> 6 && Y >= 0 && Y < 64) v += a[Y * W + X]; } o[y * W + x] = v / (2 * r + 1); } a = o; } return a; };
   const A = blur(px, 1), B = blur(px, 4), T = new Uint8Array(W * 256); for (let i = 0; i < A.length; i++) { const x = i & 63, y = floor(i / W); if (x && x < 63 && y && y < 63) { T[i * 4] = A[i] * 255; T[i * 4 + 1] = min(1, B[i] * 1.3) * 255; } } return T;
 }
+// ======== the stone dam of the pyramids' lake ========
+// y = 0 is the river's level below it, 12 the lake's behind. It faces the river (-z); the pyramids are at -x. x = 0 is the
+// middle of its gates, over the valley's deepest line
+const DAM_W = { x0: -98, x1: 80, top: 16.2, pitch: 9, gate: 24, ribs: [-83, -70, -57, -44, 44, 57, 70], flank: 29 };
+function meshDam(lod) {
+  const mb = new MB(1 << 15), { x0, x1, top, pitch, gate, ribs, flank } = DAM_W, bv = lod ? 0 : 0.06, B = kitTools(mb, lod), { face, solid, rect } = B, bed = -7;
+  const wall = () => unpaint(mb), trim = () => unpaint(mb, M.TRIM), pave = () => unpaint(mb, M.PAVE), gold = () => unpaint(mb, M.GOLD), bronze = () => { mb.mat = M.GOLD; mb.eb = 255; mb.ea = 0; }, glyphs = (k = 30) => { mb.mat = M.MARBLE; mb.eb = GLYPH; mb.ea = k; };
+  const zf = (y) => -3.5 - (14.6 - y) * 0.12, zb = (y) => 3.5 + (top - y) * 0.06; // the wall's faces: the river's side leans in more
+  const block = (a, b, y0, y1, z0, z1, skip) => solid(rect(a, b, y0, z0, z1), rect(a, b, y1, z0, z1), skip);
+  // the wall: solid between the gates and its ends, thinner behind the gates (their leaves stand in the recess)
+  for (const [a, b] of [[x0, -gate], [gate, x1]]) { wall(); solid(rect(a, b, bed, zf(bed), zb(bed)), rect(a, b, top - 0.3, zf(top - 0.3), zb(top - 0.3)), [0, 1]); /* (its foot is buried, its head under the flags) */
+    // a string course, and the frieze of signs between it and the cornice
+    for (const y of [10.9]) { trim(); block(a, b, y, y + 0.5, zf(y) - 0.28, zf(y) + 0.3, [4]); }
+    glyphs(20); solid(rect(a, b, 11.4, zf(11.4) - 0.06, zf(11.4) + 0.3), rect(a, b, 14.2, zf(14.2) - 0.06, zf(14.2) + 0.3), [0, 1, 4]); }
+  wall(); solid(rect(-gate, gate, bed, -1.6, zb(bed)), rect(-gate, gate, top - 0.3, -1.6, zb(top - 0.3)), [0, 1]);
+  block(-gate, gate, bed, 1, -6.4, -1.5, [0, 4]); // the gates' sill
+  glyphs(30); block(-gate, gate, 10.4, 14.2, -4.9, -1.5, [1, 4]); wall(); // the lintel over them
+  trim(); block(x0, x1, 14, 14.5, zb(14) - 0.3, zb(14) + 0.25, [2]); // a course along the lake's side
+  // cornice along the crest: roll, cavetto, slab (flush under the parapet)
+  const crest = (a, b, z) => { trim(); mb.box(a, 14.2, z - 0.35, b, 14.7, z + 0.4, lod ? 0 : 0.16);
+    const C = lod ? [[0, 14.7], [0.75, 15.7]] : [[0, 14.7], [0.08, 15.1], [0.3, 15.45], [0.75, 15.7]]; for (let i = 0; i + 1 < C.length; i++) { const [p, y] = C[i], [q, w] = C[i + 1]; face([[a, y, z - p], [b, y, z - p], [b, w, z - q], [a, w, z - q]], [0, p - q, -1]); }
+    block(a, b, 15.7, top + 0.02, z - 0.85, z + 1.2, []); };
+  crest(x0, -gate, -3.45); crest(gate, x1, -3.45); crest(-gate, gate, -4.9);
+  // the way along the crest: flags between two parapets with copings
+  pave(); mb.box(x0, top - 0.4, -2.6, x1, top + 0.08, 3.6, bv, false); // (its underside lies on the wall)
+  const parapet = (a, b, z) => { wall(); block(a, b, top - 0.35, 17.2, z - 0.32, z + 0.32, [0]); trim(); mb.box(a, 17.18, z - 0.42, b, 17.42, z + 0.42, bv); };
+  for (const [a, b] of [[x0, -flank], [flank, x1]]) parapet(a, b, -3.75);
+  parapet(-gate, gate, -5.2);
+  parapet(x0, x1, 3.75);
+  // a buttress: thick at the foot, its back a hollow curve from under the crest out to its toe, a pale coping laid along it
+  const rib = (cx, w0, w1, y1, out, toe, n = lod ? 7 : 16) => { const y0 = toe, P = [[zf(y1) - 3.4, y1 + 0.7], [zf(y1) - 3.4, y1 - 2.2]], a = P[0][0], Y = y1 - 2.2;
+    for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - (1 - t) ** 1.7; P.push([a - out * (1 - (1 - u) ** 0.42) * 1, Y + (y0 - Y) * u]); }
+    P.push([a - out, bed]);
+    const hw = (y) => mix(w1, w0, clamp((y1 - y) / (y1 - y0), 0, 1.2)) / 2, L = P.length;
+    for (let i = 0; i + 1 < L; i++) { const [za, ya] = P[i], [zc, yc] = P[i + 1], ha = hw(ya), hc = hw(yc), zi = i ? -1.5 : -3.6; wall(); // (its head stops at the parapet, off the crest's way)
+      if (abs(ya - yc) > 1e-4) for (const s of [-1, 1]) face([[cx + s * ha, ya, zi], [cx + s * ha, ya, za], [cx + s * hc, yc, zc], [cx + s * hc, yc, zi]], [s, 0, 0]);
+      face([[cx - ha, ya, za], [cx + ha, ya, za], [cx + hc, yc, zc], [cx - hc, yc, zc]], [0, za - zc, yc - ya]);
+      if (i < L - 2) { trim(); // the coping: a strip proud of the back, wider than it
+        const nl = (i) => { const p = P[max(i - 1, 0)], q = P[min(i + 1, L - 2)], dz = q[0] - p[0], dy = q[1] - p[1], l = hypot(dz, dy); return [dy / l * 0.34, -dz / l * 0.34]; }, A = nl(i), C = nl(i + 1), k = 0.22;
+        const o = [[cx - ha - k, ya + A[1], za + A[0]], [cx + ha + k, ya + A[1], za + A[0]], [cx + hc + k, yc + C[1], zc + C[0]], [cx - hc - k, yc + C[1], zc + C[0]]], v = [[cx - ha - k, ya, za + 0.05], [cx + ha + k, ya, za + 0.05], [cx + hc + k, yc, zc + 0.05], [cx - hc - k, yc, zc + 0.05]];
+        face(o, [0, A[1], A[0]]); face([v[0], v[3], o[3], o[0]], [-1, 0, 0]); face([v[1], v[2], o[2], o[1]], [1, 0, 0]); face(v, [0, -A[1], -A[0]]);
+        if (i === L - 3) face([v[2], v[3], o[3], o[2]], [0, -1, -0.3]); } }
+    trim(); if (w1 > 9) mb.box(cx - 5.75, y1 + 0.65, P[0][0] - 0.75, cx + 5.75, y1 + 1.25, -3, bv); /* (the slab a pylon stands on) */ else mb.box(cx - w1 / 2 - 0.3, y1 + 0.65, P[0][0] - 0.45, cx + w1 / 2 + 0.3, y1 + 1.15, -3.45, bv); }; // its head, a flat slab at the crest
+  for (const x of ribs) rib(x, 4.4, 3.2, 16.4, 17, 2);
+  for (const s of [-1, 1]) rib(s * flank, 11, 9.6, 15.2, 21, 1.6); // the two great ones, either side of the gates
+  // the apron at their feet: a floor between the buttresses, closed by a low wall from toe to toe
+  const sides = [[x0, -flank - 5.4], [flank + 5.4, x1]];
+  for (const [a, b] of sides) { pave(); block(a, b, bed, 0.9, -23.6, zf(0.9) + 0.5, [0, 4]); wall(); block(a, b, bed, 2.1, -24.6, -23.4, [0]); trim(); mb.box(a, 2.08, -24.8, b, 2.4, -23.2, bv); }
+  // below the gates, three broad steps down into the water (dry over its waves)
+  pave(); [[0.78, -11], [0.5, -14], [-1.3, -17]].forEach(([y, z], i) => block(-gate, gate, bed, y, z, -6.3 - i * 0.02, [0, 4]));
+  // the gates, shut: bronze leaves in the recess, ribbed, a gilt sun on each; cutwaters between
+  for (let i = -2; i <= 2; i++) { const c = i * pitch, w = 3.02; bronze(); block(c - w, c + w, 0.9, 10.5, -2.5, -1.55, [0, 1, 4]);
+    for (const y of [1.4, 3.6, 5.8, 8, 9.9]) mb.box(c - w, y - 0.2, -2.85, c + w, y + 0.2, -2.45, bv); if (!lod) for (const x of [-2, 0, 2]) mb.box(c + x - 0.16, 1, -2.72, c + x + 0.16, 10.4, -2.45, 0.03);
+    gold(); const R = [], n = lod ? 14 : 28; for (let k = 0; k < n; k++) { const t = k / n * TAU; R.push([c + 1.35 * cos(t), 5.8 + 1.35 * sin(t)]); } extrudeZ(mb, R, -3.12, -2.6); }
+  for (let i = -2; i < 2; i++) { const c = (i + 0.5) * pitch; wall(); block(c - 1.5, c + 1.5, 0.9, 10.5, -5.3, -1.55, [0, 4]);
+    const Q = [[c + 1.5, -5.25], [c + 1.1, -6.9], [c, -7.7], [c - 1.1, -6.9], [c - 1.5, -5.25]], up = (y0, y1, k) => Q.forEach((q, j) => { if (j === 4) return; const r = Q[j + 1], g = (p) => c + (p[0] - c) * k; face([[g(q), y0, q[1] * k - (k - 1) * -5], [g(r), y0, r[1] * k - (k - 1) * -5], [g(r), y1, r[1] * k - (k - 1) * -5], [g(q), y1, q[1] * k - (k - 1) * -5]], [(q[0] + r[0]) / 2 - c, 0, -1]); });
+    up(-4, 7.6, 1); trim(); up(7.5, 8, 1.12); face(Q.map((q) => [c + (q[0] - c) * 1.12, 7.5, q[1] * 1.12 + 0.6]), [0, -1, 0]); const T = [c, 9.6, -4.9]; for (let j = 0; j < 4; j++) face([[c + (Q[j][0] - c) * 1.12, 8, Q[j][1] * 1.12 + 0.6], [c + (Q[j + 1][0] - c) * 1.12, 8, Q[j + 1][1] * 1.12 + 0.6], T], [Q[j][0] - c, 1, -1]); }
+  for (const s of [-1, 1]) { wall(); const a = s * (gate - 3.02), b = s * gate; block(min(a, b), max(a, b), 0.9, 10.5, -5.3, -1.55, [0, 4]); }
+  // the winged sun over the middle gate
+  { const z = -5.0, y = 12.3; gold(); const R = [], n = lod ? 16 : 32; for (let k = 0; k < n; k++) { const t = k / n * TAU; R.push([1.55 * cos(t), y + 1.55 * sin(t)]); } extrudeZ(mb, R, z - 0.5, z + 0.1);
+    // its wings: a gilt arm along the top, three rows of long feathers under it, each shorter than the one above
+    for (const s of [-1, 1]) { const X = (t) => s * (1.2 + t), top = (t) => y + 1.0 + 0.004 * t * t, bar = (a, b, yo, h, d) => solid([[X(a), top(a) + yo, z + 0.1], [X(b), top(b) + yo, z + 0.1], [X(b), top(b) + yo + h, z + 0.1], [X(a), top(a) + yo + h, z + 0.1]], [[X(a), top(a) + yo, z - d], [X(b), top(b) + yo, z - d], [X(b), top(b) + yo + h, z - d], [X(a), top(a) + yo + h, z - d]]);
+      gold(); for (let j = 0; j < 4; j++) bar(j * 2.9, (j + 1) * 2.9, 0, 0.3, 0.32);
+      for (let k = 0; k < 3; k++) { const len = [11.4, 8.4, 5.4][k], m = lod ? 1 : round(len / 0.6), h = 0.72; for (let j = 0; j < m; j++) { paint(mb, [[BLUE, OCHRE], [RED, OCHRE], [BLUE, WHITE]][k][j % 2]); bar(len * j / m, len * (j + 1) / m, -h * (k + 1), h, 0.24 - k * 0.05 + (j % 2) * 0.03); } } } }
+  // the two pylons over the great buttresses, the crest's way running through them
+  for (const s of [-1, 1]) { const c = s * flank, y0 = top - 0.2, H = 27.5, hx = (y) => 5.2 - (y - y0) * 0.07, za = (y) => -7 + (y - y0) * 0.08, zc = (y) => 4.6 - (y - y0) * 0.06, half = (y, z0, z1) => rect(c - hx(y), c + hx(y), y, z0, z1);
+    glyphs(24); solid(half(y0, za(y0), -0.4), half(H, za(H), -0.4), [0, 1]); wall(); solid(half(y0, 2.8, zc(y0)), half(H, 2.8, zc(H)), [0, 1]); solid(half(20.8, -0.45, 2.85), half(H, -0.45, 2.85), [1, 2, 4]);
+    trim(); for (const f of [-1, 1]) { const X = (y) => c + f * hx(y); solid(rect(X(20.8) - 0.22, X(20.8) + 0.22, 20.8, -1, 3.4), rect(X(21.5) - 0.22, X(21.5) + 0.22, 21.5, -1, 3.4), []); } // lintels over its doorways
+    const zm = (za(H) + zc(H)) / 2; { const a = hx(H) - 0.05, b = (zc(H) - za(H)) / 2 - 0.05; cornice(mb, c, zm, a, b, H, 2.1); trim(); mb.box(c - a - 0.79, H + 1.87, zm - b - 0.79, c + a + 0.79, H + 2.36, zm + b + 0.79, bv); }
+    if (!lod) { trim(); for (const f of [-1, 1]) for (const g of [za, zc]) mb.tube([[c + f * hx(y0), y0, g(y0), 0.24], [c + f * hx(H), H, g(H), 0.22]], 8, false); } }
+  // between them, over the gates, the gallery they are raised from: piers and a roof, a bronze drum and two chains to each leaf
+  const ga = -flank + 4.6, gb = flank - 4.6; for (let i = -3; i <= 2; i++) { const c = (i + 0.5) * pitch; for (const z of [-4.7, -0.9]) { wall(); block(c - 0.65, c + 0.65, top, 21, z - 0.6, z + 0.6, [0, 1]); trim(); mb.box(c - 0.85, 20.5, z - 0.8, c + 0.85, 21.05, z + 0.8, bv); } }
+  glyphs(12); block(ga, gb, 21, 22.3, -5.5, -0.1, []); { trim(); mb.box(ga, 22.28, -5.75, gb, 22.62, 0.15, bv); face([[ga, 22.6, -5.5], [gb, 22.6, -5.5], [gb, 23.3, -6], [ga, 23.3, -6]], [0, -0.5, -1]); face([[ga, 22.6, -0.1], [gb, 22.6, -0.1], [gb, 23.3, 0.4], [ga, 23.3, 0.4]], [0, -0.5, 1]); block(ga, gb, 23.3, 23.65, -6.1, 0.5, []); }
+  for (let i = -2; i <= 2; i++) { const c = i * pitch, sg = lod ? 8 : 14; bronze(); mb.tube([[c - 4.2, 19.2, -2.8, 0.16], [c + 4.2, 19.2, -2.8, 0.16]], 8, false); mb.tube([[c - 1.9, 19.2, -2.8, 0.5], [c + 1.9, 19.2, -2.8, 0.5]], sg); extrudeX(mb, Array.from({ length: sg }, (_, k) => [-2.8 + 0.95 * cos(k / sg * TAU), 19.2 + 0.95 * sin(k / sg * TAU)]), c + 1.95, c + 2.2); extrudeX(mb, Array.from({ length: sg }, (_, k) => [-2.8 + 0.95 * cos(k / sg * TAU), 19.2 + 0.95 * sin(k / sg * TAU)]), c - 2.2, c - 1.95);
+    for (const x of [-1.3, 1.3]) { mb.tube([[c + x, 19.2, -2.32, 0.09], [c + x, top - 0.2, -2.32, 0.09]], 6, false); mb.box(c + x - 0.45, top + 0.02, -2.6, c + x + 0.45, top + 0.14, -1.9, 0.02); } }
+  wall(); for (let i = -3; i <= 2; i++) { const c = (i + 0.5) * pitch; block(c - 0.4, c + 0.4, 18.7, 19.7, -4.2, -1.4, [2, 4]); } // the beams the drums turn in, pier to pier
+  // its ends: a pier either side of the way, gilt-capped; on the pyramids' side steps go down to their ground
+  for (const x of [x0, x1]) for (const z of [-3.75, 3.75]) { wall(); mb.box(x - 1.1, bed, z - 1.1, x + 1.1, 18.4, z + 1.1, bv, false); trim(); mb.box(x - 1.3, 18.38, z - 1.3, x + 1.3, 18.8, z + 1.3, bv); gold(); frustum(mb, x, z, 1.05, 1.05, 0.02, 0.02, 18.8, 20.2, false); }
+  unpaint(mb, M.STEP); { const n = 7; for (let i = 0; i < n; i++) { const y = top + 0.08 - (i + 1) * 0.31, x = x0 - i * 0.6; block(x - 0.6, x, -1, y, -2.6, 2.6, [0, 3]); } trim(); for (const z of [-2.95, 2.95]) solid([[x0 - 4.8, -1, z - 0.35], [x0, -1, z - 0.35], [x0, -1, z + 0.35], [x0 - 4.8, -1, z + 0.35]], [[x0 - 4.8, 14.5, z - 0.35], [x0, 16.9, z - 0.35], [x0, 16.9, z + 0.35], [x0 - 4.8, 14.5, z + 0.35]]); }
+  return mb.build();
+}
+// ======== the harbours' quays, stairs and boats ========
+// a quay swept along P ([x, z]; land on the left hand: (-dz, dx)), its deck at y, w wide, its foot at y0; wl: its waterline
+// (ea of M.QUAY). Corners mitred; ends closed
+function quayRun(mb, P, y, w, y0, wl) {
+  const S = [[[0, y0], [0, y - 0.35], M.QUAY], [[0, y - 0.35], [-0.18, y - 0.35], M.TRIM], [[-0.18, y - 0.35], [-0.18, y + 0.1], M.TRIM], [[-0.18, y + 0.1], [0.9, y + 0.1], M.TRIM], [[0.9, y + 0.1], [0.9, y], M.TRIM], [[0.9, y], [w - 0.5, y], M.PAVE], [[w - 0.5, y], [w - 0.5, y + 0.14], M.TRIM], [[w - 0.5, y + 0.14], [w, y + 0.14], M.TRIM], [[w, y + 0.14], [w, y - 5], M.TRIM]];
+  const D = P.slice(1).map((p, i) => { const l = hypot(p[0] - P[i][0], p[1] - P[i][1]); return [(p[0] - P[i][0]) / l, (p[1] - P[i][1]) / l]; });
+  const off = P.map((_, i) => { const a = D[max(i - 1, 0)], b = D[min(i, D.length - 1)], k = 1 + a[0] * b[0] + a[1] * b[1]; return [-(a[1] + b[1]) / k, (a[0] + b[0]) / k]; });
+  const at = (i, q) => [P[i][0] + off[i][0] * q[0], q[1], P[i][1] + off[i][1] * q[0]];
+  for (let i = 0; i < D.length; i++) { const [dx, dz] = D[i]; for (const [a, b, m] of S) { unpaint(mb, m); if (m === M.QUAY) mb.ea = wl;
+    const o = b[1] - a[1], r = b[0] - a[0], N = [dz * o, r, -dx * o], A = at(i, a), B = at(i + 1, a), C = at(i + 1, b), E = at(i, b); if (a[0] < b[0] || o) mb.quad(...[A, B, C, E].map((p) => mb.v(...p, ...(m === M.TRIM && !o && r < 0 ? [0, -1, 0] : N)))); else mb.quad(...[A, B, C, E].map((p) => mb.v(...p, 0, -1, 0))); } }
+  for (const [i, s] of [[0, -1], [P.length - 1, 1]]) { const d = D[i ? i - 1 : 0]; unpaint(mb, M.TRIM); for (const Q of [[[0, y0], [w, y0], [w, y], [0, y]], [[w - 0.5, y], [w, y], [w, y + 0.14], [w - 0.5, y + 0.14]], [[-0.18, y - 0.35], [0, y - 0.35], [0, y + 0.1], [-0.18, y + 0.1]], [[0, y], [0.9, y], [0.9, y + 0.1], [0, y + 0.1]]]) mb.poly(Q.map((q) => at(i, q)), [d[0] * s, 0, d[1] * s]); }
+}
+// steps from y down toward -z, W wide, n of them, h by t; solid to y0; a cheek wall either side
+function waterStair(mb, W, y, n, y0, h = 0.25, t = 0.42) {
+  unpaint(mb, M.STEP); for (let i = 0; i < n; i++) mb.box(-W / 2, y0, -(i + 1) * t, W / 2, y - (i + 1) * h, -i * t, 0, false);
+  unpaint(mb, M.TRIM); for (const s of [-1, 1]) { const a = s * (W / 2 + 0.45) - 0.45, b = a + 0.9, L = n * t; extrudeX(mb, [[0.3, y0], [0.3, y + 0.5], [-0.6, y + 0.5], [-L, y - n * h + 0.7], [-L - 0.9, y - n * h + 0.7], [-L - 0.9, y0]].reverse(), a, b); }
+}
+// a mooring post
+// a rod closed at both ends
+const rod = (mb, P, sides) => { const [a, b] = P, l = hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); mb.tube([[a[0] - (b[0] - a[0]) / l * 0.03, a[1] - (b[1] - a[1]) / l * 0.03, a[2] - (b[2] - a[2]) / l * 0.03, 0.002], ...P], sides); };
+function meshBollard(lod) { const mb = new MB(256); unpaint(mb, M.TRIM); mb.lathe([[0.42, -0.05], [0.42, 0.12], [0.27, 0.2], [0.24, 0.75], [0.4, 0.92], [0.4, 1.05], [0.2, 1.2], [0, 1.22]], { seg: lod ? 6 : 12 }); return mb.build(); }
+// a pier's end post, gilt-capped, as at the dam's ends
+const quayPost = (mb, x, y, z, bv) => { unpaint(mb); mb.box(x - 0.8, y - 1, z - 0.8, x + 0.8, y + 1.9, z + 0.8, bv); unpaint(mb, M.TRIM); mb.box(x - 0.95, y + 1.88, z - 0.95, x + 0.95, y + 2.2, z + 0.95, bv); unpaint(mb, M.GOLD); frustum(mb, x, z, 0.75, 0.75, 0.02, 0.02, y + 2.2, y + 3.2, false); };
+// the pyramids' side of the lake, from the dam to their harbour, round its channel and basin, and on up the shore
+// (relative to LQ); with the stairs down to the water: [x, z, unit vector toward the water, width]
+const LQ = [-1112, -1425];
+const lakeQuayPath = () => { const E = damWorks().bank(1), P = [], [cx0, cz0, , cz1] = damWorks().chan, [bx0, bz0, bx1, bz1] = damWorks().basin, on = (z) => { const i = E.findIndex((p) => p[1] < z), a = E[i - 1], b = E[i], t = (z - a[1]) / (b[1] - a[1]); return [mix(a[0], b[0], t), z, i]; };
+  P.push([E[0][0] + 1.4, E[0][1] + 2.4]); const s = on(cz1), n = on(cz0); for (let i = 0; i < s[2]; i++) if (E[i][1] > cz1 + 8) P.push(E[i]); P.push([s[0], cz1], [bx0, cz1], [bx0, bz1], [bx1, bz1], [bx1, bz0], [bx0, bz0], [bx0, cz0], [n[0], cz0]); for (let i = n[2]; i < 21; i++) if (i > n[2] || E[i][1] < cz0 - 8) P.push(E[i]); return P; };
+const LAKE_STAIRS = [[-1075, -1425, -1, 0, 22], [-1125.7, -1248, -0.898, 0.44, 12]];
+function meshLakeQuay(lod) {
+  const mb = new MB(1 << 14), P = lakeQuayPath().map((p) => [p[0] - LQ[0], p[1] - LQ[1]]); quayRun(mb, P, HARB.y, HARB.w, 4, 100);
+  for (const [x, z, dx, dz, W] of LAKE_STAIRS) { const s = new MB(1024); waterStair(s, W, HARB.y, 12, 5); mb.add(s.build(), x - LQ[0], 0, z - LQ[1], atan2(-dx, -dz)); }
+  return mb.build();
+}
+// the river harbour, in the dam's own frame (x along it, z upstream): a quay on the pyramids' side, two piers, steps to the
+// water between them, and the great stair up to the pyramids' ground
+const RQ = { x: -41, z0: -166, z1: -23.7, piers: [-58, -122], mid: -90, W: 14, x1: -76, x2: -90 };
+function meshRiverQuay(lod) {
+  const mb = new MB(1 << 14), bv = lod ? 0 : 0.05, y = HARB.ry, Y = HARB.y, xb = RQ.x - HARB.rw; quayRun(mb, [[RQ.x, RQ.z0], [RQ.x, RQ.z1]], y, HARB.rw, -7, 255);
+  for (const z of RQ.piers) { const x0 = RQ.x - 0.5, x1 = RQ.x + 20, h = 2.3; const hull = (o, a, b, m, top) => { const Q = [[x0, z - h - o], [x1, z - h - o], [x1 + 2.4 + o, z], [x1, z + h + o], [x0, z + h + o]]; unpaint(mb, m); if (m === M.QUAY) mb.ea = 255;
+      Q.forEach((q, i) => { const r = Q[(i + 1) % 5]; if (i === 4) return; mb.quad(...[[q, a], [r, a], [r, b], [q, b]].map(([p, v]) => mb.v(p[0], v, p[1], r[1] - q[1], 0, q[0] - r[0]))); }); if (top) mb.poly(Q.map((q) => [q[0], b, q[1]]), [0, 1, 0]); if (o) mb.poly(Q.map((q) => [q[0], a, q[1]]), [0, -1, 0]); };
+    hull(0, -7, y - 0.35, M.QUAY); hull(0.18, y - 0.35, y + 0.04, M.TRIM, true); unpaint(mb, M.PAVE); mb.box(x0, y, z - h + 0.7, x1 - 0.3, y + 0.09, z + h - 0.7, 0, false); quayPost(mb, x1 + 0.4, y, z, bv); }
+  { const s = new MB(1024); waterStair(s, 18, y, 14, -7); mb.add(s.build(), RQ.x, 0, RQ.mid, -PI / 2); }
+  // the great stair: two flights and a landing between cheek walls, posts at its foot, landing and head
+  { const n = 23, h = (Y - y) / (2 * n), t = (xb - RQ.x1 - 5) / (2 * n), W = RQ.W / 2, z0 = RQ.mid - W, z1 = RQ.mid + W, foot = -1; let x = xb, v = y; unpaint(mb, M.STEP);
+    for (let k = 0; k < 2; k++) { for (let i = 0; i < n; i++) { v += h; mb.box(x - t, foot, z0, x, v, z1, 0, false); x -= t; } if (!k) { unpaint(mb, M.PAVE); mb.box(x - 5, foot, z0, x, v + 0.01, z1, 0, false); x -= 5; unpaint(mb, M.STEP); } }
+    unpaint(mb, M.PAVE); mb.box(RQ.x2, 8, z0 - 3, RQ.x1, Y, z1 + 3, bv, false); unpaint(mb, M.TRIM); mb.box(RQ.x2 - 0.2, 8, z0 - 3.5, RQ.x1 + 0.5, Y + 0.12, z0 - 2.9, bv, false); mb.box(RQ.x2 - 0.2, 8, z1 + 2.9, RQ.x1 + 0.5, Y + 0.12, z1 + 3.5, bv, false);
+    const xm = xb - n * t, ym = y + n * h; for (const s of [-1, 1]) { const a = RQ.mid + s * (W + 0.6) - 0.6, C = [[xb + 0.4, foot], [xb + 0.4, y + 1], [xb, y + 1], [xm, ym + 1], [xm - 5, ym + 1], [RQ.x1, Y + 1], [RQ.x1 - 0.4, Y + 1], [RQ.x1 - 0.4, foot]];
+      for (let i = 1; i < 6; i++) { const [p, q] = [C[i], C[i + 1]], R = [[p[0], foot], p, q, [q[0], foot]]; if (p[0] - q[0] < 0.01) continue; unpaint(mb); for (const zz of [a, a + 1.2]) mb.poly(R.map((c) => [c[0], c[1], zz]), [0, 0, zz === a ? -1 : 1]); unpaint(mb, M.TRIM); const dx = p[0] - q[0], dy = q[1] - p[1], N = [dy, dx, 0], up = 0.22;
+        mb.quad(...[[p[0], p[1] + up, a - 0.12], [q[0], q[1] + up, a - 0.12], [q[0], q[1] + up, a + 1.32], [p[0], p[1] + up, a + 1.32]].map((c) => mb.v(...c, ...N))); for (const [zz, o] of [[a - 0.12, -1], [a + 1.32, 1]]) mb.poly([[p[0], p[1], zz], [q[0], q[1], zz], [q[0], q[1] + up, zz], [p[0], p[1] + up, zz]], [0, 0, o]); mb.poly([[p[0], p[1], a - 0.12], [q[0], q[1], a - 0.12], [q[0], q[1], a + 1.32], [p[0], p[1], a + 1.32]], [-dy, -dx, 0]); }
+      for (const [px, py] of [[xb + 0.5, y], [xm - 2.5, ym], [RQ.x1 - 0.4, Y]]) quayPost(mb, px, py, a + 0.6, bv); } }
+  return mb.build();
+}
+// limestone blocks for the pyramids, waiting on the quay on their timbers
+function meshBlocks(lod) { const mb = new MB(512); for (const [x, y, z, a] of [[-1.7, 0.25, 0, 0], [0.75, 0.25, 0.1, 0.03], [-0.5, 1.5, 0.05, -0.05], [3.6, 0.25, -0.3, 0.12]]) { mb.fr = [x, y, z, cos(a), sin(a), 1]; unpaint(mb); mb.ea = WEATHERED; mb.box(-1.1, 0, -0.85, 1.1, 1.22, 0.85, lod ? 0 : 0.07); } mb.fr = null; paint2(mb, TIMBER); for (const z of [-0.6, 0.6]) mb.box(-3.2, 0, z - 0.13, 5.1, 0.25, z + 0.13, 0); return mb.build(); }
+// a hull along x (bow +x), riding at y = 0: L half long, b half beam, its sheer y(t) and keel k(t) for t = -1..1; bands of
+// paint [from, to, painter] down its side, u = 0 the gunwale to 1 the keel; a deck at yd
+function hull(mb, lod, { L, b, full, sheer, keel, yd, bands, deck }) {
+  const n = lod ? 14 : 36, iw = max(0.22, b * 0.08), hb = (t) => b * max(0.03, 1 - abs(t) ** full) ** 0.75, at = (t, u, s, k = 1) => { const q = u * PI / 2; return [L * t, mix(sheer(t), keel(t), sin(q) ** 1.15), s * hb(t) * k * max(0.0, cos(q)) ** 0.62]; };
+  const nor = (t, u, s) => { const e = 0.012, a = at(max(-1, t - e), u, s), c = at(min(1, t + e), u, s), p = at(t, max(0, u - e), s), q = at(t, min(1, u + e), s), v = vcross([c[0] - a[0], c[1] - a[1], c[2] - a[2]], [q[0] - p[0], q[1] - p[1], q[2] - p[2]]), w = vnorm(v); return w.map((x) => -s * x); };
+  for (const s of [-1, 1]) for (const [u0, u1, ink] of bands) { ink(); const m = max(1, round((u1 - u0) * (lod ? 4 : 9))); for (let j = 0; j < m; j++) { const ua = mix(u0, u1, j / m), ub = mix(u0, u1, (j + 1) / m); let A = null; for (let i = 0; i <= n; i++) { const t = i / n * 2 - 1, V = [ua, ub].map((u) => mb.v(...at(t, u, s), ...nor(t, u, s), u > 0.6 ? 0.7 : 1)); if (A) mb.quad(A[0], V[0], V[1], A[1]); A = V; } } }
+  for (const t of [-1, 1]) { bands[0][2](); mb.quad(...[[0.06, -1], [0.06, 1], [-0.02, 1], [-0.02, -1]].map(([o, s]) => mb.v(L * t, sheer(t) + o, s * hb(t), t, 0, 0))); }
+  for (const t of [-1, 1]) for (const [u0, u1, ink] of bands) { ink(); const m = max(1, round((u1 - u0) * (lod ? 4 : 9))); for (let j = 0; j < m; j++) { const a = mix(u0, u1, j / m), b = mix(u0, u1, (j + 1) / m); mb.quad(...[[a, -1], [a, 1], [b, 1], [b, -1]].map(([u, s]) => mb.v(...at(t, u, s), t, 0, 0))); } } // the stem and the stern
+  // gunwale, the bulwark's inner side, the deck
+  const z = (t, w) => max(0, hb(t) - w), zd = (t, y) => { const q = clamp((sheer(t) - y) / (sheer(t) - keel(t)), 0, 1) ** (1 / 1.15); return max(0, min(z(t, iw), hb(t) * sqrt(1 - q * q) ** 0.62 - (lod ? 0.3 : 0.1))); }; /* (the deck keeps inside the narrowing sides) */ for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const t = i / n * 2 - 1, v = (i + 1) / n * 2 - 1, Y = (q) => sheer(q) + 0.06, d = (q) => min(max(yd, keel(q) + 0.12), sheer(q) - 0.05);
+    bands[0][2](); mb.quad(...[[t, 0], [v, 0], [v, iw], [t, iw]].map(([q, w]) => mb.v(L * q, Y(q), s * z(q, w), 0, 1, 0))); mb.quad(...[[t, 0], [v, 0]].map(([q]) => mb.v(L * q, Y(q), s * z(q, 0), 0, 0, s)), ...[v, t].map((q) => mb.v(L * q, sheer(q) - 0.02, s * z(q, 0), 0, 0, s)));
+    deck(); mb.quad(...[[t, Y(t)], [v, Y(v)], [v, d(v)], [t, d(t)]].map(([q, y], k) => mb.v(L * q, y, s * (k < 2 ? z(q, iw) : zd(q, y)), 0, 0, -s))); }
+  for (let i = 0; i < n; i++) { const t = i / n * 2 - 1, v = (i + 1) / n * 2 - 1, d = (q) => min(max(yd, keel(q) + 0.12), sheer(q) - 0.05); deck(); mb.quad(...[[t, -1], [v, -1], [v, 1], [t, 1]].map(([q, s]) => mb.v(L * q, d(q), s * zd(q, d(q)), 0, 1, 0, 0.85))); }
+}
+// the solar barque, after the one buried by the great pyramid: 26 m of cedar, its ends rising as papyrus stems, a cabin
+// amidships under a canopy, oars along its sides and two to steer by
+function meshBarque(lod) {
+  const mb = new MB(1 << 13), cedar = () => paint2(mb, CEDAR), dark = () => paint2(mb, TIMBER), gold = () => unpaint(mb, M.GOLD), sg = lod ? 5 : 10, L = 11.5, sheer = (t) => 1.05 + 2.3 * abs(t) ** 3.2, keel = (t) => -0.75 + 3.5 * abs(t) ** 4;
+  hull(mb, lod, { L, b: 2.35, full: 2.6, sheer, keel, yd: 0.95, deck: () => paint2(mb, REED), bands: [[0, 0.14, () => paint(mb, BLUE)], [0.14, 0.24, () => paint(mb, OCHRE)], [0.24, 1, cedar]] });
+  // stem and stern: bundled papyrus, bound with gilt rings, an open umbel at the head
+  for (const [s, C] of [[1, [[10.6, 2.35, 0.42], [11.9, 3.3, 0.4], [12.9, 4.6, 0.33], [13.3, 6.1, 0.28]]], [-1, [[10.6, 2.35, 0.42], [12.0, 3.4, 0.4], [12.8, 4.9, 0.33], [12.6, 6.4, 0.28], [11.7, 7.3, 0.25]]]]) {
+    cedar(); mb.tube((lod ? C : curveOf(C, 4)).map(([x, y, r]) => [x * s, y, 0, r]), sg + 2, false); gold(); for (let i = 1; i < C.length - 1; i++) { const [x, y, r] = C[i], [q, w] = C[i + 1], l = hypot(q - x, w - y); rod(mb, [[x * s, y, 0, r + 0.06], [(x + (q - x) / l * 0.3) * s, y + (w - y) / l * 0.3, 0, r + 0.05]], sg + 2); }
+    const e = C[C.length - 1], p = C[C.length - 2], d = vnorm([(e[0] - p[0]) * s, e[1] - p[1], 0]), o = (k, r) => [e[0] * s + d[0] * k, e[1] + d[1] * k, 0, r]; paint(mb, GREEN_PIG); mb.tube([o(-0.05, 0.27), o(0.35, 0.36), o(0.75, 0.62)], sg + 2, false); gold(); rod(mb, [o(0.72, 0.64), o(0.84, 0.64)], sg + 2); }
+  // the cabin: cedar walls between painted posts, a cavetto and a shallow vaulted roof
+  const y = 0.95, x0 = -4.6, x1 = 1.2, w = 1.35, h = 2.1; cedar(); mb.box(x0, y - 0.1, -w, x1, y + h, w, 0, false); for (let i = 0; i <= 5; i++) { const x = mix(x0, x1, i / 5); paint(mb, i % 2 ? OCHRE : RED); for (const s of [-1, 1]) mb.box(x - 0.1, y - 0.05, s * w - 0.07, x + 0.1, y + h, s * w + 0.07, 0, false); }
+  dark(); mb.box(x1 - 0.02, y, -0.5, x1 + 0.05, y + 1.7, 0.5, 0, false); { const a = { }; unpaint(mb, M.GOLD); mb.box(x0 - 0.12, y + h - 0.02, -w - 0.14, x1 + 0.12, y + h + 0.1, w + 0.14, 0); paint(mb, BLUE); mb.box(x0 - 0.2, y + h + 0.1, -w - 0.22, x1 + 0.2, y + h + 0.3, w + 0.22, 0);
+    const R = [], m = lod ? 4 : 8; for (let i = 0; i <= m; i++) { const t = i / m * PI; R.push([(w + 0.15) * cos(t), y + h + 0.29 + 0.45 * sin(t)]); } paint(mb, WHITE); extrudeX(mb, R, x0 - 0.1, x1 + 0.1); }
+  // the canopy before it, and the steersman's: slim posts with lotus heads, a cloth
+  for (const [a, b, c, t] of [[1.9, 5.8, 1.25, MADDER], [-8.0, -5.6, 1.0, MADDER]]) { for (const x of [a, b]) for (const s of [-1, 1]) { cedar(); mb.tube([[x, y, s * c, 0.07], [x, y + 2.2, s * c, 0.06]], lod ? 4 : 6, false); if (!lod) { gold(); rod(mb, [[x, y + 2.0, s * c, 0.08], [x, y + 2.25, s * c, 0.16]], 6); } }
+    paint2(mb, t); mb.box(a - 0.35, y + 2.22, -c - 0.35, b + 0.35, y + 2.32, c + 0.35, 0); paint(mb, WHITE); for (const s of [-1, 1]) mb.box(a - 0.36, y + 2.02, s * (c + 0.33) - 0.03, b + 0.36, y + 2.24, s * (c + 0.33) + 0.03, 0); }
+  // oars, shipped along the rail with their blades clear of the water; the two great ones at the stern
+  for (const s of [-1, 1]) { if (!lod) for (let i = 0; i < 5; i++) { const x = -3.4 + i * 1.75; dark(); rod(mb, [[x + 0.5, 1.75, s * 1.6, 0.045], [x - 1.2, 0.55, s * 3.6, 0.045]], 5); paint(mb, OCHRE); rod(mb, [[x - 1.2, 0.55, s * 3.6, 0.05], [x - 1.45, 0.38, s * 3.9, 0.17], [x - 2.0, 0.0, s * 4.55, 0.13]], 4); }
+    dark(); rod(mb, [[-6.6, 3.5, s * 0.9, 0.07], [-9.6, 0.5, s * 1.75, 0.08]], 6); paint(mb, BLUE); rod(mb, [[-9.6, 0.5, s * 1.75, 0.09], [-10.1, 0.0, s * 1.9, 0.3], [-11, -0.9, s * 2.15, 0.2]], 5); dark(); mb.tube([[-7.9, 0.9, s * 1.35, 0.08], [-7.9, 2.35, s * 1.35, 0.07]], 5); }
+  return mb.build();
+}
+// a cargo barge: broad and blunt, limestone blocks lashed on its deck, a mast stepped forward with its sail furled
+function meshBarge(lod) {
+  const mb = new MB(1 << 13), cedar = () => paint2(mb, CEDAR), dark = () => paint2(mb, TIMBER), sg = lod ? 4 : 8;
+  hull(mb, lod, { L: 10.5, b: 3.3, full: 5, sheer: (t) => 1.15 + 1.0 * abs(t) ** 4, keel: (t) => -0.9 + 1.9 * abs(t) ** 5, yd: 0.85, deck: dark, bands: [[0, 0.16, dark], [0.16, 1, cedar]] });
+  dark(); for (const s of [-1, 1]) mb.box(s * 10.3 - 0.35, 1.6, -0.9, s * 10.3 + 0.35, 2.35, 0.9, lod ? 0 : 0.05);
+  for (const x of [-4.8, -1.9, 1]) dark(), mb.box(x - 0.14, 0.84, -2.4, x + 0.14, 1.06, 2.4, 0);
+  for (const [x, z, y, a] of [[-4.0, -1.05, 1.05, 0], [-4.0, 1.0, 1.05, 0.02], [-1.3, -1.0, 1.05, -0.02], [-1.3, 1.05, 1.05, 0], [-2.7, 0.02, 2.28, 0.03]]) { mb.fr = [x, y, z, cos(a), sin(a), 1]; unpaint(mb); mb.ea = WEATHERED; mb.box(-1.15, 0, -0.9, 1.15, 1.22, 0.9, lod ? 0 : 0.07); } mb.fr = null;
+  if (!lod) { paint2(mb, REED); for (const x of [-4.6, -3.4, -1.9, -0.7]) { const P = x < -3.6 || x > -1 ? [[x, 0.9, -2.7], [x, 2.32, -1.9], [x, 2.32, 1.9], [x, 0.9, 2.7]] : [[x, 0.9, -2.7], [x, 2.36, -1.9], [x, 3.54, -0.9], [x, 3.54, 0.9], [x, 2.36, 1.9], [x, 0.9, 2.7]]; rod(mb, P.map((p) => [...p, 0.05]), 4); } }
+  cedar(); mb.tube([[4.2, 0.6, 0, 0.2], [4.2, 10.5, 0, 0.12]], sg); rod(mb, [[3.95, 4.2, -4.6, 0.07], [3.95, 4.35, 0, 0.12], [3.95, 4.2, 4.6, 0.07]], sg); paint(mb, WHITE); { const P = [], n = lod ? 5 : 13; for (let i = 0; i < n; i++) { const t = i / (n - 1) * 2 - 1; P.push([3.85, 4.62 - 0.12 * t * t, t * 4.2, 0.13 + 0.15 * (1 - t * t) + (i % 2 ? 0.05 : 0)]); } rod(mb, P, sg); }
+  if (!lod) { paint2(mb, REED); for (const [a, b] of [[[4.2, 10.2, 0], [10.2, 2.0, 0]], [[4.2, 10.2, 0], [-9.8, 2.1, 0]], [[4.2, 8.6, 0], [2.6, 1.2, 3.1]], [[4.2, 8.6, 0], [2.6, 1.2, -3.1]]]) mb.tube([[...a, 0.035], [...b, 0.035]], 3); }
+  dark(); rod(mb, [[-6.4, 2.9, 0.7, 0.08], [-9.4, 1.0, 1.4, 0.09]], 5); cedar(); rod(mb, [[-9.4, 1.0, 1.4, 0.1], [-10.2, 0.4, 1.6, 0.34], [-11.2, -0.5, 1.85, 0.2]], 5); dark(); for (const s of [-1, 1]) mb.tube([[-8.2, 0.8, s * 1.3, 0.09], [-8.2, 2.3, s * 1.3, 0.09]], 5); rod(mb, [[-8.2, 2.2, -1.6, 0.08], [-8.2, 2.2, 1.6, 0.08]], 5);
+  return mb.build();
+}
+// a fishing boat: a small open hull, its lateen sail furled along the raked yard
+function meshSkiff(lod) {
+  const mb = new MB(1 << 12), cedar = () => paint2(mb, CEDAR), dark = () => paint2(mb, TIMBER), sg = lod ? 4 : 7;
+  hull(mb, lod, { L: 4.6, b: 1.15, full: 2.4, sheer: (t) => 0.62 + 0.75 * abs(t) ** 2.6, keel: (t) => -0.4 + 1.3 * abs(t) ** 4, yd: 0.28, deck: () => paint2(mb, REED), bands: [[0, 0.2, () => paint2(mb, TURQ)], [0.2, 1, cedar]] });
+  dark(); for (const x of [-2.2, -0.6, 1.6]) mb.box(x - 0.14, 0.42, -0.92, x + 0.14, 0.5, 0.92, 0);
+  cedar(); mb.tube([[0.9, 0.2, 0, 0.09], [1.15, 5.2, 0, 0.06]], sg); rod(mb, [[-2.7, 1.9, 0.16, 0.05], [0.9, 4.6, 0.16, 0.065], [3.6, 7.0, 0.16, 0.035]], sg);
+  paint(mb, WHITE); { const P = [], n = lod ? 5 : 12; for (let i = 0; i < n; i++) { const t = i / (n - 1); P.push([mix(-2.4, 3.0, t), mix(1.98, 6.3, t), 0.16, 0.07 + 0.13 * sin(PI * t ** 0.8) + (i % 2 ? 0.03 : 0)]); } rod(mb, P, sg); }
+  if (!lod) { paint2(mb, REED); mb.tube([[1.15, 5.1, 0, 0.025], [4.4, 1.3, 0, 0.025]], 3); mb.tube([[1.15, 5.1, 0, 0.025], [-4.3, 1.2, 0, 0.025]], 3); }
+  dark(); rod(mb, [[-3.4, 1.35, 0.3, 0.045], [-4.6, 0.35, 0.75, 0.05]], 5); cedar(); rod(mb, [[-4.6, 0.35, 0.75, 0.06], [-5.0, 0.0, 0.9, 0.17], [-5.4, -0.35, 1.05, 0.1]], 5);
+  return mb.build();
+}
+const GREEN_PIG = 5;
+// where the boats lie: the river harbour's in the dam's frame [mesh, x, z, yaw]; the lake's in the world's
+const RIVER_BOATS = [['barge', -30, -52.0, 0], ['barge', -31, -128.6, 0], ['skiff', -32, -118.0, PI], ['skiff', -31, -62.0, 0], ['skiff', -39.0, -146, PI / 2]], LAKE_BOATS = [['barque', -1112, -1470, 0], ['barge', -1112, -1379.2, PI], ['skiff', -1076.9, -1398, PI / 2], ['skiff', -1181, -1438.2, 0]];
+const boatMesh = (k, lod) => (k === 'barque' ? meshBarque(lod) : k === 'barge' ? meshBarge(lod) : meshSkiff(lod));

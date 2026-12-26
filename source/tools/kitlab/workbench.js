@@ -79,3 +79,33 @@ const ARCHIVED = ['BldgLgPyramidConstruction_A', 'BldgLgObelisk_A', 'BldgMdTexti
 
 // the kit's measured colours (material PLASTER, eb = KITC, ea = index): none until a model that uses them is in the scene
 const KITC = 240, KIT_PAL = [];
+
+// the stone dam of the pyramids' lake (meshDam, src/meshes.js)
+// in its valley: the land as in the scene, and the two waters
+function kitDamValley(lod) {
+  const mb = new MB(1 << 16); mb.add(meshDam(lod)); mb.mat = M.GROUND; mb.ea = mb.eb = 0;
+  const at = (x, z) => { const a = -10 - x, n = z; return [DAM.x + DAM.tx * a - 0.51 * n, DAM.z + DAM.tz * a - 0.86 * n]; }, g = 5, nx = 60, nz = 42, X = (i) => (i - nx / 2) * g, Z = (j) => -100 + j * g, H = [];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) H.push(terrainH(...at(X(i), Z(j))));
+  const h = (i, j) => H[clamp(j, 0, nz) * (nx + 1) + clamp(i, 0, nx)], V = [];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const n = vnorm([h(i - 1, j) - h(i + 1, j), 2 * g, h(i, j - 1) - h(i, j + 1)]); V.push(mb.v(X(i), h(i, j), Z(j), ...n)); }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; mb.quad(V[a], V[a + 1], V[a + nx + 2], V[a + nx + 1]); }
+  mb.mat = M.SEA; mb.poly([[-150, 0.05, -100], [150, 0.05, -100], [150, 0.05, -5], [-150, 0.05, -5]], [0, 1, 0], 1); mb.poly([[-150, DAM.y, 2], [150, DAM.y, 2], [150, DAM.y, 110], [-150, DAM.y, 110]], [0, 1, 0], 1);
+  return mb.build();
+}
+MODELS.splice(1, 0, { id: 'dam', name: 'Represa de pedra', kit: '', group: 'complex', parent: 'complex', loose: true, build: meshDam }, { id: 'damvalley', name: 'Represa no vale (com a água)', kit: '', group: 'complex', parent: 'complex', loose: true, build: kitDamValley });
+
+// ======== the harbours of the pyramids' waterworks, in their land (src/meshes.js) ========
+// a patch of the scene's land round a place, with the waters over it: at(u, v) gives the world's x, z
+function kitLand(mb, at, u0, u1, v0, v1, g) { const nu = round((u1 - u0) / g), nv = round((v1 - v0) / g), H = []; mb.mat = M.GROUND; mb.ea = mb.eb = 0; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) H.push(terrainH(...at(u0 + i * g, v0 + j * g))); const h = (i, j) => H[clamp(j, 0, nv) * (nu + 1) + clamp(i, 0, nu)], V = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) V.push(mb.v(u0 + i * g, h(i, j), v0 + j * g, ...vnorm([h(i - 1, j) - h(i + 1, j), 2 * g, h(i, j - 1) - h(i, j + 1)]))); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; mb.quad(V[a], V[a + 1], V[a + nu + 2], V[a + nu + 1]); } }
+function kitRiverPort(lod) {
+  const mb = new MB(1 << 17), at = (x, z) => { const a = -10 - x; return [DAM.x + DAM.tx * a - 0.51 * z, DAM.z + DAM.tz * a - 0.86 * z]; }; mb.add(meshDam(lod)); mb.add(meshRiverQuay(lod)); kitLand(mb, at, -150, 130, -200, 90, 9);
+  for (const [k, x, z, a] of RIVER_BOATS) mb.add(boatMesh(k, lod), x, 0, z, a); const bl = meshBlocks(lod), bo = meshBollard(lod); for (const [x, z, a] of [[-47.5, -44, 0.1], [-48, -107, PI / 2], [-47, -140, -0.2]]) mb.add(bl, x, HARB.ry, z, a); for (let z = -160; z < -34; z += 9) if (abs(z - RQ.mid) > 12 && RQ.piers.every((p) => abs(p - z) > 4)) mb.add(bo, RQ.x - 0.6, HARB.ry + 0.1, z);
+  mb.mat = M.SEA; mb.ea = mb.eb = 0; mb.poly([[-150, 0.05, -200], [130, 0.05, -200], [130, 0.05, -5], [-150, 0.05, -5]], [0, 1, 0], 1); mb.poly([[-72, DAM.y, 3], [60, DAM.y, 3], [60, DAM.y, 90], [-72, DAM.y, 90]], [0, 1, 0], 1); return mb.build();
+}
+function kitLakePort(lod) {
+  const mb = new MB(1 << 17), Y = 6; const q = new MB(1 << 16); q.add(meshLakeQuay(lod)); kitLand(q, (x, z) => [x + LQ[0], z + LQ[1]], -230, 120, -130, 150, 9);
+  for (const [k, x, z, a] of LAKE_BOATS) q.add(boatMesh(k, lod), x - LQ[0], DAM.y, z - LQ[1], a); q.mat = M.SEA; q.ea = q.eb = 0; q.poly([[-230, 12.03, -130], [44, 12.03, -130], [44, 12.03, 150], [-230, 12.03, 150]], [0, 1, 0], 1); mb.add(q.build(), 0, -Y, 0); return mb.build();
+}
+MODELS.splice(3, 0, { id: 'riverport', name: 'Porto do rio', build: kitRiverPort }, { id: 'lakeport', name: 'Porto das pirâmides', build: kitLakePort }, { id: 'barque', name: 'Barca solar', build: (l) => { const mb = new MB(1 << 14); mb.add(meshBarque(l), 0, 1, 0); return mb.build(); } }, { id: 'skiff', name: 'Bote de pesca', build: (l) => { const mb = new MB(1 << 13); mb.add(meshSkiff(l), 0, 0.5, 0); return mb.build(); } }, { id: 'barge', name: 'Barcaça de blocos', build: (l) => { const mb = new MB(1 << 14); mb.add(meshBarge(l), 0, 1, 0); return mb.build(); } });
+for (const m of MODELS) if (['riverport', 'lakeport', 'barque', 'barge', 'skiff'].includes(m.id)) Object.assign(m, { kit: '', group: 'complex', parent: 'complex', loose: true });

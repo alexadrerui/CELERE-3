@@ -12,7 +12,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
   const onWalk = (x, z, m) => { if (inWalk(x, z, m)) return true; const e = hypot(x, z) - RB.out(atan2(z, x)); return e > -1 && e < QWALK.b + m; }; // the outer quay's walk (and coping)
   let mute = false; // nothing is planted while set
   let onMoved = () => false;
-  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute) return; if (loose.has(ty) && inDam(x, z)) { const w = damAt(x, z); const c = damWorks().cave, s = (x - c.x) * c.tx + (z - c.z) * c.tz; if (min(w.d, w.p) < 18 || w.f < RIV_SHELF || (s > -5 && s < 50 && abs((z - c.z) * c.tx - (x - c.x) * c.tz) < 25)) return; } if (loose.has(ty) && (y < 16 || (z < 420 && (x > -46 || z < -290) && y - gH(x, z) < 2))) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
+  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute) return; if (loose.has(ty) && inDam(x, z)) { const w = damAt(x, z); const c = damWorks().cave, s = (x - c.x) * c.tx + (z - c.z) * c.tz; if (min(w.d, w.p) < 18 || onDam(x, z) || w.f < RIV_SHELF || (s > -5 && s < 50 && abs((z - c.z) * c.tx - (x - c.x) * c.tz) < 25)) return; } if (loose.has(ty) && (y < 16 || (z < 420 && (x > -46 || z < -290) && y - gH(x, z) < 2))) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
   // plant types
   // leaf tints are square roots (the shader squares them); alpha seeds the flower colour
   // olive: tamarisk, plane: sycamore fig, pine: umbrella acacia, bloom: flowering acacia, cypress: date palm
@@ -356,7 +356,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
   // green along the pyramids' lake (the desert's side) and the stream that feeds it: palms in clumps, bushes, stones
   { const keep = rng; rng = RNG(4711);
     for (let gx = -1740; gx < -580; gx += 11) for (let gz = -2040; gz < -1040; gz += 11) {
-      const x = gx + rr(0, 11), z = gz + rr(0, 11), q = rng(), w = damAt(x, z), near = max(sstep(58, 22, w.d) * (1 - w.e), sstep(46, 18, w.f)); if (min(w.d, w.p) < 18 || w.f < RIV_SHELF + 2 || q > near * 0.75) continue;
+      const x = gx + rr(0, 11), z = gz + rr(0, 11), q = rng(), w = damAt(x, z), near = max(sstep(58, 22, w.d) * (1 - w.e), sstep(46, 18, w.f)); if (min(w.d, w.p) < 18 || onDam(x, z) || w.f < RIV_SHELF + 2 || q > near * 0.75) continue;
       const h = gH(x, z), grove = fbm(x / 52 + 2, z / 52 + 6, 2) + near * 0.1; if (abs(gH(x + 4, z) - h) + abs(gH(x, z + 4) - h) > 4.5) continue;
       if (grove > 0.52 && q < near * 0.42) tree('cypress', x, h, z, rr(0.8, 1.25), undefined, 0.6);
       else if (q < near * 0.6) shrub((rng() * 5) | 0, x, h, z, rr(0.8, 1.4));
@@ -550,13 +550,25 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
   };
   { const P = []; for (let z = RIV_MOUTH.z + 4; z > RV.zh + 34; z -= 3) P.push([riverX(z), z, riverLevel(z) - (z > RIV_MOUTH.z - 2 ? 0.012 : 0)]); ribbon(rv, P); }
   put(type([rv.build()], K.WATER), 0, 0, 0);
-  // the pyramids' lake, its harbour, and the stream that feeds it, the same way; each runs in under its banks
-  { const W = damWorks(), m = new MB(2048), g = LV > 1 ? 22 : 9, y = DAM.y, a = W.bank(1, g), b = W.bank(-1, g); m.mat = 0; m.ea = 0;
+  // the pyramids' lake, its harbour, and the stream that feeds it, the same way; each runs in under its banks (q: under the quays)
+  { const W = damWorks(), m = new MB(2048), g = LV > 1 ? 22 : 9, y = DAM.y, q = 4, a = W.bank(1, q), b = W.bank(-1, g); m.mat = 0; m.ea = 0; for (const p of [a[0], b[0]]) { p[0] += 1.4; p[1] += 2.3; } // (on into the dam's wall)
     const V = (p, Y = y) => m.v(p[0], Y, p[1], 0, 1, 0); let pa = V(a[0]), pb = V(b[0]);
     for (let i = 1; i < a.length; i++) { const A = V(a[i]), B = V(b[i]); m.quad(pa, A, B, pb); pa = A; pb = B; }
-    for (const [x0, z0, x1, z1] of [W.chan, W.basin]) m.quad(V([x0 - g, z0 - g]), V([x0 - g, z1 + g]), V([x1 + g, z1 + g]), V([x1 + g, z0 - g]));
+    for (const [x0, z0, x1, z1] of [W.chan, W.basin]) m.quad(V([x0 - q, z0 - q]), V([x0 - q, z1 + q]), V([x1 + q, z1 + q]), V([x1 + q, z0 - q]));
     ribbon(m, W.feed.slice(0, -1).map((p, i) => [p[0], p[1], p[3] - (i < 20 ? 0.012 : 0)]));
     put(type([m.build()], K.WATER), 0, 0, 0);
+    // the dam
+    { const L = [meshDam(0), meshDam(1)], x = DAM.x - 10 * DAM.tx, z = DAM.z - 10 * DAM.tz, a = atan2(-0.51, -0.86); put(type(L, K.SOLID, 420, 1e9, 1e9), x, 0, z, 1, qYaw(a)); hard.dam = [[L[1], x, 0, z, a]];
+      // the quays either side of it, with blocks, mooring posts and boats; the river harbour is laid out in the dam's frame
+      const at = (u, v) => [x + u * cos(a) + v * sin(a), z - u * sin(a) + v * cos(a)], solid = (l, X, Y, Z, yaw, tint, d = 300, dmax = 1e9) => { if (!l.ty) l.ty = type(l, K.SOLID, d, 1e9, dmax); put(l.ty, X, Y, Z, 1, qYaw(yaw), tint); hard.dam.push([l[1], X, Y, Z, yaw]); }, two = (f) => [f(0), f(1)];
+      solid(two(meshRiverQuay), x, 0, z, a); solid(two(meshLakeQuay), LQ[0], 0, LQ[1], 0);
+      const bl = two(meshBlocks), tp = type(two(meshBollard), K.SOLID, 70, 1e9, 900), post = (X, Z, Y) => put(tp, X, Y + 0.1, Z);
+      for (const [u, v, b] of [[-47.5, -44, 0.1], [-48, -107, PI / 2], [-47, -140, -0.2]]) solid(bl, at(u, v)[0], HARB.ry, at(u, v)[1], a + b, undefined, 120);
+      solid(bl, -1104, HARB.y, -1370.5, 0, undefined, 120);
+      for (let v = -160; v < -34; v += 9) if (abs(v - RQ.mid) > 12 && RQ.piers.every((p) => abs(p - v) > 4)) post(...at(RQ.x - 0.6, v), HARB.ry);
+      { const P = lakeQuayPath(); for (let i = 0; i + 1 < P.length; i++) { const [p, q] = [P[i], P[i + 1]], l = hypot(q[0] - p[0], q[1] - p[1]), n = floor(l / 13), dx = (q[0] - p[0]) / l, dz = (q[1] - p[1]) / l; for (let j = 0; j < n; j++) { const s = (j + 0.5) * l / n, X = p[0] + dx * s - dz * 0.45, Z = p[1] + dz * s + dx * 0.45; if (LAKE_STAIRS.every((t) => hypot(X - t[0], Z - t[1]) > t[4] / 2 + 2)) post(X, Z, HARB.y); } } }
+      const B = {}, boat = (k, X, Y, Z, yaw) => solid(B[k] || (B[k] = [boatMesh(k, 0), boatMesh(k, 1)]), X, Y, Z, yaw, 0xfdffffff, 150, 3000); // (tint's alpha 253: it rocks)
+      for (const [k, u, v, b] of RIVER_BOATS) boat(k, at(u, v)[0], 0.02, at(u, v)[1], a + b); for (const [k, X, Z, b] of LAKE_BOATS) boat(k, X, DAM.y + 0.02, Z, b); }
     // the cave it comes out of, and stones fallen before its mouth
     const c = W.cave, cv = meshCave(); put(type([cv], K.SOLID), c.x, c.y, c.z); hard.cave = [[cv, c.x, c.y, c.z, 0]];
     for (const [s, v, k] of [[-3, -12.5, 2.6], [-6.5, -14, 1.5], [-2, 13, 3.1], [-7, 12.2, 1.7], [-10, 14.5, 2.2], [-12, -11.8, 1.1], [-4.5, 9.4, 1.2]]) { const x = c.x + c.tx * s - c.tz * v, z = c.z + c.tz * s + c.tx * v; putAny(rocks[abs(round(v)) % 3], x, gH(x, z) - 0.25 * k, z, k, qYaw(v * 2.3 + s), FIELDSTONE, 0.95); } }

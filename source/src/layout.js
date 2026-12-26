@@ -234,7 +234,10 @@ const wayAt = (x, z) => {
 // the pyramids' waterworks, after Giza's: a dam (x, z, unit vector along it; n: upstream) across the head of the western
 // inlet, a lake at level y behind the pyramids, their harbour (channel and basin) on its east side, the river harbour
 // below the dam at the Nile's level, and a stream from the mountains that feeds the lake
-const DAM = { x: -1112, z: -1080, tx: 0.86, tz: -0.51, y: 12, crest: 15.2, half: 100 };
+const DAM = { x: -1112, z: -1080, tx: 0.86, tz: -0.51, y: 12 };
+// the stone quays: decks y (the lake's, the river harbour's: ry) high and w (rw) wide
+const HARB = { y: 13.9, w: 8.1, ry: 2.6, rw: 12 };
+const onDam = (x, z) => { const s = -10 - ((x - DAM.x) * DAM.tx + (z - DAM.z) * DAM.tz), n = (x - DAM.x) * -0.51 + (z - DAM.z) * -0.86; return s > -108 && s < 90 && n > -32 && n < 10 || s > -99 && s < -30 && n > -108 && n < -72; }; // where it stands, and the river harbour's great stair
 const inDam = (x, z) => x > -1800 && x < -560 && z > -2100 && z < -870;
 // a curve through points (any number of values each), n steps a span
 const curveOf = (P, n) => { const o = []; for (let i = 0; i + 1 < P.length; i++) for (let k = 0; k < n; k++) { const t = k / n, a = P[max(i - 1, 0)], b = P[i], c = P[i + 1], d = P[min(i + 2, P.length - 1)]; o.push(b.map((_, j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3))); } o.push(P[P.length - 1]); return o; };
@@ -253,7 +256,7 @@ const damWorks = () => {
   // the lake's axis from the dam up: x, z, half width; its two banks g metres out (west, the desert's, wanders)
   const A = curveOf([[-1112, -1085, 60], [-1200, -1230, 75], [-1300, -1395, 95], [-1395, -1555, 100], [-1480, -1700, 90], [-1550, -1830, 46]], 5);
   const bank = (sd, g = 0) => A.map((p, i) => { const a = A[max(i - 1, 0)], b = A[min(i + 1, A.length - 1)], l = hypot(b[0] - a[0], b[1] - a[1]), w = p[2] + g + (sd < 0 ? (fbm(i * 0.6 + 3, 7.7, 2) - 0.5) * 44 * sstep(0, 5, i) : 0); return [p[0] - (b[1] - a[1]) / l * w * sd, p[1] + (b[0] - a[0]) / l * w * sd]; });
-  damPlan = { A, bank, lake: [...bank(1), ...bank(-1).reverse()], port: [[-1135, -1062], [-1072, -1062], [-1000, -960], [-1000, -905], [-1062, -985], [-1110, -985]],
+  damPlan = { A, bank, lake: [...bank(1), ...bank(-1).reverse()], port: [[-1138, -1057.5], [-1097, -1082], [-1084.5, -1061.5], [-1066, -1063.1], [-1001.2, -953.9], [-1000, -905], [-1062, -985], [-1110, -985], [-1135.5, -1022], [-1126, -1037]],
     chan: [-1260, -1440, -1140, -1410], basin: [-1150, -1475, -1075, -1375], feed: [] }; // (rectangles: x0, z0, x1, z1)
   // the stream, from the lake up: x, z, length so far, water level (as `river`: down from its source, never rising)
   const F = curveOf([[-1535, -1800], [-1530, -1860], [-1440, -1905], [-1300, -1930], [-1150, -1962], [-1000, -1915], [-800, -1890], [-690, -1935], [-602.5, -1975]], 34); let s = 0;
@@ -279,21 +282,29 @@ const damAt = (x, z) => {
   return (damMemo = [x, z, { d, p: polyDist(W.port, x, z), f: sqrt(f), u, e: sstep(-20, 20, c) }])[2];
 };
 // how far the works reach over what the land was: water's level there, or -1e9
-const damWater = (x, z) => { if (!inDam(x, z)) return -1e9; const w = damAt(x, z); return w.d < 9 && (x - DAM.x) * -0.51 + (z - DAM.z) * -0.86 > 0 ? DAM.y : w.f < RIV_SHELF - 2 ? damWorks().feed[w.u][3] : -1e9; };
+const damWater = (x, z) => { if (!inDam(x, z)) return -1e9; const w = damAt(x, z); return w.d < 9 && (x - DAM.x) * -0.51 + (z - DAM.z) * -0.86 > 2 ? DAM.y : w.f < RIV_SHELF - 2 ? damWorks().feed[w.u][3] : -1e9; };
 // the land they are dug into
 const damLand = (x, z, h) => {
   const W = damWorks(), w = damAt(x, z), { d, p, f, e } = w;
   const cut = (h, d, L, dp, up) => (d < 0 ? L - dp * sstep(0, -14, d) : d < 16 ? L + min(d * 0.2, up) : clamp(h, L + up - max(0, d - 28) * 0.35, L + up + (d - 16) * (0.3 + 0.25 * fbm(x / 60, z / 60, 2))));
-  if (d < 220) h = cut(h, d, DAM.y, 6, 1.8);
+  // by the stone quays (HARB) the bed drops under their decks, w wide and `up` over the water, not in front of them
+  const quay = (d, L, w, up) => L + mix(1.2, up - 0.15, sstep(w - 4, w, d)) - 7.2 * sstep(5, -5, d);
+  if (d < 220) { const g = cut(h, d, DAM.y, 6, 1.8); h = d < 13 ? mix(g, quay(d, DAM.y, HARB.w, HARB.y - DAM.y), e) : g; }
   if (f < 260) { const q = f + (fbm(x / 23 + 7.7, z / 23 + 3.1, 2) - 0.5) * 3.2, L = W.feed[w.u][3], g = q < 4.5 ? L - 1.6 : q < 8 ? L - 1.6 + (q - 4.5) * 0.457 : q < RIV_SHELF ? L + (q - 8) * 0.14 : clamp(h, L + 0.56 - (q - RIV_SHELF) * 0.5, L + 0.56 + (q - RIV_SHELF) * mix(0.5, 3, sstep(33, 27, W.feed[W.feed.length - 1][2] - W.feed[w.u][2]))); h = mix(h, d < 6 ? min(h, g) : g, sstep(0, 6, W.feed[W.feed.length - 1][2] - W.feed[w.u][2])); }
-  if (p < 120) { const g = cut(h, p, 0, 6, 2.5); h = mix(min(h, g), g, sstep(-2, 1, h)); }
-  // an earthen dyke stands where the dam will
-  const a = abs((x - DAM.x) * DAM.tx + (z - DAM.z) * DAM.tz), n = abs((x - DAM.x) * -0.51 + (z - DAM.z) * -0.86);
-  return max(h, DAM.crest - (max(0, n - 5) + max(0, a - DAM.half)) * 0.6);
+  if (p < 120) { const s = -10 - ((x - DAM.x) * DAM.tx + (z - DAM.z) * DAM.tz), n = (x - DAM.x) * -0.51 + (z - DAM.z) * -0.86, on = sstep(0, -14, s) * sstep(-14, -20, n) * sstep(-176, -166, n), g = p < 15 ? mix(cut(h, p, 0, 6, 2.5), quay(p, 0, HARB.rw, HARB.ry), on) : cut(h, p, 0, 6, 2.5); h = mix(min(h, g), g, sstep(-2, 1, h)); }
+  // the dam's place (meshDam: s along it, its gates at 0, n upstream): the river's bed runs up to its gates; the ground lies
+  // under its crest's way, and at its western end is cut back to it
+  const s = -10 - ((x - DAM.x) * DAM.tx + (z - DAM.z) * DAM.tz), n = (x - DAM.x) * -0.51 + (z - DAM.z) * -0.86, q = abs(n);
+  h = max(h, HARB.y - 0.25 - 0.5 * rectDist([-97, -102, -83, -78], s, n)); // the head of the river harbour's great stair
+  h = min(h, HARB.ry - 0.8 + max(0, rectDist([-41 - HARB.rw, -166, -41, -22], s, n) - (LV > 1 ? 9 : 1)) * 0.9); // under its quay's deck
+  if (n < 8 && n > -60) h = mix(h, min(h, n > -5 ? mix(-1.8, h, sstep(-3, 8, n)) : max(-6, -1.8 + (n + 5) * 0.2)), sstep(34, 26, abs(s)));
+  if (q < 60 && s > -100 && s < 130) h = min(h, (s < 78 ? 14.8 : 16.1 + max(0, s - 88) * 0.5) + max(0, q - 9) * 0.9);
+  return h;
 };
 // river proximity there for the terrain's material: green on the desert's shore and by the stream, bare by the quays and the dyke
 // (which Low's rule for wet ground, `hk` in meshTerrain, would sink)
-const damWet = (x, z) => { const { d, p, f, e } = damAt(x, z); const n = (x - DAM.x) * -0.51 + (z - DAM.z) * -0.86; if (n < 36 && (n > -36 || p > 16)) return 0; return max(0.55 * sstep(62, 12, d) * (1 - e), 1 - sstep(RIV_SHELF - 5, RIV_SHELF + 6, f), 0.5 * sstep(48, 18, f), min(d, p) < 16 ? 0.052 : 0); };
+const onQuayR = (x, z) => { const s = -10 - ((x - DAM.x) * DAM.tx + (z - DAM.z) * DAM.tz), n = (x - DAM.x) * -0.51 + (z - DAM.z) * -0.86; return s < -20 && n > -176; }; // by the river harbour's quay
+const damWet = (x, z) => { const { d, p, f, e } = damAt(x, z); const n = (x - DAM.x) * -0.51 + (z - DAM.z) * -0.86; if (n < 36 && (n > -36 || p > 16) || e > 0.5 && d < 30 || p < 30 && onQuayR(x, z)) return 0; return max(0.55 * sstep(62, 12, d) * (1 - e), 1 - sstep(RIV_SHELF - 5, RIV_SHELF + 6, f), 0.5 * sstep(48, 18, f), min(d, p) < 16 ? 0.052 : 0); };
 // height of the land (and sea bed) outside the outer canal
 // heights along eastern way k, every ~4 m: the land's own as the ways before it left it, smoothed over some 50 m (less
 // toward its ends); straight across the river
