@@ -54,28 +54,34 @@ function buildWorld() {
   for (const ch of land.chunks) { put(type(ch.lods, K.SOLID, QL(1e9, 650, 500), QL(1e9, 1950, 1500), 1e9, 0, NO_NEAR | DRAW_LAST), ch.c[0], ch.c[1], ch.c[2]); if (LV) IF[(nI - 1) * 12 + 10] *= 2; }
 
   // bridges and their balustrades
-  const tPost = type([meshBalPost(0), meshBalPost(1)], K.SOLID, 130, 1e9, 700), tPanel = type([meshBalPanel(0), meshBalPanel(1)], K.SOLID, 130, 1e9, 420);
+  const tPost = type([meshBalPost(0), meshBalPost(1)], K.SOLID, 130, 1e9, 700), tPanel = type([meshBalPanel(0), meshBalPanel(1)], K.SOLID, 130, 1e9, 700);
   // balustrade from a to b, posts at both ends
-  const balRun = (a, b) => {
-    const L = hypot(b[0] - a[0], b[2] - a[2]), n = max(1, round(L / BAL)), k = L / n / BAL, q = qYaw(-atan2(b[2] - a[2], b[0] - a[0]));
-    for (let i = 0; i < n; i++) { const t = i / n, x = mix(a[0], b[0], t), y = mix(a[1], b[1], t), z = mix(a[2], b[2], t); put(tPost, x, y, z, k, q, 0xffffffff, 1 / k); put(tPanel, x, y, z, k, q, 0xffffffff, 1 / k); }
+  const balRun = (a, b, last = false) => { // (panels lean with the run; `last`: a post at b too)
+    const L = hypot(b[0] - a[0], b[2] - a[2]), n = max(1, round(L / BAL)), k = L / n / BAL, q = qYaw(-atan2(b[2] - a[2], b[0] - a[0])), dy = atan2(b[1] - a[1], L), qp = abs(dy) < 1e-4 ? q : qMul(q, qAxis(0, 0, 1, dy));
+    for (let i = 0; i < n; i++) { const t = i / n, x = mix(a[0], b[0], t), y = mix(a[1], b[1], t), z = mix(a[2], b[2], t); put(tPost, x, y, z, k, q, 0xffffffff, 1 / k); put(tPanel, x, y, z, k, qp, 0xffffffff, 1 / k); }
+    if (last) put(tPost, b[0], b[1], b[2], k, q, 0xffffffff, 1 / k);
   };
-  const balArc = (r, y, a0, a1) => { const n = max(1, round(abs(a1 - a0) * r / BAL)); for (let i = 0; i < n; i++) { const t0 = mix(a0, a1, i / n), t1 = mix(a0, a1, (i + 1) / n); balRun([r * cos(t0), y, r * sin(t0)], [r * cos(t1), y, r * sin(t1)]); } };
+  const balArc = (r, y, a0, a1) => { const n = max(1, round(abs(a1 - a0) * r / BAL)); for (let i = 0; i < n; i++) { const t0 = mix(a0, a1, i / n), t1 = mix(a0, a1, (i + 1) / n); balRun([r * cos(t0), y, r * sin(t0)], [r * cos(t1), y, r * sin(t1)], i === n - 1); } };
   const brm = new MB(1 << 15);
   for (let k = 0; k < 6; k++) {
     const t = SPOKES[k], c = cos(t), s = sin(t);
-    const span = (r0, r1, ya, yb, hump, arches, floor) => {
-      const b = bridge(brm, r0 * c, r0 * s, r1 * c, r1 * s, SPOKE_W, ya, yb, hump, arches, floor), S = max(2, round(b.L / 7.8));
+    // B0, B1: the banks' curves (RB) at its ends, or a radius; the deck runs over their copings (0.66 m wide) and follows
+    // each across its whole width, then slopes to the paving
+    const span = (B0, B1, ya, yb, hump, arches, floor) => {
+      const reach = (B, out) => { if (typeof B === 'number') return () => 0; const r = B(t) + out, m = new Map(); return (v) => { if (!m.has(v)) { let u = r; for (let i = 0; i < 12; i++) { const x = u * c - v * s, z = u * s + v * c; u += B(atan2(z, x)) + out - hypot(x, z); } m.set(v, u - r); } return m.get(v); }; };
+      const r0 = typeof B0 === 'number' ? B0 : B0(t) - 0.68, r1 = B1(t) + 0.68;
+      const b = bridge(brm, r0 * c, r0 * s, r1 * c, r1 * s, SPOKE_W, ya, yb, hump, arches, floor, 0, reach(B0, -0.68), reach(B1, 0.68)), S = max(2, round(b.L / 7.8)), I = POST_IN;
+      bridgeEnd(brm, b, SPOKE_W, 0, LAND + 0.012, typeof B0 === 'number' ? 0 : 3.2); bridgeEnd(brm, b, SPOKE_W, 1, LAND + 0.012, 3.2, B1 === RB.out ? 5.3 : undefined);
       for (const sd of [-1, 1]) for (let i = 0; i < S; i++) {
-        const u0 = b.L * i / S, u1 = b.L * (i + 1) / S, v = sd * (SPOKE_W - 0.19), P = (u) => [r0 * c + b.ux * u + b.vx * v, b.top(u) + 0.34, r0 * s + b.uz * u + b.vz * v];
-        balRun(P(u0), P(u1));
+        const u0 = mix(I, b.L - I, i / S), u1 = mix(I, b.L - I, (i + 1) / S), P = (u) => { const p = b.at(u, sd * (SPOKE_W - 0.19)); return [p[0], b.top(u) + 0.34, p[1]]; };
+        balRun(P(u0), P(u1), i === S - 1);
       }
     };
     // decks 1 cm above the quays' copings, against z-fighting
-    span(RB.moat(t) + 0.4, STAIR.r0, 10.31, STAIR.y0, 0.5, 3, FLOOR_Y.moat);
-    span(RB.civ(t) - 0.4, RB.mid(t) + 0.4, 10.31, 10.31, 1.15, 3, FLOOR_Y.mid);
-    span(RB.chi(t) - 0.4, RB.cho(t) + 0.4, 10.31, 10.31, k ? 0.5 : 1.0, k ? 1 : 3, FLOOR_Y.ch);
-    span(RB.gar(t) - 0.4, RB.out(t) + 0.4, 10.31, 10.31, 1.15, 3, FLOOR_Y.out);
+    span(STAIR.r0, RB.moat, STAIR.y0, 10.31, 0.5, 3, FLOOR_Y.moat);
+    span(RB.civ, RB.mid, 10.31, 10.31, 1.15, 3, FLOOR_Y.mid);
+    span(RB.chi, RB.cho, 10.31, 10.31, k ? 0.5 : 1.0, k ? 1 : 3, FLOOR_Y.ch);
+    span(RB.gar, RB.out, 10.31, 10.31, 1.15, 3, FLOOR_Y.out);
   }
   put(type([brm.build()], K.SOLID), 0, 0, 0);
   // podium balustrades: plaza edge and the two ledges, between the stairways
@@ -104,6 +110,6 @@ function buildWorld() {
   put(type([meshCascades()], K.CASCADE), 0, 0, 0);
 
   const hard = { domes: [], halls: [], villas: [], shapes: [], solids: [], groups: { bell: [], complex: [] } };
-  populate({ type, put, paint, MAP, balRun, gH: land.heightAt, hard });
+  populate({ tPost, type, put, paint, MAP, balRun, gH: land.heightAt, hard });
   return { meshes, types, inst: IB.slice(0, nI * 48), nI, MAP, LANDMAP, ground: land.drawnAt, hard };
 }

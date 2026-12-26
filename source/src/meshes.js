@@ -109,6 +109,7 @@ function meshPodiumStair(lod) {
   for (const sg of [-1, 1]) {
     // stair block side and sloping cheek wall
     const z0 = sg * (hw - 0.03), z1 = sg * (hw + 0.6), y = (r) => stairY(r) + 0.95, S = lod ? 6 : 24;
+    st.mat = M.TRIM; { const r = STAIR.r0, t = y(r); st.poly([[r, t - 1.2, z0], [r, t - 1.2, z1], [r, t, z1], [r, t + 0.06, z1 - sg * 0.05], [r, t + 0.06, z0 + sg * 0.05], [r, t, z0]], [1, 0, 0]); } // its foot
     for (let k = 0; k < S; k++) {
       const ra = mix(STAIR.r0, STAIR.r1 - 1, k / S), rb = mix(STAIR.r0, STAIR.r1 - 1, (k + 1) / S), ya = y(ra), yb = y(rb), sl = 0.63;
       st.mat = M.MARBLE;
@@ -159,30 +160,33 @@ function meshTowerTrim() {
 // the great obelisk on the lotus drum: height and half width at its foot
 const OBELISK = { h: 92, b: 5.2 };
 
-// balustrade: marble posts and rails, crystal panels
+// balustrade: marble posts, and panels: a crystal slab between two rails (they reach into the posts, so that a leaning one
+// leaves no gap)
 const BAL = 2.6; // module length
 function meshBalPost(lod) {
   const mb = new MB(512); mb.mat = M.TRIM; const b = lod ? 0 : 0.035;
   mb.box(-0.24, 0, -0.24, 0.24, 1.12, 0.24, b, false); mb.box(-0.3, 1.12, -0.3, 0.3, 1.24, 0.3, b * 0.8);
   if (!lod) { mb.box(-0.2, 1.24, -0.2, 0.2, 1.36, 0.2, 0.05); mb.box(-0.28, 0, -0.28, 0.28, 0.16, 0.28, 0.03, false); }
-  mb.box(0.24, 0.95, -0.09, BAL - 0.24, 1.06, 0.09, b * 0.7); mb.box(0.24, 0.06, -0.08, BAL - 0.24, 0.17, 0.08, b * 0.7);
-  if (!lod) { mb.mat = M.GOLD; mb.box(0.24, 0.9, -0.03, BAL - 0.24, 0.95, 0.03, 0.01); mb.box(0.24, 0.17, -0.03, BAL - 0.24, 0.215, 0.03, 0.01); }
   return mb.build();
 }
 // lozenge facets across a thin crystal slab
 function meshBalPanel(lod) {
-  const mb = new MB(512), x0 = 0.26, x1 = BAL - 0.26, y0 = 0.22, y1 = 0.9, n = lod ? 1 : 4, w = (x1 - x0) / n;
+  const mb = new MB(512), b = lod ? 0 : 0.035, x0 = 0.26, x1 = BAL - 0.26, y0 = 0.22, y1 = 0.9, n = lod ? 1 : 4, w = (x1 - x0) / n;
   mb.eb = 28; mb.ea = 1; // slab, 0.11 m thick
   for (const f of [1, -1]) for (let k = 0; k < n; k++) {
     const a = x0 + k * w, c = [a + w / 2, (y0 + y1) / 2, f * 0.055], cs = [[a, y0, f * 0.012], [a + w, y0, f * 0.012], [a + w, y1, f * 0.012], [a, y1, f * 0.012]];
     for (let e = 0; e < 4; e++) { const p = cs[e], q = cs[(e + 1) % 4]; let nn = vnorm(vcross([q[0] - p[0], q[1] - p[1], q[2] - p[2]], [c[0] - p[0], c[1] - p[1], c[2] - p[2]])); if (nn[2] * f < 0) nn = nn.map((v) => -v); mb.tri(mb.v(p[0], p[1], p[2], nn[0], nn[1], nn[2]), mb.v(q[0], q[1], q[2], nn[0], nn[1], nn[2]), mb.v(c[0], c[1], c[2], nn[0], nn[1], nn[2])); }
   }
+  mb.ea = mb.eb = 0; mb.mat = M.TRIM;
+  mb.box(0.18, 0.95, -0.09, BAL - 0.18, 1.06, 0.09, b * 0.7); mb.box(0.18, 0.06, -0.08, BAL - 0.18, 0.17, 0.08, b * 0.7);
+  if (!lod) { mb.mat = M.GOLD; mb.box(0.24, 0.9, -0.03, BAL - 0.18, 0.95, 0.03, 0.01); mb.box(0.24, 0.17, -0.03, BAL - 0.24, 0.215, 0.03, 0.01); }
   return mb.build();
 }
 
 // bridges
-// marble deck (x0, z0) -> (x1, z1) over `arches`, heights ya -> yb with a hump, half width hw, piers to `floor`
-function bridge(mb, x0, z0, x1, z1, hw, ya, yb, hump, arches, floor, sea = 0) {
+// marble deck (x0, z0) -> (x1, z1) over `arches`, heights ya -> yb with a hump, half width hw, piers to `floor`.
+// e0, e1 (v): how far each end reaches along the deck at v across it, so that it follows a bank it meets at an angle
+function bridge(mb, x0, z0, x1, z1, hw, ya, yb, hump, arches, floor, sea = 0, e0 = () => 0, e1 = e0) {
   const L = hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, vx = -uz, vz = ux;
   const top = (u) => mix(ya, yb, u / L) + hump * sin(PI * u / L), pier = min(1.5, L * 0.06), span = (L - pier * (arches + 1)) / arches, wl = sea ? 0 : WATER;
   const spring = wl + 0.5;
@@ -195,7 +199,8 @@ function bridge(mb, x0, z0, x1, z1, hw, ya, yb, hump, arches, floor, sea = 0) {
     low.push([a + span, spring], [a + span, floor]);
   }
   low.push([L, floor]);
-  const P = (u, v, y, nx, ny, nz, ao) => mb.v(x0 + ux * u + vx * v, y, z0 + uz * u + vz * v, ux * nx + vx * nz, ny, uz * nx + vz * nz, ao);
+  const at = (u, v) => { const w = u + mix(e0(v), e1(v), u / L); return [x0 + ux * w + vx * v, z0 + uz * w + vz * v]; };
+  const P = (u, v, y, nx, ny, nz, ao) => mb.v(at(u, v)[0], y, at(u, v)[1], ux * nx + vx * nz, ny, uz * nx + vz * nz, ao);
   const ln = profNormals(low.map((p) => [p[0], -p[1]]), 40);
   for (let i = 0; i < low.length - 1; i++) {
     const a = low[i], b = low[i + 1], n0 = ln[i][0], n1 = ln[i][1];
@@ -208,14 +213,26 @@ function bridge(mb, x0, z0, x1, z1, hw, ya, yb, hump, arches, floor, sea = 0) {
   const S = max(8, round(L / 2.5)), EDGE = [[-0.5, 0], [-0.5, 0.3], [-0.46, 0.34], [0.08, 0.34], [0.12, 0.3], [0.12, -0.02], [0.06, -0.1], [0, -0.34]], EN = profNormals(EDGE);
   for (let i = 0; i < S; i++) {
     const a = L * i / S, b = L * (i + 1) / S, ta = top(a), tb = top(b);
-    mb.mat = M.PAVE; mb.quad(P(a, -hw + 0.5, ta, 0, 1, 0), P(a, hw - 0.5, ta, 0, 1, 0), P(b, hw - 0.5, tb, 0, 1, 0), P(b, -hw + 0.5, tb, 0, 1, 0));
+    mb.mat = M.PAVE; for (let k = 0; k < 4; k++) { const v = (hw - 0.5) * (k / 2 - 1), w = (hw - 0.5) * ((k + 1) / 2 - 1); mb.quad(P(a, v, ta, 0, 1, 0), P(a, w, ta, 0, 1, 0), P(b, w, tb, 0, 1, 0), P(b, v, tb, 0, 1, 0)); }
     mb.mat = M.TRIM;
     for (const sd of [-1, 1]) for (let k = 0; k < EDGE.length - 1; k++) {
       const p = EDGE[k], q = EDGE[k + 1], n0 = EN[k][0], n1 = EN[k][1];
       mb.quad(P(a, sd * (hw + p[0]), ta + p[1], 0, n0[1], sd * n0[0]), P(b, sd * (hw + p[0]), tb + p[1], 0, n0[1], sd * n0[0]), P(b, sd * (hw + q[0]), tb + q[1], 0, n1[1], sd * n1[0]), P(a, sd * (hw + q[0]), ta + q[1], 0, n1[1], sd * n1[0]));
     }
   }
-  return { L, ux, uz, vx, vz, top };
+  return { L, ux, uz, vx, vz, top, at };
+}
+// where a deck meets the bank: a stone block under the last post on each side (the kerb ends in it) and, over the bank's
+// coping, a short slope down to the paving at yg. b: what `bridge` returned; end: 0 or 1; run: the slope's length (0: none), narrowing to half width `wide` at its foot
+const POST_IN = 0.36;
+function bridgeEnd(mb, b, hw, end, yg, run = 3.2, wide = hw - 0.5) {
+  const u = end ? b.L : 0, sg = end ? 1 : -1, y = b.top(u);
+  mb.mat = M.TRIM;
+  for (const sd of [-1, 1]) { const p = b.at(u, sd * (hw - 0.19)), i = POST_IN * sg; mb.fr = [p[0] - b.ux * i, 0, p[1] - b.uz * i, b.ux, -b.uz, 1]; mb.box(-0.43, 9.5, -0.41, 0.43, b.top(u - i) + 0.37, 0.41, 0.04); mb.fr = null; }
+  if (!run) return;
+  const W = hw - 0.5, n = [b.ux * sg * (y - yg) / run, 1, b.uz * sg * (y - yg) / run], V = (v, out, yy, N, ao) => { const p = b.at(u, v), k = out * run * sg, w = out * v * (wide / W - 1); return mb.v(p[0] + b.ux * k + b.vx * w, yy, p[1] + b.uz * k + b.vz * w, N[0], N[1], N[2], ao); };
+  mb.mat = M.PAVE; for (let k = 0; k < 4; k++) { const v = W * (k / 2 - 1), w = W * ((k + 1) / 2 - 1); mb.quad(V(v, 0, y, n), V(w, 0, y, n), V(w, 1, yg, n), V(v, 1, yg, n)); }
+  mb.mat = M.TRIM; for (const sd of [-1, 1]) { const N = [b.vx * sd, 0, b.vz * sd]; mb.quad(V(sd * W, 0, y, N), V(sd * W, 1, yg, N), V(sd * W, 1, yg - 0.3, N, 0.7), V(sd * W, 0, yg - 0.3, N, 0.7)); }
 }
 
 // terrain: outer shelf, coast, mountains, sea bed

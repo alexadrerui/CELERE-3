@@ -1,9 +1,11 @@
 // populating the world: domes, halls, villas, trees, flowers, vines, rocks, craft
 // gH: land mesh height. hard (for collide.js): domes [x, z, R], halls [radius, mid angle, half angle, depth],
 // villas [x, y, z, cos, sin, scale, variant], and each variant's shape
-function populate({ type, put, paint, MAP, balRun, gH, hard }) {
+function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
   // farmland and wild land draw from their own stream, so changes there move nothing in the city
   const rngA = RNG(20261), rngB = RNG(90210); let rng = rngA; const rr = (a, b) => a + (b - a) * rng();
+  // bushes and rocks (`loose`) are not put down on the way to the west quay
+  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (loose.has(ty) && y < 16) { const w = wayAt(x, z); if (w && w[0] < 6) return; } putAny(ty, x, y, z, ...a); };
   // plant types
   // leaf tints are square roots (the shader squares them); alpha seeds the flower colour
   // olive: tamarisk, plane: sycamore fig, pine: umbrella acacia, bloom: flowering acacia, cypress: date palm
@@ -31,22 +33,35 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     const key = cx * 8192 + cz, c = planted.get(key); if (c) c.push(x, z, r); else planted.set(key, [x, z, r]);
     return true;
   };
+  // no trunk through a villa (its volumes, as in collide.js) or on the avenues' sphinxes; trunkBy: a trunk within d of a place
+  const inVilla = (x, z, m = 0.9) => { const V = hard.villas, H = hard.shapes; for (let i = 0; i < V.length; i += 7) { const dx = x - V[i], dz = z - V[i + 2]; if (dx * dx + dz * dz > 300) continue;
+    const s = V[i + 5], X = (dx * V[i + 3] - dz * V[i + 4]) / s, Z = (dx * V[i + 4] + dz * V[i + 3]) / s, o = V[i + 6] * 9; if (H[o] > 0 ? hypot(X, Z) < H[o] + m : abs(X) < H[o + 1] + m && abs(Z) < H[o + 2] + m) return true;
+    if (H[o + 6] > 0 && abs(X - H[o + 4]) < H[o + 6] + m && abs(Z - H[o + 5]) < H[o + 7] + m) return true; } return false; };
+  const trunkBy = (x, z, d) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = planted.get((floor(x / CELL) + i) * 8192 + floor(z / CELL) + j); if (c) for (let q = 0; q < c.length; q += 3) if (hypot(x - c[q], z - c[q + 1]) < d) return true; } return false; };
+  const inCanal = (x, z) => { const r = hypot(x, z), t = atan2(z, x); return r > RB.gar(t) - 0.8 && r < RB.out(t) + 1.6; }; // the outer one
   // all random numbers are drawn before deciding, so a skipped tree moves nothing else. `walls`: keep the crown off buildings
   const tree = (k, x, y, z, s = 1, seed = (rng() * 256) | 0, lap = 0.69, walls = false) => {
     const ty = trees[k][seed & 1], sc = s * rr(0.85, 1.2), q = qYaw(rng() * TAU), tint = tintOf(k, seed), sy = rr(0.9, 1.15);
-    if ((walls && !free(x, z, crowns[ty] * sc * 0.45 - 1.2)) || !roomFor(x, z, crowns[ty] * sc, lap)) { nCut++; return false; }
+    // (one in the way to the west quay moves to its side)
+    const w = y < 16 && wayAt(x, z); if (w && w[0] < 7.4) { const m = 7.4 + (seed & 3) * 0.4 - w[0]; x += w[2] * m; z += w[3] * m; y = gH(x, z); }
+    if ((walls && !free(x, z, crowns[ty] * sc * 0.45 - 1.2)) || !roomFor(x, z, crowns[ty] * sc, lap) || inVilla(x, z) || inCanal(x, z) || (spokeLat(x, z) < 9.3 && !(x < 0 && z > 0 && hypot(x, z) > WAY_END + 24))) { nCut++; return false; }
     put(ty, x, y, z, sc, q, tint, sy); nTree++; return true;
   };
   const shrubDef = [[0.9, 0.8, LT.HYDRANGEA, 40, 0.34, { tile2: LT.BROAD, frac2: 0.5 }], [0.6, 0.55, LT.LAVENDER, 30, 0.34, { up: 1 }], [1.1, 0.9, LT.BLOSSOM, 44, 0.36, { tile2: LT.BROAD, frac2: 0.5 }], [1.0, 1.1, LT.BROAD, 30, 0.46, {}], [0.8, 0.5, LT.BLOSSOM, 30, 0.32, { tile2: LT.LAVENDER, frac2: 0.5 }]];
   const shrubs = shrubDef.map((d, i) => type([meshShrub(11 + i, d[0], d[1], d[2], d[3], d[4] * LEAFK, d[5]), meshShrub(11 + i, d[0], d[1], d[2], ceil(d[3] / 3), d[4] * 1.7 * LEAFK, d[5]), meshShrub(11 + i, d[0], d[1], d[2], 4, d[4] * 3.1 * LEAFK, d[5])], K.LEAF, 120, 290, 1400, 420));
+  for (const t of shrubs) loose.add(t);
   // flower seeds per kind: hydrangea blue / white / rose, lavender lilac, bougainvillea magenta, mixed
   const SEEDS = [[1, 7, 4, 4], [2, 6], [0, 5, 4, 4], [4], [1, 4, 4, 0]];
-  const shrub = (k, x, y, z, s = 1) => put(shrubs[k], x, y, z, s * rr(0.8, 1.3), qYaw(rng() * TAU), tintOf('shrub', SEEDS[k][(rng() * SEEDS[k].length) | 0]), rr(0.85, 1.2));
+  const shrubAt = (k, x, y, z, s = 1) => [shrubs[k], x, y, z, s * rr(0.8, 1.3), qYaw(rng() * TAU), tintOf('shrub', SEEDS[k][(rng() * SEEDS[k].length) | 0]), rr(0.85, 1.2)], shrub = (...a) => put(...shrubAt(...a)); // (shrubAt draws the random numbers, for one that may not be planted)
   // width, drop, cards, blossom share
   const vines = [[2.8, 2.3, 36, 0.0], [2.8, 2.6, 40, 0.55], [2.6, 1.6, 30, 0.3]].map((d, i) => type([meshVine(71 + i, d[0], d[1], d[2], d[3]), meshVine(71 + i, d[0], d[1], ceil(d[2] / 3), d[3], 1.7), meshVine(71 + i, d[0], d[1], 7, d[3], 3.4)], K.LEAF, 140, 300, 1200, 400));
   const vine = (x, y, z, yaw, k = (rng() * 3) | 0) => put(vines[k], x, y, z, rr(0.9, 1.25), qYaw(yaw), tintOf('shrub', [0, 5, 1, 0, 2][(rng() * 5) | 0]), rr(0.8, 1.3));
   const tPlanter = type([meshPlanter(0), meshPlanter(1)], K.SOLID, 100, 1e9, 420), tUrn = type([meshUrn()], K.SOLID, 1e9, 1e9, 200);
   const planter = (x, y, z, yaw) => { put(tPlanter, x, y, z, 1, qYaw(yaw)); const c = cos(yaw), s = sin(yaw), k = [1, 4, 0, 2, 1][(rng() * 5) | 0]; for (const o of [-0.65, 0.65]) shrub(k, x + c * o, y + 0.7, z - s * o, 0.62); };
+  // trees on paving stand in a kerbed bed of grass; nearBed: within d of one
+  const soil = []; // bushes round the temples: each in its own patch of soil
+  const tBed = type([meshTreeBed(0), meshTreeBed(1)], K.SOLID, 45, 1e9, 420), beds = [];
+  const bedAt = (x, y, z, yaw) => { put(tBed, x, y, z, 1, qYaw(yaw)); beds.push([x, z]); }, nearBed = (x, z, d) => beds.some((b) => abs(b[0] - x) < d && abs(b[1] - z) < d);
   // [x, z, radius] claimed by buildings
   const occ = [], free = (x, z, r) => { for (const o of occ) if ((x - o[0]) ** 2 + (z - o[1]) ** 2 < (r + o[2]) ** 2) return false; return true; };
 
@@ -68,7 +83,9 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
       const dry = (X, Z, m) => zoneOf(X, Z) === 2 && edgeDist(X, Z) > m;
       for (let i = 0; i < 20; i++) {
         const b = i / 20 * TAU + rng() * 0.1, q = d.R + 6.6, X = x + q * cos(b), Z = z + q * sin(b), X2 = x + (q + 1.5) * cos(b), Z2 = z + (q + 1.5) * sin(b); if (i % 5 === 0) continue;
-        if (dry(X, Z, 1.6)) shrub((k + i * 3) % 5, X, LAND, Z); if (i % 5 === 2 && dry(X2, Z2, 2)) tree('cypress', X2, LAND, Z2, 0.8);
+        const f = dry(X, Z, 1.6) && shrubAt((k + i * 3) % 5, X, LAND, Z);
+        if (i % 5 === 2 && dry(X2, Z2, 2) && tree('cypress', X2, LAND, Z2, 0.8)) { bedAt(X2, LAND, Z2, PI / 2 - b); if (f) { f[1] = X2 - 0.7 * cos(b); f[3] = Z2 - 0.7 * sin(b); f[2] += BED.y - 0.04; f[4] *= 0.55; } } else if (f) soil.push([X, Z]);
+        if (f) put(...f);
       }
     }
     // arcaded hall along the moat, facing the sanctuary
@@ -108,24 +125,29 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   // trees and flowers in the city
   // spoke cypress rows: the city's vertical rhythm
   // the spokes are avenues of sphinxes facing across the way, with date palms behind them
+  // (outside the city they begin clear of the last bridge's end, wherever the bank is; dry: how far out from it)
   const tSph = type([meshSphinx(0), meshSphinx(1)], K.SOLID, 90, 1e9, 1600);
   for (const s of SPOKES) for (let r = 128; r < 640; r += 8.5) for (const sd of [-1, 1]) {
-    const x = r * cos(s) - sd * 10.6 * sin(s), z = r * sin(s) + sd * 10.6 * cos(s), zn = zoneOf(x, z);
-    if (r < 420 ? (zn === 4 || zn === 6 || zn === 2) && edgeDist(x, z) > 9 && free(x, z, 1.5) : abs(angd(s, PI / 2)) > 0.1 && coastR(s) - r > 30 && rng() < 0.8) tree('cypress', x, r < 420 ? LAND : gH(x, z), z);
+    const x = r * cos(s) - sd * 10.6 * sin(s), z = r * sin(s) + sd * 10.6 * cos(s), zn = zoneOf(x, z), dry = (x, z) => hypot(x, z) - RB.out(atan2(z, x));
+    if (r < 420 ? (zn === 4 || zn === 6 || zn === 2) && edgeDist(x, z) > 9 && free(x, z, 1.5) : abs(angd(s, PI / 2)) > 0.1 && coastR(s) - r > 30 && rng() < 0.8) { if (tree('cypress', x, r < 420 ? LAND : gH(x, z), z) && zn === 2) bedAt(x, LAND, z, -s); }
     const L = r < 420 ? 7.3 : 7, px = (r + 4.2) * cos(s) - sd * L * sin(s), pz = (r + 4.2) * sin(s) + sd * L * cos(s), pzn = zoneOf(px, pz);
-    if (r < 420 ? (pzn === 2 || pzn === 4 || pzn === 6) && edgeDist(px, pz) > 5 : abs(angd(s, PI / 2)) > 0.1 && coastR(s) - r > 30 && riverDist(px, pz) > 20) {
+    if (r < 420 ? (pzn === 2 || pzn === 4 || pzn === 6) && edgeDist(px, pz) > 5 : abs(angd(s, PI / 2)) > 0.1 && coastR(s) - r > 30 && riverDist(px, pz) > 20 && dry(px, pz) > 7.5) {
       const y = r < 420 ? LAND : gH(px, pz) - 0.3; put(tSph, px, y, pz, 0.75, qYaw(atan2(sd * cos(s), sd * sin(s))));
       if (r >= 420) paint(px, pz, 3.2, 0, 255, 1.5);
     }
   }
   // date palms above all, then tamarisk, sycamore fig, acacia, a few in flower
   const pick = (x, z) => { const h = rng(), n = fbm(x / 60 + 5, z / 60 + 2, 2); return h < 0.72 ? 'cypress' : h < 0.72 + 0.06 * (1.3 - n) ? 'olive' : h < 0.83 ? 'plane' : h < 0.98 ? 'pine' : 'bloom'; };
+  const bare = []; // plaza spots whose tree found no room: a patch of flowers
   for (let gx = -420; gx < 420; gx += 6.3) for (let gz = -420; gz < 420; gz += 6.3) {
     const x = gx + rr(0, 5.8), z = gz + rr(0, 5.8), zn = zoneOf(x, z);
     if (zn !== 2 && zn !== 4 && zn !== 6) continue;
     const ed = edgeDist(x, z); if (ed < 2.6 || spokeLat(x, z) < 12.5 || !free(x, z, zn === 2 ? 2 : -1.2)) continue;
     if (rng() > (zn === 2 ? 0.2 : 0.22) + 0.55 * sstep(30, 8, ed)) continue; // an oasis: thick by the water, sparse on the sand
-    const k = pick(x, z); tree(k, x, LAND, z, zn === 2 ? 0.9 : 1, undefined, undefined, zn !== 2); if (zn !== 2) paint(x, z, 1.4, 1, 180, 1.5); else { paint(x, z, 1.2, 0, 0, 0.8); paint(x, z, 1.2, 1, 255, 0.8); shrub(3, x + 0.5, LAND, z + 0.3, 0.6); shrub((rng() * 5) | 0, x - 0.4, LAND, z - 0.5, 0.6); }
+    const k = pick(x, z), ok = tree(k, x, LAND, z, zn === 2 ? 0.9 : 1, undefined, undefined, zn !== 2); if (zn !== 2) { paint(x, z, 1.4, 1, 180, 1.5); continue; }
+    paint(x, z, 1.2, 0, 0, 0.8); paint(x, z, 1.2, 1, 255, 0.8);
+    const fl = [shrubAt(3, x + 0.5, LAND, z + 0.3, 0.6), shrubAt((rng() * 5) | 0, x - 0.4, LAND, z - 0.5, 0.6)];
+    if (ok) { bedAt(x, LAND, z, PI / 2 - atan2(z, x)); for (const f of fl) { f[2] += BED.y - 0.04; f[4] *= 0.6; put(...f); } } else bare.push([x, z, fl]);
   }
   // flower beds: drifts of one kind, thickest by villas and paths
   for (let gx = -420; gx < 420; gx += 2.5) for (let gz = -420; gz < 420; gz += 2.5) {
@@ -135,13 +157,18 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     if (ed < 1.4 || spokeLat(x, z) < 8.3 || !free(x, z, 0.3)) continue;
     const bed = zn === 2 ? (n > 0.68 && MAP[((floor(z + 1024) * 2048 + floor(x + 1024)) * 4)] < 128) : n > 0.62 - 0.25 * sstep(25, 6, ed) || ed < 5 && n > 0.3;
     if (!bed || rng() < 0.55) continue;
-    shrub(floor(fbm(x / 41 + 3, z / 41 + 7, 2) * 9) % 5, x, LAND, z); paint(x, z, 1.3, 1, 255, 1);
+    const f = shrubAt(floor(fbm(x / 41 + 3, z / 41 + 7, 2) * 9) % 5, x, LAND, z); if (zn !== 2 || !nearBed(x, z, 2.4)) put(...f); paint(x, z, 1.3, 1, 255, 1);
   }
+  // the plazas' paving closes round the kerbs
+  for (const [x, z] of beds) paint(x, z, 1.9, 0, 255, 0.8);
+  for (const [x, z] of soil) if (!nearBed(x, z, 2.4)) { paint(x, z, 0.9, 0, 0, 0.8); paint(x, z, 0.9, 1, 255, 0.8); }
+  for (const [x, z, fl] of bare) if (!nearBed(x, z, 2.6)) { paint(x, z, 1.2, 0, 0, 0.8); for (const f of fl) put(...f); }
   // civic plazas: beds cut into the paving
   for (let i = 0; i < 2600; i++) {
     const t = rng() * TAU, r = rr(130, 214), x = r * cos(t), z = r * sin(t);
     if (zoneOf(x, z) !== 2 || edgeDist(x, z) < 3.2 || spokeLat(x, z) < 9 || !free(x, z, 1.2) || fbm(x / 19 + 2, z / 19 + 6, 2) < 0.52) continue;
-    shrub(floor(fbm(x / 37 + 13, z / 37 + 1, 2) * 9) % 5, x, LAND, z); paint(x, z, 1.5, 0, 0, 1.2); paint(x, z, 1.5, 1, 255, 1.2);
+    const f = shrubAt(floor(fbm(x / 37 + 13, z / 37 + 1, 2) * 9) % 5, x, LAND, z); if (nearBed(x, z, 2.2)) continue;
+    put(...f); paint(x, z, 1.5, 0, 0, 1.2); paint(x, z, 1.5, 1, 255, 1.2);
   }
   // vines over the quay walls; here and there steps down to the water
   const tLanding = type([meshLanding(0), meshLanding(1)], K.SOLID, 75, 1e9, 1500);
@@ -165,9 +192,10 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   const inWood = (x, z) => woodAt(x, z) > 0.62 && lushAt(x, z) > 0.5;
   const onMap = (x, z, ch) => (abs(x) < 1023 && abs(z) < 1023 ? MAP[(floor(z + 1024) * 2048 + floor(x + 1024)) * 4 + ch] : 0);
   for (let i = 0, n = 0; i < 900 && n < 46; i++) {
-    const t = rng() * TAU, r = rr(455, 800), x = r * cos(t), z = r * sin(t);
+    const t = rng() * TAU, r = rr(455, 800); let x = r * cos(t), z = r * sin(t);
     if (coastR(t) - r < 45 || lushAt(x, z) < 0.4 || spokeLat(x, z) < 20 || !free(x, z, 22) || abs(angd(t, PI / 2)) < 0.85 || riverDist(x, z) < 45) continue;
-    const h = gH(x, z); if (abs(gH(x + 6, z) - h) + abs(gH(x, z + 6) - h) > 1.3 || h < 6) continue;
+    let h = gH(x, z); if (abs(gH(x + 6, z) - h) + abs(gH(x, z + 6) - h) > 1.3 || h < 6) continue;
+    { const w = wayAt(x, z); if (w && w[0] < 18) { x += w[2] * (18 - w[0]); z += w[3] * (18 - w[0]); h = gH(x, z); } } // back from the way to the west quay
     villa(x, h - 0.1, z, rng() * TAU); n++; paint(x, z, 15, 3, 0, 6);
     for (let k = 0; k < 9; k++) { const b = rng() * TAU, q = rr(10, 20), X = x + q * cos(b), Z = z + q * sin(b); tree(k < 3 ? 'cypress' : pick(X, Z), X, gH(X, Z), Z); }
     for (let k = 0; k < 14; k++) { const b = rng() * TAU, q = rr(8.5, 13), X = x + q * cos(b), Z = z + q * sin(b); shrub((rng() * 5) | 0, X, gH(X, Z), Z); }
@@ -180,6 +208,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   }
   // Medium: coarse level from 150 m; Low: only a coarse one
   const rocks = [1, 2, 3].map((s) => type(QL([meshRock(s)], [meshRock(s), meshRock(s, 4)], [meshRock(s, 3)]), K.SOLID, LV === 1 ? 150 : 1e9, 1e9, 1500));
+  for (const t of rocks) loose.add(t);
   for (let t = 0; t < TAU; t += 0.004) {
     if (abs(angd(t, PI / 2)) < 0.8 || rng() < 0.35) continue;
     const r = coastR(t) + rr(-16, 26), x = r * cos(t), z = r * sin(t), h = gH(x, z); if (h > 3.5 || h < -3) continue;
@@ -230,8 +259,15 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     for (let i = 0; i + 1 < pts.length; i++) {
       const a = pts[i], c = pts[i + 1], x = (a[0] + c[0]) / 2, z = (a[1] + c[1]) / 2, L = hypot(c[0] - a[0], c[1] - a[1]), y = gH(x, z); if (L < 2 || y < 3 || !open(x, z) || onMap(x, z, 0) > 60) continue;
       const q = qYaw(-atan2(c[1] - a[1], c[0] - a[0])), k = L / 6.2; nEdge++;
-      if (kind === 1) put(tHedge[i & 1], x, y - 0.1, z, k, q, tintOf('shrub', 0), rr(0.85, 1.25) / k);
-      else if (kind === 2) put(tWall, x, y, z, k, q, FIELDSTONE, 1 / k);
+      // along the way to the west quay hedges and walls stand back to its sides; what crosses it is left out
+      const w = wayAt(x, z), tt = kind === 1 ? tintOf('shrub', 0) : FIELDSTONE, hk = kind === 1 ? rr(0.85, 1.25) : 1;
+      if (w && w[0] < 6.3 && kind < 3) {
+        if (abs((c[0] - a[0]) * w[4] + (c[1] - a[1]) * w[5]) / L < 0.8) continue;
+        const X = x + w[2] * (6.3 - w[0]), Z = z + w[3] * (6.3 - w[0]); if (wayAt(X, Z)[0] < 6) continue;
+        put(kind === 1 ? tHedge[i & 1] : tWall, X, gH(X, Z) - (kind === 1 ? 0.1 : 0), Z, k, q, tt, hk / k); continue;
+      }
+      if (kind === 1) put(tHedge[i & 1], x, y - 0.1, z, k, q, tt, hk / k);
+      else if (kind === 2) { if (![-2, 0, 2].some((u) => trunkBy(x + (c[0] - a[0]) / L * u, z + (c[1] - a[1]) / L * u, 1.5))) put(tWall, x, y, z, k, q, FIELDSTONE, 1 / k); } // (open where a tree stands)
       else if (i % 2 === 0) tree(sort, x, y, z, 0.85, undefined, 0.6);
     }
   };
@@ -270,6 +306,16 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     const h = gH(x, z); if (h < 2.5 || h > 520 || abs(gH(x + 8, z) - h) + abs(gH(x, z + 8) - h) > 11) continue;
     wild(x, z, true);
   }
+  // the way to the west quay: paved like the avenue (track and verge at once, see `terrain`); palms along its last
+  // stretch, and a grove where the avenue used to run on to the shore
+  { const { P, lane } = way();
+    for (let j = 1024 + 95; j < 1024 + 420; j++) for (let i = 1024 - 875; i < 1024 - 560; i++) {
+      const w = wayAt(i + 0.5 - 1024, j + 0.5 - 1024), o = (j * 2048 + i) * 4; if (!w || w[0] > 8) continue;
+      const k = clamp((WAY_HW + 1 - w[0]) / 2, 0, 1), v = w[0] < 6.5 ? 255 * k : 0; if (v > 0) { MAP[o] = max(MAP[o] * (1 - k), v); MAP[o + 2] = max(MAP[o + 2] * (1 - k), v); } else MAP[o] *= sstep(6, 8, w[0]);
+      MAP[o + 3] *= sstep(5.5, 8, w[0]); }
+    rng = RNG(4711);
+    for (let i = lane + 6; i < P.length - 16; i += 5) for (const sd of [-1, 1]) { const a = P[i], b = P[i + 1], l = b[2] - a[2], x = a[0] - (b[1] - a[1]) / l * 7.6 * sd, z = a[1] + (b[0] - a[0]) / l * 7.6 * sd; if (free(x, z, 1)) tree('cypress', x, gH(x, z), z, 0.9, undefined, 0.55); }
+    const s = SPOKES[1]; for (let i = 0; i < 60; i++) { const r = rr(WAY_END + 30, 866), l = rr(-8, 8), x = r * cos(s) - l * sin(s), z = r * sin(s) + l * cos(s), w = wayAt(x, z); if (w && w[0] < 9) continue; if (i % 3) shrub((rng() * 5) | 0, x, gH(x, z), z, 1.1); else tree(i % 2 ? 'cypress' : 'pine', x, gH(x, z), z, 1, undefined, 0.6); } }
   rng = rngA;
 
   // feluccas: moored in the harbour, under sail on the Nile and in the canals
@@ -313,12 +359,15 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     xm.lathe([[7.6, -7, M.QUAY], [7.6, 2.72, M.TRIM], [7.5, 2.82, M.PAVE], [0, 2.82]], { seg: 16, cx: 640 * cos(a1), cz: 640 * sin(a1) });
   }
   xm.ea = 0;
-  const pier = bridge(xm, 0, 446, 0, 598, SPOKE_W, 10.3, 10.3, 0, 9, -7, 1);
-  for (const sd of [-1, 1]) for (let i = 0; i < 19; i++) balRun([sd * (SPOKE_W - 0.19), 10.64, 446 + i * 8], [sd * (SPOKE_W - 0.19), 10.64, 454 + i * 8]);
+  const pier = bridge(xm, 0, PIER[0], 0, PIER[1], SPOKE_W, pierY(PIER[0]), pierY(PIER[1]), 0, 9, -7, 1);
+  for (const sd of [-1, 1]) {
+    for (let i = 0; i < 18; i++) { const z = PIER[0] + i * 8, x = sd * (SPOKE_W - 0.19); balRun([x, pierY(z) + 0.34, z], [x, pierY(z + 8) + 0.34, z + 8], i === 17); }
+    xm.mat = M.TRIM; xm.box(min(sd * 6.4, sd * 7.2), 9.6, PIER[0] - 0.42, max(sd * 6.4, sd * 7.2), pierY(PIER[0]) + 0.36, PIER[0] + 0.42, 0.04); // a block closes the kerb's end, under the first post
+  }
   // pier deck lies on the round head (a little lower, same reason)
   xm.ea = 255; xm.lathe([[16, -7, M.QUAY], [16, 9.96, M.TRIM], [15.9, 10.26, M.PAVE], [0, 10.26]], { seg: 32, cz: 608, ao: (r, y) => 0.6 + 0.4 * sstep(0, 4, y) }); xm.ea = 0;
   cupola(xm, 0, 10.26, 608, 4.2, 0);
-  for (let i = 3; i < 21; i++) { const a = i / 24 * TAU - S90 + PI / 24, b = (i + 1) / 24 * TAU - S90 + PI / 24; balRun([15.4 * cos(a), 10.26, 608 + 15.4 * sin(a)], [15.4 * cos(b), 10.26, 608 + 15.4 * sin(b)]); }
+  for (let i = 3; i < 21; i++) { const a = i / 24 * TAU - S90 + PI / 24, b = (i + 1) / 24 * TAU - S90 + PI / 24; balRun([15.4 * cos(a), 10.26, 608 + 15.4 * sin(a)], [15.4 * cos(b), 10.26, 608 + 15.4 * sin(b)], i === 20); }
 
   // finger piers with moored craft, pavilions on the middle terrace
   xm.ea = 255;
@@ -333,7 +382,12 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   for (let a = S90 - 40 * DEG; a < S90 + 40 * DEG; a += 8.6 / 460) {
     if (abs(a - S90) < 0.03) continue; const c = cos(a), s = sin(a), i = round(a * 460 / 8.6);
     planter(450.5 * c, 10, 450.5 * s, -a + S90); planter(470.6 * c, 5.68, 470.6 * s, -a + S90);
-    if (i % 3 === 0) { tree('cypress', 447 * c, 10, 447 * s, 0.9); tree(i % 2 ? 'bloom' : 'olive', 465 * c, 5.68, 465 * s, 0.9); put(tUrn, 484.5 * c, 1.36, 484.5 * s, 1.5); }
+    if (i % 3 === 0) {
+      if (tree('cypress', 447 * c, 10, 447 * s, 0.9)) bedAt(447 * c, 10, 447 * s, -a + S90);
+      // (10 m clear of the pavilions, which stand at every other finger pier)
+      const pv = S90 + clamp(2 * round(((a - S90) / (6.6 * DEG) - 1) / 2) + 1, -5, 5) * 6.6 * DEG, b = abs(a - pv) < 10 / 465 ? pv + (a < pv ? -10 : 10) / 465 : a, X = 465 * cos(b), Z = 465 * sin(b);
+      if (tree(i % 2 ? 'bloom' : 'olive', X, 5.68, Z, 0.9)) bedAt(X, 5.68, Z, -b + S90);
+      put(tUrn, 484.5 * c, 1.36, 484.5 * s, 1.5); }
     if (i % 5 === 2) put(tCraftIdle, 494 * c, 0.02, 494 * s, 0.75, qYaw(-a + (i % 2 ? 0.3 : 2.8)), rgb(1, 1, 1, (i * 37 % 255) / 255));
   }
   { const hm2 = new MB(1 << 15), an = []; for (const sd of [-1, 1]) { hall(hm2, 433, S90 + min(sd * 4.5, sd * 23) * DEG, S90 + max(sd * 4.5, sd * 23) * DEG, 9, 1, 9 + sd, an); hard.halls.push(433, S90 + sd * 13.75 * DEG, 9.25 * DEG, 9); }
@@ -354,7 +408,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     for (const [a, sg] of [[a0, -1], [a1, 1]]) { const c = cos(a), s = sin(a); xm.mat = M.QUAY; xm.quad(xm.v(cx + 24 * c, top, cz + 24 * s, -s * sg, 0, c * sg), xm.v(cx + re * c, 1.5, cz + re * s, -s * sg, 0, c * sg), xm.v(cx + re * c, -6, cz + re * s, -s * sg, 0, c * sg), xm.v(cx + 24 * c, -6, cz + 24 * s, -s * sg, 0, c * sg)); }
     xm.ea = 0;
     // balustrades around the terrace
-    const m = 42; for (let i = 0; i < m; i++) { const a = mix(a1, a0 + TAU, i / m), b = mix(a1, a0 + TAU, (i + 1) / m); balRun([cx + 23.7 * cos(a), top, cz + 23.7 * sin(a)], [cx + 23.7 * cos(b), top, cz + 23.7 * sin(b)]); }
+    const m = 42; for (let i = 0; i < m; i++) { if (i === 10) put(tPost, cx + 23.7 * cos(mix(a1, a0 + TAU, i / m)), top, cz + 23.7 * sin(mix(a1, a0 + TAU, i / m)), 1, qYaw(-WGATE)); if (i > 9 && i < 13) continue; /* the gate of the way */ const a = mix(a1, a0 + TAU, i / m), b = mix(a1, a0 + TAU, (i + 1) / m); balRun([cx + 23.7 * cos(a), top, cz + 23.7 * sin(a)], [cx + 23.7 * cos(b), top, cz + 23.7 * sin(b)], i === m - 1); }
     // the steps run between sloping cheek walls (a level balustrade can't follow a flight)
     for (const [a, sg] of [[a0, 1], [a1, -1]]) {
       const c = cos(a), s = sin(a), nx = -s * sg, nz = c * sg, r0 = 24, r1 = 24 + n * 0.3, W = 0.55, yy = (r) => top - (r - 24) * 0.6 + 0.95;
@@ -367,12 +421,13 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
       xm.quad(P(r0, yy(r0), 0, -c, 0, -s), P(r0, yy(r0), W, -c, 0, -s), P(r0, top, W, -c, 0, -s), P(r0, top, 0, -c, 0, -s));
     }
     // terrace planting, a villa behind
-    for (let i = 0; i < 12; i++) { const a = a1 + 0.2 + i * 0.2, r = 20.5; planter(cx + r * cos(a), top, cz + r * sin(a), -a + PI / 2); if (i % 3 === 1) tree('cypress', cx + (r - 2.5) * cos(a), top, cz + (r - 2.5) * sin(a)); }
+    const treeB = (k, r, a, s) => { const x = cx + r * cos(a), z = cz + r * sin(a); if (tree(k, x, top, z, s)) bedAt(x, top, z, -a + PI / 2); };
+    for (let i = 0; i < 12; i++) { const a = a1 + 0.2 + i * 0.2, r = 20.5; if (i === 5 || i === 6) { const v = i === 5 ? -5.2 : 5.2, c = cos(WGATE), s = sin(WGATE); planter(cx + 14 * c - v * s, top, cz + 14 * s + v * c, -WGATE); } else planter(cx + r * cos(a), top, cz + r * sin(a), -a + PI / 2); if (i % 3 === 1) treeB('cypress', r - 2.5, a); }
     // by the head of the steps (shot P6)
     for (let i = 0; i < 5; i++) { const a = a0 + 0.12 + i * 0.13, r = 20.8; planter(cx + r * cos(a), top, cz + r * sin(a), -a + PI / 2); }
-    tree('cypress', cx + 17 * cos(a0 + 0.3), top, cz + 17 * sin(a0 + 0.3), 1.1); tree('bloom', cx + 15 * cos(a0 + 0.75), top, cz + 15 * sin(a0 + 0.75));
-    for (let i = 0; i < 40; i++) { const a = a1 + 0.3 + rng() * 2.2, r = rr(13, 19.5); shrub((rng() * 5) | 0, cx + r * cos(a), top, cz + r * sin(a)); }
-    tree('olive', cx + 9, top, cz - 12); tree('pine', cx + 15, top, cz + 3); villa(cx + 40, gH(cx + 40, cz + 16) - 0.2, cz + 16, 2.9);
+    treeB('cypress', 17, a0 + 0.3, 1.1); treeB('bloom', 15, a0 + 0.75);
+    for (let i = 0; i < 40; i++) { const a = a1 + 0.3 + rng() * 2.2, r = rr(13, 19.5); const f = shrubAt((rng() * 5) | 0, cx + r * cos(a), top, cz + r * sin(a)); if (!nearBed(f[1], f[3], 2.1) && !(abs((f[3] - cz) * cos(WGATE) - (f[1] - cx) * sin(WGATE)) < 6.6 && f[1] > cx)) put(...f); }
+    treeB('olive', 15, atan2(-12, 9)); treeB('pine', hypot(15, 3), atan2(3, 15)); villa(cx + 38, gH(cx + 38, cz + 28) - 0.2, cz + 28, 2.9); // (clear of the way)
     for (let i = 0; i < 110; i++) { const a = rng() * TAU, r = rr(30, 95), x = cx + 14 + r * cos(a), z = cz + 14 + r * sin(a), h = gH(x, z); if (h < 5 && h > -3.5 && hypot(x - cx, z - cz) > re + 2) put(rocks[(rng() * 3) | 0], x, h - 0.3, z, rr(1, 4.5), qMul(qYaw(rng() * 6), qAxis(1, 0, 0.3, rr(-0.5, 0.5))), 0xffffffff, rr(0.6, 1.1)); }
   }
   put(type([xm.build()], K.SOLID), 0, 0, 0);
@@ -390,10 +445,17 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     } }
   put(type([rv.build()], K.WATER), 0, 0, 0);
   // a one-arched bridge carries the quay over the mouth, between abutments closing the quay wall
-  { const cm = new MB(2048), t = RIV_MOUTH.t, R = RB.out(t) + 0.33, tx = -sin(t), tz = cos(t), cx = R * cos(t), cz = R * sin(t), L = RIV_GAP + 1.2;
-    bridge(cm, cx - tx * L, cz - tz * L, cx + tx * L, cz + tz * L, 2.4, 10.31, 10.31, 0.3, 1, FLOOR_Y.out);
-    for (const sd of [-1, 1]) { cm.fr = [cx + tx * sd * (L + 0.9), 0, cz + tz * sd * (L + 0.9), tx, -tz, 1]; cm.mat = M.QUAY; cm.box(-1.7, FLOOR_Y.out - 0.2, -2.9, 1.7, 10.2, 2.9, 0.08, false); cm.mat = M.TRIM; cm.box(-1.8, 10.2, -3, 1.8, 10.4, 3, 0.05); cm.fr = null; }
-    put(type([cm.build()], K.SOLID), 0, 0, 0); occ.push([cx, cz, 14]); }
+  // (an arch between two causeways that reach level ground, where slopes lead down to it)
+  { const cm = new MB(4096), t = RIV_MOUTH.t, { hw, arch, end, hump } = MOUTH, R = RIV_MOUTH.r + MOUTH.out, at = (l, o = 0) => [(R + o) * cos(t) - l * sin(t), (R + o) * sin(t) + l * cos(t)];
+    for (const [a, b, h, n] of [[-end, -arch, 0, 0], [-arch, arch, hump, 1], [arch, end, 0, 0]]) {
+      const p = at(a), q = at(b), B = bridge(cm, p[0], p[1], q[0], q[1], hw, 10.31, 10.31, h, n, FLOOR_Y.out);
+      if (!n) bridgeEnd(cm, B, hw, a < 0 ? 0 : 1, LAND + 0.012, 3.2, 1.5);
+      const u0 = a === -end ? POST_IN : 0, u1 = b === end ? B.L - POST_IN : B.L, S = n ? 3 : 1;
+      for (const sd of [-1, 1]) for (let i = 0; i < S; i++) { const P = (u) => { const e = B.at(u, sd * (hw - 0.19)); return [e[0], B.top(u) + 0.34, e[1]]; }; balRun(P(mix(u0, u1, i / S)), P(mix(u0, u1, (i + 1) / S)), b === end); }
+    }
+    // the quay's copings end in a stone pier either side of the arch
+    for (const sd of [-1, 1]) { const p = at(sd * (arch - 0.9), -hw - 0.1); cm.fr = [p[0], 0, p[1], -sin(t), -cos(t), 1]; cm.mat = M.QUAY; cm.box(-0.9, FLOOR_Y.out - 0.2, -0.45, 0.9, 10.3, 0.45, 0.05, false); cm.mat = M.TRIM; cm.box(-1, 10.3, -0.52, 1, 10.5, 0.52, 0.05); cm.fr = null; }
+    put(type([cm.build()], K.SOLID), 0, 0, 0); for (const l of [-20, 0, 20]) { const p = at(l); occ.push([p[0], p[1], l ? 7 : 14]); } }
   const grad = (x, z) => [(gH(x + 4, z) - gH(x - 4, z)) / 8, (gH(x, z + 4) - gH(x, z - 4)) / 8];
   // walk the fall line a step at a time; keeps its heading across the mountains' level benches. Returns the points
   const fallLine = (x, z, sg, step, n, stop) => {

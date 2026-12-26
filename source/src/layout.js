@@ -128,6 +128,8 @@ const river = () => {
 };
 const riverLevel = (z) => { const R = river(), u = clamp((RIV_Z0 - z) / RIV_DZ, 0, RIV_N - 1e-3), i = u | 0; return R.y[i] + (R.y[i + 1] - R.y[i]) * (u - i); };
 // harbour quay section (city.js): top terrace, flight, landing, flight, lower landing
+// the south pier's deck: from the quays' top terrace (its outer edge, level with it) to the round head; its height at z
+const PIER = [454, 598], pierY = (z) => mix(10.01, 10.3, (z - PIER[0]) / (PIER[1] - PIER[0]));
 const QUAY_END = 43 * DEG + 3e-4; // half the angle the quays span around due south
 const quayY = (r) => (r < 454 ? 10 : r < 461.2 ? mix(10, 5.68, (r - 454) / 7.2) : r < 472 ? 5.68 : r < 479.2 ? mix(5.68, 1.36, (r - 472) / 7.2) : 1.36);
 // distance to the river's centre line (1e9 where there is none)
@@ -135,7 +137,35 @@ const riverDist = (x, z) => { if (z > RIV_Z0 || z < river().zh) return 1e9; cons
 // river mouth: its centre line on the outer canal's outer edge. The quay is open RIV_GAP m either side (meshCityGround),
 // under a one-arched bridge (city.js). RIV_SHELF: how far the river's low banks reach from its centre line.
 const RIV_GAP = 8.4, RIV_SHELF = 12;
+// the quay's bridge over it: half width, half length of the arch and of the whole, its centre line's distance from the bank
+const MOUTH = { hw: 2.4, arch: 10.6, end: 19.6, hump: 0.3, out: 2.3 };
 const RIV_MOUTH = (() => { let a = -440, b = RIV_Z0; for (let i = 0; i < 40; i++) { const z = (a + b) / 2, x = riverX(z); if (hypot(x, z) > RB.out(atan2(z, x))) a = z; else b = z; } const x = riverX(a); return { x, z: a, t: atan2(a, x), r: hypot(x, a) }; })();
+// the way to the west quay: the south-west avenue bends right at r = 722 into the lane (parcel band 5), follows it north,
+// then turns west and climbs to a gate in the terrace's balustrade (at angle WGATE). Points every ~2 m, arc length in
+// w[2]; wayAt: the nearest place on it [distance, arc length, side x, z, direction x, z], or null beyond 45 m
+const WGATE = 5.3 * DEG, WAY_END = 722, WAY_HW = 4.6;
+let WAY = null;
+const way = () => {
+  if (WAY) return WAY;
+  const s = SPOKES[1], P = [], q = (a, b, c, n) => { for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; P.push([u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]); } };
+  const C = (r) => [r * cos(s), r * sin(s)], G = (r) => [WQ[0] + r * cos(WGATE), WQ[1] + r * sin(WGATE)], v0 = 18.94, v1 = 20.2;
+  q(C(706), C(737), parcelPt(5, v0, 5), 18);
+  for (let v = v0 + 0.03; v < v1; v += 0.03) P.push(parcelPt(5, v, 5));
+  { const a = parcelPt(5, v1, 5), b = parcelPt(5, v1 + 0.02, 5), e = G(72), k = (e[1] - a[1]) / (b[1] - a[1]); q(a, [a[0] + (b[0] - a[0]) * k * 0.9, a[1] + (b[1] - a[1]) * k * 0.9], e, 16); }
+  for (let r = 70; r >= 22; r -= 2) P.push(G(r));
+  let l = 0; P.forEach((p, i) => { if (i) l += hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); p[2] = l; });
+  return (WAY = { P, len: l, lane: P.findIndex((p) => hypot(p[0] - parcelPt(5, v1, 5)[0], p[1] - parcelPt(5, v1, 5)[1]) < 0.01) });
+};
+const wayAt = (x, z) => {
+  if (x > -560 || x < -875 || z < 95 || z > 420) return null;
+  const { P } = way(); let D = 45, R = null;
+  for (let i = 0; i + 1 < P.length; i++) {
+    const a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = b[2] - a[2]; if (L < 1e-6) continue;
+    const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (L * L), 0, 1), ex = x - a[0] - dx * t, ez = z - a[1] - dz * t, d = hypot(ex, ez);
+    if (d < D) { D = d; const k = d > 1e-3 ? 1 / d : 0; R = [d, a[2] + L * t, k ? ex * k : -dz / L, k ? ez * k : dx / L, dx / L, dz / L]; }
+  }
+  return R;
+};
 // height of the land (and sea bed) outside the outer canal
 const terrainH = (x, z) => {
   const r = hypot(x, z), t = atan2(z, x), ro = RB.out(t), rc = coastR(t), north = northOf(x, z), d = coastD(r, t, rc);
@@ -153,14 +183,17 @@ const terrainH = (x, z) => {
   // level ground under the harbour's quays and halls
   h = mix(h, LAND - 0.06 * sstep(439, 443, r), sstep(47 * DEG, 43 * DEG, abs(angd(t, PI / 2))) * (1 - sstep(452, 470, r)));
   // coast: cliffs or shelving beaches, then the sea bed
-  const cw = 24 + 70 * sstep(0.35, 0.7, fbm(t * 6 + 4, 1.5, 2)), harbour = abs(angd(t, PI / 2)) < 41 * DEG;
+  const cw = 24 + 70 * sstep(0.35, 0.7, fbm(t * 6 + 4, 1.5, 2)), ha = abs(angd(t, PI / 2)), land = sstep(-cw * 0.5, cw * 0.5, d);
   const sea = -1.2 - min(60, max(0, -d) * 0.035) - 4 * sstep(0, 60, -d) + (fbm(x / 23, z / 23, 3) - 0.5) * 2.2 * sstep(0, 30, -d);
-  h = mix(sea, h, sstep(-cw * (harbour ? 0.05 : 0.5), cw * (harbour ? 0.2 : 0.5), d));
+  // (behind the quays the land holds its level to 5 m under their top terrace, then drops out of sight beneath it: no gap)
+  const held = sstep(-cw * 0.05, 3, d); h = mix(sea, h, ha < 41 * DEG ? held : ha < QUAY_END ? max(held, land) : land);
   // beside the quays' ends the ground takes their section and eases into the shore over ~60 m (outside only: this
   // coarse grid would poke through their landings)
   if (r > 440 && r < 487) { const a = abs(angd(t, PI / 2)), w = sstep(52 * DEG, 45 * DEG, a) * sstep(43.03 * DEG, 43.35 * DEG, a) * (1 - sstep(480, 487, r)); if (w > 0) h = mix(h, max(h, quayY(r) - 0.45), w); }
   // rocky headland under the west quay
   { const q = hypot(x - WQ[0] - 14, z - WQ[1] - 14); if (q < 95) h = max(h, mix(14, -8, sstep(30, 66, q)) + (fbm(x / 9, z / 9, 3) - 0.5) * 3 * sstep(24, 44, q)); }
+  // the way's last stretch: an even climb from the lane to the terrace, its banks as wide as it stands above the ground
+  { const w = wayAt(x, z); if (w) { const W = way(), s0 = W.P[W.lane][2], u = sstep(0, 1, (w[1] - s0) / (W.len - 12 - s0)); if (w[1] > s0) { const y = mix(10.5, 16.2, u); h = mix(h, y, sstep(7 + max(8, 2.8 * abs(y - h)), 7, w[0]) * sstep(0, 12, w[1] - s0)); } } }
   // low sandy islands in the Nile
   for (const [ix, iz, ir, ih] of ISLES) { const q = hypot(x - ix, z - iz) / ir; if (q < 1) h = max(h, -6 + (ih + 6) * (1 - q * q) ** 2 * (0.6 + 0.8 * fbm(x / 300, z / 300, 3))); }
   // the desert: dunes wherever the land is out of reach of the Nile, the river and the fields along them

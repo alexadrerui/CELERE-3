@@ -36,16 +36,36 @@ function builtY(x, z, r, t) {
 // deck over open arches: on it or under it, decided by last frame's height so a long step can't pass through.
 // `under`: the surface below.
 function deck(top, under, y0) { if (y0 >= top - 0.1) { COL[0] = top + CLEAR; COL[1] = 1e9; } else { COL[0] = under + CLEAR_W; COL[1] = top - 1.2; } COL[2] = 0; }
-// canal between Rin and Rout: its water, or the spoke's bridge
-function canal(r, lat, Rin, Rout, hump, y0) {
-  if (lat < SPOKE_W) deck(10.31 + hump * sin(PI * clamp((r - Rin + 0.4) / (Rout - Rin + 0.8), 0, 1)), WATER, y0);
+// a spoke's bridge (world.js: span) from radius a to b, and the slopes from its ends down to the paving; -1e9: beyond them
+function spanY(r, a, b, ya, yb, hump) {
+  const o = max(a - r, r - b); if (o > 3.2) return -1e9;
+  if (o > 0) return mix(r < a ? ya : yb, LAND + 0.012, o / 3.2);
+  const u = (r - a) / (b - a); return mix(ya, yb, u) + hump * sin(PI * u);
+}
+// the bridges' height at angle t, along spoke k
+function spokeY(r, t, k) {
+  const m = RB.moat(t) + 0.68; if (r < m + 3.2) return r < STAIR.r0 ? -1e9 : spanY(r, STAIR.r0, m, STAIR.y0, 10.31, 0.5);
+  const s = (a, b, h) => spanY(r, a(t) - 0.68, b(t) + 0.68, 10.31, 10.31, h);
+  return max(s(RB.civ, RB.mid, 1.15), s(RB.chi, RB.cho, k ? 0.5 : 1), s(RB.gar, RB.out, 1.15));
+}
+// canal: its water, or the spoke's bridge
+function canal(lat, top, y0) {
+  if (lat < SPOKE_W) deck(top, WATER, y0);
   else { COL[0] = WATER + CLEAR_W; COL[1] = 1e9; COL[2] = 1; }
 }
 function surfaceAt(x, z, y0) {
   const r = hypot(x, z), t = atan2(z, x);
   COL[1] = 1e9; COL[2] = 0;
-  let lat = 1e9; for (let k = 0; k < 6; k++) { const a = angd(t, SPOKES[k]); if (abs(a) < PI / 2) { const l = abs(r * sin(a)); if (l < lat) lat = l; } }
-  const ro = RB.out(t);
+  let lat = 1e9, sk = 0; for (let k = 0; k < 6; k++) { const a = angd(t, SPOKES[k]); if (abs(a) < PI / 2) { const l = abs(r * sin(a)); if (l < lat) { lat = l; sk = k; } } }
+  // the quay's bridge over the river mouth
+  if (abs(r - RIV_MOUTH.r) < 8) {
+    const a = t - RIV_MOUTH.t, l = r * sin(a), o = r * cos(a) - RIV_MOUTH.r - MOUTH.out;
+    if (cos(a) > 0 && abs(o) < MOUTH.hw && abs(l) < MOUTH.end + 3.2) {
+      const y = spanY(l, -MOUTH.end, MOUTH.end, 10.31, 10.31, 0) + (abs(l) < MOUTH.arch ? MOUTH.hump * cos(PI / 2 * l / MOUTH.arch) : 0);
+      if (abs(l) < MOUTH.arch) deck(y, WATER, y0); else COL[0] = max(y, LAND) + CLEAR; return;
+    }
+  }
+  const ro = RB.out(t), sy = lat < SPOKE_W ? spokeY(r, t, sk) : -1e9;
   if (r < ro + 0.66) {
     let f = LAND;
     if (r < 92 && r > 56.5 && lat < STAIR.hw + 0.6) f = stairY(r) + (lat > STAIR.hw ? 0.95 : 0); // stairway and its cheek walls
@@ -60,7 +80,7 @@ function surfaceAt(x, z, y0) {
       const m = RB.moat(t);
       if (r < m) {
         // moat: the spoke's bridge climbs from the quay to the stairway's foot
-        if (lat < SPOKE_W) { deck(mix(14, 10.31, clamp((r - 92) / (m + 0.4 - 92), 0, 1)) + 0.5 * sin(PI * clamp((r - 92) / (m + 0.4 - 92), 0, 1)), WATER, y0); return; }
+        if (lat < SPOKE_W) { deck(sy, WATER, y0); return; }
         COL[0] = WATER + CLEAR_W; COL[2] = 1; return;
       }
       const civ = RB.civ(t);
@@ -69,23 +89,24 @@ function surfaceAt(x, z, y0) {
         if (r < mid) {
           // middle canal, and the towers in its bays
           for (let k = 0; k < 6; k++) { const d = hypot(x - TWX[k], z - TWZ[k]); if (d < 10.5) { COL[0] = towerY(d, TOWER_HS[k]) + (d < 4 ? 0 : CLEAR); return; } }
-          canal(r, lat, civ, mid, 1.15, y0); return;
+          canal(lat, sy, y0); return;
         }
         const chi = RB.chi(t);
         if (r >= chi) {
           const cho = RB.cho(t);
-          if (r < cho) { canal(r, lat, chi, cho, 0.75, y0); return; }
+          if (r < cho) { canal(lat, sy, y0); return; }
           const gar = RB.gar(t);
-          if (r >= gar && r < ro) { canal(r, lat, gar, ro, 1.15, y0); return; }
+          if (r >= gar && r < ro) { canal(lat, sy, y0); return; }
           if (r >= ro) f = 10.3; // outer quay's coping
         }
       }
     }
+    if (sy > f) f = sy;
     if (r > 100) { const b = builtY(x, z, r, t); if (b > f) f = b; }
     COL[0] = f + CLEAR; return;
   }
   // outside the city: land mesh, what is built on it, and the water over it
-  let h = landY(x, z), nat = 1;
+  let h = landY(x, z), nat = 1; if (sy > h) { h = sy; nat = 0; }
   const sa = abs(angd(t, PI / 2));
   if (sa < 0.9 && r < 660) {
     // harbour: stepped quays, south pier and its round head, breakwaters
@@ -95,7 +116,7 @@ function surfaceAt(x, z, y0) {
     else if (r > 634 && r < 646 && sa > 8 * DEG && sa < 37 * DEG) q = 2.7;
     if (q > h) { h = q; nat = 0; }
     // the pier starts on the quays' top terrace: no way under it there
-    if (abs(x) < SPOKE_W && z > 446 && z < 598) { if (h > 7.5) COL[0] = 10.3 + CLEAR; else deck(10.3, max(h, 0), y0); return; }
+    if (abs(x) < SPOKE_W && z > PIER[0] && z < PIER[1]) { const py = pierY(z); if (h > 7.5) COL[0] = py + CLEAR; else deck(py, max(h, 0), y0); return; }
   } else if (x < -790 && x > -915) {
     // west quay: round terrace and the steps down to the sea
     const dx = x - WQ[0], dz = z - WQ[1], d = hypot(dx, dz);

@@ -161,6 +161,22 @@ function meshPlanter(lod) {
   mb.mat = M.CORE; mb.box(-1.1, 0.7, -0.34, 1.1, 0.78, 0.34, 0);
   return mb.build();
 }
+// tree bed: a square of grass in a moulded stone kerb, for the trees that stand on paving (origin at the paving; the trunk
+// goes through it). Grass is CORE with eb 255; close by, blades stand on it (each drawn from both sides)
+const BED = { half: 1.3, y: 0.27 };
+function meshTreeBed(lod) {
+  const mb = new MB(1024), r = Math.SQRT2 * BED.half, y = BED.y, P = [[r, -0.1, M.TRIM], [r, 0.09], [r - 0.07, 0.13], [r - 0.07, 0.29], [r - 0.12, 0.34], [r - 0.32, 0.34], [r - 0.36, 0.3], [r - 0.36, y - 0.05]];
+  mb.lathe(lod ? [P[0], [r, 0.34, M.TRIM], [r - 0.36, 0.34], [r - 0.36, y - 0.05]] : P, { seg: 4, a0: PI / 4, a1: PI / 4 + TAU, flat: true });
+  mb.mat = M.CORE; mb.eb = 255; const h = BED.half - 0.24; mb.poly([[-h, y, -h], [-h, y, h], [h, y, h], [h, y, -h]], [0, 1, 0], 0.8);
+  if (!lod) {
+    const rng = RNG(77);
+    for (let i = 0; i < 230; i++) {
+      const x = (rng() * 2 - 1) * (h - 0.03), z = (rng() * 2 - 1) * (h - 0.03), a = rng() * TAU, c = cos(a) * 0.02, s = sin(a) * 0.02, H = 0.08 + 0.14 * rng(), lx = (rng() - 0.5) * H, lz = (rng() - 0.5) * H;
+      for (const k of [-1, 1]) { const nx = -s * 30 * k, nz = c * 30 * k; mb.tri(mb.v(x - c, y - 0.01, z - s, nx, 1, nz, 0.55), mb.v(x + c, y - 0.01, z + s, nx, 1, nz, 0.55), mb.v(x + lx, y + H, z + lz, nx, 1, nz, 1)); }
+    }
+  }
+  return mb.build();
+}
 // water landing: steps from the coping down to the water between cheek walls (+z = water)
 function meshLanding(lod) {
   const mb = new MB(1024), w = 2.6, n = 21, ze = 0.3 + n * 0.3, top = (z) => -max(z - 0.3, 0) * 0.6 + 0.3;

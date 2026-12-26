@@ -367,7 +367,10 @@ fn terrain(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f, tv: vec3f) -> Mt {
   o.alb = mix(o.alb, rock, rk); o.rough = mix(o.rough, .8, rk); o.nb = mix(o.nb, rn, rk);
   // roads: the spokes continue as pale stone ways
   let a6 = (fract((th - PI * .5) / (PI / 3.) + .5) - .5) * (PI / 3.); let lat = abs(r * sin(a6));
-  let road = (1. - ss(4.6, 5.4, lat + (B.a - .5) * .6)) * ss(-3., 1., h) * (1. - ss(760., 900., r)) * step(0., cos(a6));
+  var road = (1. - ss(4.6, 5.4, lat + (B.a - .5) * .6)) * ss(-3., 1., h) * (1. - ss(760., 900., r)) * step(0., cos(a6));
+  // (the south-west one bends into the way to the west quay, which the map marks as track and verge at once)
+  if (p.x < 0. && p.z > 0.) { road *= 1. - ss(${WAY_END - 4}., ${WAY_END + 1}., r); }
+  road = max(road, ss(.5, .7, mp.r * mp.b + (B.a - .5) * .15) * ss(-3., 1., h));
   if (road > 0.) { let m = marble(p, dx, dy, w, vec3f(0.)); let g = p.xz / 1.6; let f = min(fract(g), 1. - fract(g)) * 1.6; o.alb = mix(o.alb, vec3f(.72, .69, .62) * m.rgb * (1. - .4 * line(min(f.x, f.y), .012, fw)), road); o.rough = mix(o.rough, .5, road); o.nb *= 1. - road * .8; }
   // shore: wet rock and sand, then the sea bed with weed
   let bsand = vec3f(.62, .5, .36) * (.8 + .4 * B.a);
@@ -606,6 +609,11 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     let g = vec3f(cos(q.x * 1.7 + 2. * sin(q.y * 1.1 + t * 1.3)), .5 * cos(q.y * 2.3 + t * 1.9 + q.x), cos(q.z * 1.9 + 2. * sin(q.y * 1.3 + t * 1.1 + q.x)));
     o.alb = vec3f(.007, .0085, .012); o.metal = .75; o.rough = .12; o.nb = -(g - N * dot(g, N)) * .16 * sat(1. - fw / 1.2);
   } else if (mat == 8u) { o.alb = vec3f(.84, .86, .88); o.metal = 1.; o.rough = .2; }
+  else if (mat == 11u && i.uv.y > .5) {
+    // grass of the tree beds: the lawn's greens, watered
+    let C = tri(tNoiseA, p, dx, dy, w, .23); let B = tri(tNoiseA, p, dx, dy, w, 2.7);
+    o.alb = mix(vec3f(.06, .115, .03), vec3f(.15, .19, .06), ss(.3, .7, C.r + (B.g - .4) * .5)) * (.75 + .6 * B.a); o.rough = .85; o.trans = .2;
+  }
   else if (mat == 11u) { o.alb = i.tint.rgb * i.tint.rgb * .22; o.rough = .9; o.trans = .2; } // cypress core, planter soil
   else if (mat == 12u) {
     let g = p.xz / .9; let f = min(fract(g), 1. - fract(g)) * .9; let m = marble(p, dx, dy, w, vec3f(0.));
