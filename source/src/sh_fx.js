@@ -150,6 +150,22 @@ const W_FX2 = /*wgsl*/`
   let sh = shw;
   let H = normalize(V + L); let a = max(rough2 * 2., .0008);
   col += view.sunc.rgb * sh * min(ggxD(sat(dot(N, H)), sqrt(a)) * ggxV(sat(dot(N, L)), nv, sqrt(a)), select(90., 30., kind == 2u)) * sat(dot(N, L)) * (.02 + .98 * pow(1. - sat(dot(V, H)), 5.));
+  if (kind == 0u && i.uv.y > .01) {
+    // rapids: foam in broken threads drawn out along the current (i.n leans downstream), sliding down it in two fading
+    // phases; more where steeper, less by the banks
+    let dn = normalize(i.n.xz); let sp = 1.6 + 3.4 * i.uv.y; let u = abs(i.uv.z * 2. - 1.); var f = 0.; var g = 0.;
+    for (var k = 0; k < 2; k++) {
+      let ph = fract(view.cam.w * .3 + .5 * f32(k)); let q = p.xz - dn * sp * ph / .3 + 17.3 * f32(k); let w = 1. - abs(2. * ph - 1.);
+      for (var j = -2; j <= 2; j++) {
+        let o = dn * f32(j);
+        f += w * .2 * textureSampleGrad(tNoiseA, sRep, (q + o * 1.2) / 9.7, dx / 9.7, dy / 9.7).r; g += w * .2 * textureSampleGrad(tNoiseA, sRep, (q + o * .35).yx / 2.3, dx.yx / 2.3, dy.yx / 2.3).r;
+      }
+    }
+    let am = i.uv.y * (1. - .55 * ss(.35, .8, u)); let th = .5 + (f - .5) * 2.4 + (g - .5) * 2.2; let cut = mix(1.05, .4, sqrt(am));
+    let foam = (.72 * ss(cut, cut + .34, th) + .28 * ss(cut - .4, cut + .25, th)) * ss(.1, .4, i.uv.y);
+    let sun = view.sunc.rgb * sh; col = mix(col, amb * vec3f(.1, .2, .2) + sun * vec3f(.022, .05, .05), .62 * ss(.15, .7, i.uv.y) * ss(0., .5, thick0) * (1. - F)); // (full of air: cloudy)
+    col = mix(col, (amb * .5 + sun * vec3f(.135, .155, .175)) * (.6 + .8 * g), foam * .85);
+  }
   if (kind == 2u) {
     // thin foam at the shore
     let f = textureSampleGrad(tNoiseA, sRep, p.xz / 5. + vec2f(view.cam.w * .02), dx / 5., dy / 5.);

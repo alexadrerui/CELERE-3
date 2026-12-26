@@ -147,7 +147,7 @@ await say('Raising the city…', 0.2);
 keep('atlantisLoad', 1);
 addEventListener('pagehide', () => keep('atlantisLoad', ''));
 const Wd = buildWorld();
-landY = Wd.ground; setHard(Wd.hard); setBell(Wd.hard.bell); addSolids(Wd.hard.solids, () => complexOn); addSolids(Wd.hard.sphinx); // collision ground: the terrain as this level draws it near the camera; and the buildings
+landY = Wd.ground; setHard(Wd.hard); setBell(Wd.hard.bell); addSolids(Wd.hard.solids, () => complexOn); addSolids(Wd.hard.sphinx); addSolids(Wd.hard.cave); // collision ground: the terrain as this level draws it near the camera; and the buildings
 await say('Planting gardens…', 0.7);
 let nV = 0, nIx = 0;
 for (const m of Wd.meshes) { m.v0 = nV; m.i0 = nIx; m.ni = m.ib.length; nV += m.nv; nIx += m.ni; }

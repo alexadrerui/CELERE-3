@@ -510,7 +510,7 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     }
   }
   else if (mat == 13u) { o = ground(p, dx, dy, fw, N); }
-  else if (mat == 10u) { o = terrain(p, dx, dy, fw, N, i.uv); }
+  else if (mat == 10u) { o = terrain(p, dx, dy, fw, N, i.uv); let lit = ss(.02, .55, i.ao); o.alb *= lit; o.nb *= lit; } // (the land is never under .6: only the cave goes dark)
   else if (mat == 2u) {
     let A = tri(tNoiseA, p, dx, dy, w, .33); let B = tri(tNoiseA, p, dx, dy, w, 3.1);
     o.alb = mix(vec3f(.8, .68, .52), i.tint.rgb, .55) * (1. - .08 * (A.r - .5) - .05 * (B.a - .5)); o.rough = .78; o.nb = triN(p, dx, dy, w, 3.3, false) * .2;

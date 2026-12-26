@@ -6,13 +6,13 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
   const rngA = RNG(20261), rngB = RNG(90210); let rng = rngA; const rr = (a, b) => a + (b - a) * rng();
   // what decides whether something is placed at all looks at the land as it was before the way to the north avenue: a
   // different answer would shift every random number after it, and with them the whole countryside
-  const gN = (x, z) => gH(x, z, inRing(x, z) && eastWays().some((W, i) => i && wayNear(W, x, z)));
+  const gN = (x, z) => gH(x, z, inDam(x, z) || inRing(x, z) && eastWays().some((W, i) => i && wayNear(W, x, z)));
   // bushes and rocks (`loose`) are not put down on the way to the west quay
   const inWalk = (x, z, m) => { const zn = zoneOf(x, z); return (zn === 4 || zn === 6) && (edgeDist(x, z) < KERB.bank + m || spokeLat(x, z) < KERB.city + m); }; // the garden quarters' paved ways
   const onWalk = (x, z, m) => { if (inWalk(x, z, m)) return true; const e = hypot(x, z) - RB.out(atan2(z, x)); return e > -1 && e < QWALK.b + m; }; // the outer quay's walk (and coping)
   let mute = false; // nothing is planted while set
   let onMoved = () => false;
-  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute) return; if (loose.has(ty) && (y < 16 || (z < 420 && (x > -46 || z < -290) && y - gH(x, z) < 2))) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
+  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute) return; if (loose.has(ty) && inDam(x, z)) { const w = damAt(x, z); const c = damWorks().cave, s = (x - c.x) * c.tx + (z - c.z) * c.tz; if (min(w.d, w.p) < 18 || w.f < RIV_SHELF || (s > -5 && s < 50 && abs((z - c.z) * c.tx - (x - c.x) * c.tz) < 25)) return; } if (loose.has(ty) && (y < 16 || (z < 420 && (x > -46 || z < -290) && y - gH(x, z) < 2))) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
   // plant types
   // leaf tints are square roots (the shader squares them); alpha seeds the flower colour
   // olive: tamarisk, plane: sycamore fig, pine: umbrella acacia, bloom: flowering acacia, cypress: date palm
@@ -350,9 +350,19 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
   }
   for (let gx = -2900; gx < 3100; gx += 16) for (let gz = -3400; gz < -500; gz += 16) {
     const x = gx + rr(0, 16), z = gz + rr(0, 16), r = hypot(x, z); if (r <= 1160 || northOf(x, z) < 0.15 || riverDist(x, z) < RIV_SHELF) continue;
-    const h = gH(x, z); if (h < 2.5 || h > 520 || abs(gH(x + 8, z) - h) + abs(gH(x, z + 8) - h) > 11) continue;
+    const h = gN(x, z); if (h < 2.5 || h > 520 || abs(gN(x + 8, z) - h) + abs(gN(x, z + 8) - h) > 11) continue;
     wild(x, z, true);
   }
+  // green along the pyramids' lake (the desert's side) and the stream that feeds it: palms in clumps, bushes, stones
+  { const keep = rng; rng = RNG(4711);
+    for (let gx = -1740; gx < -580; gx += 11) for (let gz = -2040; gz < -1040; gz += 11) {
+      const x = gx + rr(0, 11), z = gz + rr(0, 11), q = rng(), w = damAt(x, z), near = max(sstep(58, 22, w.d) * (1 - w.e), sstep(46, 18, w.f)); if (min(w.d, w.p) < 18 || w.f < RIV_SHELF + 2 || q > near * 0.75) continue;
+      const h = gH(x, z), grove = fbm(x / 52 + 2, z / 52 + 6, 2) + near * 0.1; if (abs(gH(x + 4, z) - h) + abs(gH(x, z + 4) - h) > 4.5) continue;
+      if (grove > 0.52 && q < near * 0.42) tree('cypress', x, h, z, rr(0.8, 1.25), undefined, 0.6);
+      else if (q < near * 0.6) shrub((rng() * 5) | 0, x, h, z, rr(0.8, 1.4));
+      else { const s = rr(0.4, 1.6); put(rocks[(rng() * 3) | 0], x, h - 0.35 * s, z, s, qYaw(rng() * 6), FIELDSTONE, rr(0.7, 1.1)); }
+    }
+    rng = keep; }
   for (const f of cleared) f();
   // the way to the west quay: paved like the avenue (track and verge at once, see `terrain`); palms along its last
   // stretch, and a grove where the avenue used to run on to the shore
@@ -524,17 +534,32 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
   put(type([xm.build()], K.SOLID), 0, 0, 0);
 
   // the river and the mountain waterfalls
-  // river: a ribbon at the level layout.js found, white where its bed drops, a fall above its source. At the mouth it
-  // runs a few metres into the canal, just under its surface (against z-fighting). FALL params: a across, b bed steepness.
-  const rv = new MB(4096), fm = new MB(1 << 14), RV = river(), tops = []; rv.mat = 0; rv.ea = 0; fm.mat = M.FALL;
-  { let pa = -1, pb = -1, qa = -1, qb = -1, py = WATER;
-    for (let z = RIV_MOUTH.z + 4; z > RV.zh + 34; z -= 3) {
-      const x = riverX(z), y = riverLevel(z) - (z > RIV_MOUTH.z - 2 ? 0.012 : 0), dx = riverX(z - 1) - x, l = hypot(dx, 1), w = RIV_SHELF - 2, v = 5;
-      const A = rv.v(x - w / l, y, z - w * dx / l, 0, 1, 0), B = rv.v(x + w / l, y, z + w * dx / l, 0, 1, 0); if (pa >= 0) rv.quad(pa, A, B, pb); pa = A; pb = B;
-      const sl = (y - py) / (3 * l); fm.eb = round(clamp(sl * 2.5, 0, 1) * 255);
-      fm.ea = 0; const C = fm.v(x - v / l, y + 0.1, z - v * dx / l, 0, 1, 0.3); fm.ea = 255; const D = fm.v(x + v / l, y + 0.1, z + v * dx / l, 0, 1, 0.3); if (qa >= 0 && sl > 0.16) fm.quad(qa, C, D, qb); qa = C; qb = D; py = y;
-    } }
+  // river: a ribbon at the level layout.js found. At the mouth it runs a few metres into the canal, just under its
+  // surface (against z-fighting). FALL params: a across, b bed steepness.
+  const rv = new MB(4096), fm = new MB(1 << 14), RV = river(), tops = []; fm.mat = M.FALL;
+  // P: x, z, level, upstream. Where the bed drops the water breaks into foam (fsWater): b how much, c across; the
+  // normal leans downstream, which is only read for the way the foam runs (c stops at 250: 255 is a hovering crystal)
+  const ribbon = (m, P) => {
+    const n = P.length, w = RIV_SHELF - 2, S = P.map((p, i) => { const a = P[max(i - 1, 0)], b = P[min(i + 1, n - 1)]; return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; }); let pa = -1, pb = -1; m.mat = 0; m.ea = 0;
+    P.forEach((p, i) => {
+      let sl = 0, k = 0; for (let j = max(i - 3, 0); j <= min(i + 3, n - 1); j++) { sl += S[j][2] / hypot(S[j][0], S[j][1]); k++; }
+      const [dx, dz] = S[i], l = hypot(dx, dz), V = (o) => m.v(p[0] + dz / l * o, p[2], p[1] - dx / l * o, -dx / l, 1, -dz / l); m.eb = round(sstep(0.03, 0.42, sl / k) * 255);
+      m.ec = 0; const A = V(-w); m.ec = 250; const B = V(w); if (pa >= 0) m.quad(pa, A, B, pb); pa = A; pb = B;
+    });
+    m.eb = m.ec = 0;
+  };
+  { const P = []; for (let z = RIV_MOUTH.z + 4; z > RV.zh + 34; z -= 3) P.push([riverX(z), z, riverLevel(z) - (z > RIV_MOUTH.z - 2 ? 0.012 : 0)]); ribbon(rv, P); }
   put(type([rv.build()], K.WATER), 0, 0, 0);
+  // the pyramids' lake, its harbour, and the stream that feeds it, the same way; each runs in under its banks
+  { const W = damWorks(), m = new MB(2048), g = LV > 1 ? 22 : 9, y = DAM.y, a = W.bank(1, g), b = W.bank(-1, g); m.mat = 0; m.ea = 0;
+    const V = (p, Y = y) => m.v(p[0], Y, p[1], 0, 1, 0); let pa = V(a[0]), pb = V(b[0]);
+    for (let i = 1; i < a.length; i++) { const A = V(a[i]), B = V(b[i]); m.quad(pa, A, B, pb); pa = A; pb = B; }
+    for (const [x0, z0, x1, z1] of [W.chan, W.basin]) m.quad(V([x0 - g, z0 - g]), V([x0 - g, z1 + g]), V([x1 + g, z1 + g]), V([x1 + g, z0 - g]));
+    ribbon(m, W.feed.slice(0, -1).map((p, i) => [p[0], p[1], p[3] - (i < 20 ? 0.012 : 0)]));
+    put(type([m.build()], K.WATER), 0, 0, 0);
+    // the cave it comes out of, and stones fallen before its mouth
+    const c = W.cave, cv = meshCave(); put(type([cv], K.SOLID), c.x, c.y, c.z); hard.cave = [[cv, c.x, c.y, c.z, 0]];
+    for (const [s, v, k] of [[-3, -12.5, 2.6], [-6.5, -14, 1.5], [-2, 13, 3.1], [-7, 12.2, 1.7], [-10, 14.5, 2.2], [-12, -11.8, 1.1], [-4.5, 9.4, 1.2]]) { const x = c.x + c.tx * s - c.tz * v, z = c.z + c.tz * s + c.tx * v; putAny(rocks[abs(round(v)) % 3], x, gH(x, z) - 0.25 * k, z, k, qYaw(v * 2.3 + s), FIELDSTONE, 0.95); } }
   // a one-arched bridge carries the quay over the mouth, between abutments closing the quay wall
   // (an arch between two causeways that reach level ground, where slopes lead down to it)
   { const cm = new MB(4096), t = RIV_MOUTH.t, { hw, arch, end, hump } = MOUTH, R = RIV_MOUTH.r + MOUTH.out, at = (l, o = 0) => [(R + o) * cos(t) - l * sin(t), (R + o) * sin(t) + l * cos(t)];
@@ -595,7 +620,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
   }
   if (AUTO) console.log('falls from ' + tops.map((p) => `${p[0][0].toFixed(0)},${gH(p[0][0], p[0][1]).toFixed(0)},${p[0][1].toFixed(0)} (${p.length} steps)`).join(' · '));
   fm.ea = fm.eb = 0;
-  put(type([fm.build()], K.SOLID, 1e9, 1e9, 1e9, 0, NO_NEAR), 0, 0, 0);
+  if (tops.length) put(type([fm.build()], K.SOLID, 1e9, 1e9, 1e9, 0, NO_NEAR), 0, 0, 0);
 
   // the pyramids, and a great sphinx below them watching the city
   for (const P of PYRAMIDS) { put(type([meshPyramid(P[2], P[3])], K.SOLID), P[0], pyrBase(P) - 0.5, P[1]); occ.push([P[0], P[1], P[2] * 1.5]); }

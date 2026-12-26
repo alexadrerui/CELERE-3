@@ -204,6 +204,26 @@ function meshLanding(lod) {
 }
 function meshUrn() { const mb = new MB(256); mb.mat = M.TRIM; mb.lathe([[0.26, 0], [0.3, 0.05], [0.3, 0.1], [0.16, 0.2], [0.2, 0.34], [0.42, 0.62], [0.47, 0.84], [0.4, 0.98], [0.44, 1.04], [0.4, 1.08], [0.3, 1.02]], { seg: 12 }); return mb.build(); }
 // shore boulder: a noise-pushed sphere (n rings; Low: 4)
+// the cave the lake's stream comes out of (damWorks): an outcrop against the cliff with a tunnel into it, one sheet of
+// rock from the tunnel's dark end out over the brow and back into the mountain. Rows [distance in, half width, crown,
+// foot, roughness, occlusion]; x, z from the mouth, y from the water. In the mountain's own rock (TERRAIN, steep)
+function meshCave() {
+  const { cave: c } = damWorks(), n = LV > 1 ? 18 : 48, R = [], G = [], mb = new MB(4096); mb.mat = M.TERRAIN; mb.ea = 255; mb.eb = 0; mb.ec = 128;
+  for (const s of [13, 12, 11, 9.5, 8, 6, 4.5, 3, 1]) R.push([s * (LV > 1 ? 0.55 : 1), mix(8.8, 6, s / 13) * (s > 12 ? 0.02 : 1), mix(8.2, 5, s / 13) * (s > 12 ? 0.1 : 1), -3, 1.3, mix(0.55, 0, sstep(0, 11, s))]);
+  for (const [s, w, h, a] of [[-0.6, 9.3, 8.9, 0.6], [-1.8, 10.8, 10.4, 0.85], [-1.7, 12.8, 12.4, 1], [0.6, 15.4, 14, 1], [3.4, 18, 15.6, 1]]) R.push([s, w, h, -13, 2.4, a]);
+  for (let s = 6; s <= 48; s += LV > 1 ? 6 : 2.4) R.push([s, 20 + 5 * sstep(4, 22, s), 17 + 6 * sstep(4, 20, s) + 0.12 * s, -20, 4, 1]);
+  for (const [s, w, h, f, k] of R) G.push(Array.from({ length: n + 1 }, (_, j) => {
+    const a = j / n * PI, u = -cos(a), q = sin(a) ** 0.62, y0 = f + (h - f) * q * (f < -5 ? 1 + 0.2 * (fbm(j * 0.21 + 3, s * 0.05, 2) - 0.5) : 1), foot = f < -5 ? (1 - q) ** 2 : 0, v0 = sign3(u) * abs(u) ** 0.8 * w * (1 + 0.35 * foot), X = c.x + c.tx * s - c.tz * v0, Z = c.z + c.tz * s + c.tx * v0;
+    // rough at three sizes, in ledges a few metres thick that stand out one over another
+    const e = (y0 + 3 * fbm(X / 17, Z / 17, 2)) / 3.6, ledge = sstep(0, 0.75, e - floor(e)) - 0.5, d = k * ((fbm(X / 21 + 9, Z / 21 + y0 / 16, 2) - 0.5) * 1.1 + (fbm(X / 12 + y0 / 10 + 4, Z / 12 - y0 / 14 + 8, 3) - 0.5) * 2.3 + (fbm(X / 3.7 + y0 / 3, Z / 3.7 - y0 / 4, 2) - 0.5) * 0.8 - ledge * 0.55), v = v0 + u * d, S = s - (k === 2.4 ? d * 0.6 : 0) - foot * 9;
+    return [c.tx * S - c.tz * v, y0 + q * d * 0.8, c.tz * S + c.tx * v];
+  }));
+  // (the end wall's normals look down, out of the low sun)
+  const id = G.map((r, i) => r.map((p, j) => { if (i < 2) return mb.v(p[0], p[1], p[2], -c.tx * 0.3, -1, -c.tz * 0.3, 0); const A = G[min(i + 1, G.length - 1)][j], B = G[max(i - 1, 0)][j], C = r[min(j + 1, n)], D = r[max(j - 1, 0)], N = vcross([C[0] - D[0], C[1] - D[1], C[2] - D[2]], [A[0] - B[0], A[1] - B[1], A[2] - B[2]]); return mb.v(p[0], p[1], p[2], N[0], N[1], N[2], R[i][5]); }));
+  for (let i = 0; i + 1 < id.length; i++) for (let j = 0; j < n; j++) mb.quad(id[i][j], id[i][j + 1], id[i + 1][j + 1], id[i + 1][j]);
+  return mb.build();
+}
+const sign3 = (u) => (u < 0 ? -1 : 1);
 function meshRock(seed, n = 9) {
   const mb = new MB(512), o = seed * 7.3; mb.mat = M.ROCK;
   for (let i = 0; i <= n; i++) for (let j = 0; j <= n * 2; j++) {

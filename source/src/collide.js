@@ -138,7 +138,7 @@ function surfaceAt(x, z, y0) {
   }
   if (r < 900) { const b = builtY(x, z, r, t); if (b > h) { h = b; nat = 0; } }
   // sea, and the river in its valley
-  let w = 0; if (z < RIV_Z0 && riverDist(x, z) < RIV_SHELF - 2) w = riverLevel(z);
+  let w = 0; if (z < RIV_Z0 && riverDist(x, z) < RIV_SHELF - 2) w = riverLevel(z); else if (x < -560) w = max(w, damWater(x, z));
   if (h < w) COL[0] = w + CLEAR_W; else COL[0] = h + CLEAR;
   COL[2] = nat;
 }

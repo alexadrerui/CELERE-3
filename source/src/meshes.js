@@ -291,7 +291,7 @@ function meshTerrain() {
     for (let i = 0; i < NR; i++) {
       const r = r0 + radii[i], o = (i * W1 + j) * 3, x = r * c, z = r * s, rd = r < 3600 ? riverDist(x, z) : 1e9; P[o] = x; P[o + 2] = z;
       // the first ring is the quay coping's back, except where the river passes under it
-      P[o + 1] = i === 0 && rd > RIV_GAP - 0.4 ? LAND : terrainH(x, z); E[o + 1] = 255 * (1 - sstep(RIV_SHELF - 5, RIV_SHELF + 6, rd));
+      P[o + 1] = i === 0 && rd > RIV_GAP - 0.4 ? LAND : terrainH(x, z); E[o + 1] = 255 * (inDam(x, z) ? damWet(x, z) : 1 - sstep(RIV_SHELF - 5, RIV_SHELF + 6, rd));
     }
   }
   const S = new Float32Array(NR * W1), S2 = new Float32Array(NR * W1), at = (i, j) => clamp(i, 0, NR - 1) * W1 + (j + NA) % NA;

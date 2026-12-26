@@ -231,6 +231,69 @@ const wayAt = (x, z) => {
   if (inRing(x, z)) eastWays().forEach((W, i) => { const w = wayNear(W, x, z); if (w && (!R || w[0] < R[0])) { R = w; w.push(i); } });
   return R;
 };
+// the pyramids' waterworks, after Giza's: a dam (x, z, unit vector along it; n: upstream) across the head of the western
+// inlet, a lake at level y behind the pyramids, their harbour (channel and basin) on its east side, the river harbour
+// below the dam at the Nile's level, and a stream from the mountains that feeds the lake
+const DAM = { x: -1112, z: -1080, tx: 0.86, tz: -0.51, y: 12, crest: 15.2, half: 100 };
+const inDam = (x, z) => x > -1800 && x < -560 && z > -2100 && z < -870;
+// a curve through points (any number of values each), n steps a span
+const curveOf = (P, n) => { const o = []; for (let i = 0; i + 1 < P.length; i++) for (let k = 0; k < n; k++) { const t = k / n, a = P[max(i - 1, 0)], b = P[i], c = P[i + 1], d = P[min(i + 2, P.length - 1)]; o.push(b.map((_, j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3))); } o.push(P[P.length - 1]); return o; };
+// signed distance to a polygon's outline (negative inside)
+const polyDist = (P, x, z) => {
+  let d = 1e18, s = 1;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const a = P[i], b = P[j], ex = b[0] - a[0], ez = b[1] - a[1], wx = x - a[0], wz = z - a[1], t = clamp((wx * ex + wz * ez) / (ex * ex + ez * ez), 0, 1); d = min(d, (wx - ex * t) ** 2 + (wz - ez * t) ** 2);
+    if ((a[1] > z) !== (b[1] > z) && x < ex * (z - a[1]) / ez + a[0]) s = -s;
+  }
+  return s * sqrt(d);
+};
+let damPlan = null;
+const damWorks = () => {
+  if (damPlan) return damPlan;
+  // the lake's axis from the dam up: x, z, half width; its two banks g metres out (west, the desert's, wanders)
+  const A = curveOf([[-1112, -1085, 60], [-1200, -1230, 75], [-1300, -1395, 95], [-1395, -1555, 100], [-1480, -1700, 90], [-1550, -1830, 46]], 5);
+  const bank = (sd, g = 0) => A.map((p, i) => { const a = A[max(i - 1, 0)], b = A[min(i + 1, A.length - 1)], l = hypot(b[0] - a[0], b[1] - a[1]), w = p[2] + g + (sd < 0 ? (fbm(i * 0.6 + 3, 7.7, 2) - 0.5) * 44 * sstep(0, 5, i) : 0); return [p[0] - (b[1] - a[1]) / l * w * sd, p[1] + (b[0] - a[0]) / l * w * sd]; });
+  damPlan = { A, bank, lake: [...bank(1), ...bank(-1).reverse()], port: [[-1135, -1062], [-1072, -1062], [-1000, -960], [-1000, -905], [-1062, -985], [-1110, -985]],
+    chan: [-1260, -1440, -1140, -1410], basin: [-1150, -1475, -1075, -1375], feed: [] }; // (rectangles: x0, z0, x1, z1)
+  // the stream, from the lake up: x, z, length so far, water level (as `river`: down from its source, never rising)
+  const F = curveOf([[-1535, -1800], [-1530, -1860], [-1440, -1905], [-1300, -1930], [-1150, -1962], [-1000, -1915], [-800, -1890], [-690, -1935], [-602.5, -1975]], 34); let s = 0;
+  F.forEach((p, i) => { if (i) s += hypot(p[0] - F[i - 1][0], p[1] - F[i - 1][1]); p[2] = s; });
+  const n = F.length, b = F.map((p, i) => { const a = F[max(i - 1, 0)], c = F[min(i + 1, n - 1)], l = hypot(c[0] - a[0], c[1] - a[1]), ox = (c[1] - a[1]) / l * 9, oz = (a[0] - c[0]) / l * 9; return min(landWas(p[0], p[1]), landWas(p[0] + ox, p[1] + oz), landWas(p[0] - ox, p[1] - oz)); });
+  const inside = F.findIndex((p) => p[2] > s - 36); for (let i = inside; i < n; i++) b[i] = min(b[i], b[inside] + (F[i][2] - F[inside][2]) * 0.015); // (all but level in its cave)
+  let y = b[n - 1] - 0.8; for (let i = n - 1; i >= 0; i--) { y = max(DAM.y, min(y, b[i] - 0.8, DAM.y + max(0, F[i][2] - 70) * 0.3)); F[i][3] = y; }
+  for (let k = 0; k < 6; k++) for (let i = 1; i < n - 1; i++) F[i][3] = (F[i - 1][3] + 2 * F[i][3] + F[i + 1][3]) / 4;
+  damPlan.feed = F;
+  // it comes out of a cave at the cliff's foot: its mouth, the way in (unit vector), the water's level
+  { const e = F[n - 1], m = F.find((p) => p[2] > e[2] - 32), l = hypot(e[0] - m[0], e[1] - m[1]); damPlan.cave = { x: m[0], z: m[1], tx: (e[0] - m[0]) / l, tz: (e[1] - m[1]) / l, y: m[3] }; }
+  return damPlan;
+};
+const rectDist = (R, x, z) => { const dx = max(R[0] - x, x - R[2]), dz = max(R[1] - z, z - R[3]); return min(max(dx, dz), 0) + hypot(max(dx, 0), max(dz, 0)); };
+// at a point near them: d, signed distance to the lake or the pyramids' harbour; p, to the river harbour; f, u: distance
+// to the stream and place along it (index); e: 0 on the desert's side of the lake, 1 on the pyramids' (stone quays)
+let damMemo = [NaN, NaN, null];
+const damAt = (x, z) => {
+  if (damMemo[0] === x && damMemo[1] === z) return damMemo[2];
+  const W = damWorks(), dl = polyDist(W.lake, x, z), d = min(dl, rectDist(W.chan, x, z), rectDist(W.basin, x, z)); let b = 1e18, c = 0, f = 1e18, u = 0;
+  for (let i = 0; i + 1 < W.A.length; i++) { const a = W.A[i], q = W.A[i + 1], D = (x - (a[0] + q[0]) / 2) ** 2 + (z - (a[1] + q[1]) / 2) ** 2; if (D < b) { b = D; c = ((q[0] - a[0]) * (z - a[1]) - (q[1] - a[1]) * (x - a[0])) / hypot(q[0] - a[0], q[1] - a[1]); } }
+  if (z < -1740) W.feed.forEach((q, i) => { const D = (x - q[0]) ** 2 + (z - q[1]) ** 2; if (D < f) { f = D; u = i; } });
+  return (damMemo = [x, z, { d, p: polyDist(W.port, x, z), f: sqrt(f), u, e: sstep(-20, 20, c) }])[2];
+};
+// how far the works reach over what the land was: water's level there, or -1e9
+const damWater = (x, z) => { if (!inDam(x, z)) return -1e9; const w = damAt(x, z); return w.d < 9 && (x - DAM.x) * -0.51 + (z - DAM.z) * -0.86 > 0 ? DAM.y : w.f < RIV_SHELF - 2 ? damWorks().feed[w.u][3] : -1e9; };
+// the land they are dug into
+const damLand = (x, z, h) => {
+  const W = damWorks(), w = damAt(x, z), { d, p, f, e } = w;
+  const cut = (h, d, L, dp, up) => (d < 0 ? L - dp * sstep(0, -14, d) : d < 16 ? L + min(d * 0.2, up) : clamp(h, L + up - max(0, d - 28) * 0.35, L + up + (d - 16) * (0.3 + 0.25 * fbm(x / 60, z / 60, 2))));
+  if (d < 220) h = cut(h, d, DAM.y, 6, 1.8);
+  if (f < 260) { const q = f + (fbm(x / 23 + 7.7, z / 23 + 3.1, 2) - 0.5) * 3.2, L = W.feed[w.u][3], g = q < 4.5 ? L - 1.6 : q < 8 ? L - 1.6 + (q - 4.5) * 0.457 : q < RIV_SHELF ? L + (q - 8) * 0.14 : clamp(h, L + 0.56 - (q - RIV_SHELF) * 0.5, L + 0.56 + (q - RIV_SHELF) * mix(0.5, 3, sstep(33, 27, W.feed[W.feed.length - 1][2] - W.feed[w.u][2]))); h = mix(h, d < 6 ? min(h, g) : g, sstep(0, 6, W.feed[W.feed.length - 1][2] - W.feed[w.u][2])); }
+  if (p < 120) { const g = cut(h, p, 0, 6, 2.5); h = mix(min(h, g), g, sstep(-2, 1, h)); }
+  // an earthen dyke stands where the dam will
+  const a = abs((x - DAM.x) * DAM.tx + (z - DAM.z) * DAM.tz), n = abs((x - DAM.x) * -0.51 + (z - DAM.z) * -0.86);
+  return max(h, DAM.crest - (max(0, n - 5) + max(0, a - DAM.half)) * 0.6);
+};
+// river proximity there for the terrain's material: green on the desert's shore and by the stream, bare by the quays and the dyke
+// (which Low's rule for wet ground, `hk` in meshTerrain, would sink)
+const damWet = (x, z) => { const { d, p, f, e } = damAt(x, z); const n = (x - DAM.x) * -0.51 + (z - DAM.z) * -0.86; if (n < 36 && (n > -36 || p > 16)) return 0; return max(0.55 * sstep(62, 12, d) * (1 - e), 1 - sstep(RIV_SHELF - 5, RIV_SHELF + 6, f), 0.5 * sstep(48, 18, f), min(d, p) < 16 ? 0.052 : 0); };
 // height of the land (and sea bed) outside the outer canal
 // heights along eastern way k, every ~4 m: the land's own as the ways before it left it, smoothed over some 50 m (less
 // toward its ends); straight across the river
@@ -306,6 +369,7 @@ const terrainH = (x, z) => {
     h = mix(h, pyrBase(P), sstep(R, P[2] * 1.2, (dx ** 4 + dz ** 4) ** 0.25)); // (sloping away over 60 m and more, no two sides alike)
     if (q > P[2] * 0.85 && q < P[2] * 1.16) h = max(h, pyrBase(P) + (P[2] * 1.16 - q) * (0.28 + 0.25 * fbm(x / 40 + 3, z / 40 + 1, 2))); // and sand drifted against its foot
   }
+  if (grading > 98 && inDam(x, z)) h = damLand(x, z, h);
   // (falling away again before the land's edge at ~7 km, so no hard rim shows against the sky)
   // the great sphinx's hollow, its sides drifted over with sand
   { const e = hypot(x - SPHINX[0], z - SPHINX[1]) / (SPHINX[2] * (0.9 + 0.2 * fbm(x / 12 + 5, z / 12 + 3, 2))); if (e < 1.7) h = mix(h, SPHINX[3], sstep(1.7, 0.96, e)); }
