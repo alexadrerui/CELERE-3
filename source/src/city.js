@@ -287,10 +287,12 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
     const use = parcelUse(b, s); if (!use.farm) continue;
     // a farmstead with trees in the corner of every other parcel with level ground
     if (h2(b * 3 + 1, s * 11 + 5) < 0.5) {
-      const [x, z] = parcelPt(b + 0.24, s + 0.26, b), g = gN(x, z), h = gH(x, z);
+      let [x, z] = parcelPt(b + 0.24, s + 0.26, b), h = gH(x, z); const g = gN(x, z);
       if (open(x, z, 15) && noTree(x, z, 11) && g > 6 && abs(gN(x + 8, z) - g) + abs(gN(x, z + 8) - g) < 1.1) {
         const c = PLASTER[(rng() * PLASTER.length) | 0], yaw = -atan2(z, x) + (rng() < 0.5 ? 0 : PI) + rr(-0.3, 0.3);
-        put(tFarm[nFarm++ % 3], x, h - 0.12, z, rr(0.95, 1.1), qYaw(yaw), rgb(c[0], c[1], c[2])); occ.push([x, z, 11.5]); paint(x, z, 13, 3, 0, 4); paint(x, z, 12, 2, 0, 3); paint(x, z, 9.5, 0, 255, 3);
+        // (back from the avenue to the pyramids; the choices after it still see it in its old place)
+        const fs = rr(0.95, 1.1), X0 = x, Z0 = z; if (onPyrWay(x, z, 16)) for (const W of pyrWays()) { const w = wayNear(W.near, x, z), d = W.hw + 17; if (w && w[0] < d) { x += w[2] * (d - w[0]); z += w[3] * (d - w[0]); h = gH(x, z); } }
+        put(tFarm[nFarm++ % 3], x, h - 0.12, z, fs, qYaw(yaw), rgb(c[0], c[1], c[2])); occ.push([X0, Z0, 11.5]); for (const f of [(X, Z) => { paint(X, Z, 13, 3, 0, 4); paint(X, Z, 12, 2, 0, 3); paint(X, Z, 9.5, 0, 255, 3); }]) { f(X0, Z0); if (x !== X0) cleared.push(() => { paint(X0, Z0, 13, 0, 0, 4); f(x, z); }); }
         for (let k = 0; k < 5; k++) { const a = rng() * TAU, q = rr(12.5, 17), X = x + q * cos(a), Z = z + q * sin(a); tree(k < 3 ? 'cypress' : k < 4 ? 'pine' : 'olive', X, gH(X, Z), Z); }
         for (let k = 0; k < 6; k++) { const a = rng() * TAU, q = rr(11.5, 14), X = x + q * cos(a), Z = z + q * sin(a); shrub((rng() * 5) | 0, X, gH(X, Z), Z); }
       }
@@ -308,6 +310,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
       const q = qYaw(-atan2(c[1] - a[1], c[0] - a[0])), k = L / 6.2; nEdge++;
       // along the way to the west quay hedges and walls stand back to its sides; what crosses it is left out
       const w = wayAt(x, z), tt = kind === 1 ? tintOf('shrub', 0) : FIELDSTONE, hk = kind === 1 ? rr(0.85, 1.25) : 1;
+      if (kind < 3 && [-0.5, 0, 0.5].some((u) => onPyrWay(x + (c[0] - a[0]) * u, z + (c[1] - a[1]) * u, 0.4))) continue; // (nor across the avenue to the pyramids)
       if (w && w[0] < 6.3 && kind < 3) {
         if (abs((c[0] - a[0]) * w[4] + (c[1] - a[1]) * w[5]) / L < 0.8) continue;
         const X = x + w[2] * (6.3 - w[0]), Z = z + w[3] * (6.3 - w[0]); if (wayAt(X, Z)[0] < 6) continue;
@@ -353,6 +356,8 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
     const h = gN(x, z); if (h < 2.5 || h > 520 || abs(gN(x + 8, z) - h) + abs(gN(x, z + 8) - h) > 11) continue;
     wild(x, z, true);
   }
+  // the pyramids' causeways and the avenue that leads to them
+  hard.ways = pyrWays().map((W) => { const c = W.P[W.P.length >> 1], L = [meshCauseway(W, c, 0), meshCauseway(W, c, 1)]; put(type(L, K.SOLID, 260), c[0], 0, c[1]); return [L[1], c[0], 0, c[1], 0]; });
   // green along the pyramids' lake (the desert's side) and the stream that feeds it: palms in clumps, bushes, stones
   { const keep = rng; rng = RNG(4711);
     for (let gx = -1740; gx < -580; gx += 11) for (let gz = -2040; gz < -1040; gz += 11) {
@@ -362,6 +367,11 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
       else if (q < near * 0.6) shrub((rng() * 5) | 0, x, h, z, rr(0.8, 1.4));
       else { const s = rr(0.4, 1.6); put(rocks[(rng() * 3) | 0], x, h - 0.35 * s, z, s, qYaw(rng() * 6), FIELDSTONE, rr(0.7, 1.1)); }
     }
+    // the north avenue: sphinxes in pairs where it leaves the green land and where it reaches the forecourt, and between
+    // them palms in clumps, now on one side, now on the other
+    { const W = pyrWays()[10], at = (s, o) => { let i = 0; while (i < W.P.length - 2 && W.P[i + 1][2] < s) i++; const a = W.P[i], b = W.P[i + 1], l = b[2] - a[2], c = (b[0] - a[0]) / l, d = (b[1] - a[1]) / l; return [a[0] + c * (s - a[2]) - d * o, a[1] + d * (s - a[2]) + c * o, c, d]; }, m = meshSphinx(1);
+      for (const s of [150, 166, W.len - 78, W.len - 62, W.len - 46]) for (const sd of [-1, 1]) { const [x, z, c, d] = at(s, sd * 8.6), y = min(...[-3, 0, 3].flatMap((u) => [-3, 0, 3].map((v) => gD(x + u, z + v)))) - 0.12, a = atan2(sd * c, sd * d); put(tSph, x, y, z, 0.75, qYaw(a)); hard.ways.push([m, x, y, z, a, 0.75]); }
+      let sd = 1; for (let s = 196; s < W.len - 96; s += rr(38, 50), sd = -sd) for (let k = 0; k < 6; k++) { const [x, z] = at(s + rr(-9, 9), sd * rr(9.5, 19)); if (k < 4) tree('cypress', x, gH(x, z), z, rr(0.85, 1.2), undefined, 0.45); else shrub((rng() * 5) | 0, x, gH(x, z), z, rr(0.8, 1.2)); } }
     rng = keep; }
   for (const f of cleared) f();
   // the way to the west quay: paved like the avenue (track and verge at once, see `terrain`); palms along its last
@@ -372,6 +382,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
       if (w[6] === 1 && riverDist(i + 0.5 - 1024, j + 0.5 - 1024) < 22) { MAP[o] = MAP[o + 2] = MAP[o + 3] = 0; continue; } // (under the bridge)
       const k = clamp(0.775 + (WAY_HW + 0.15 - w[0]) * 0.4, 0, 1), v = w[0] < 7 ? 255 * k : 0; if (v > 0) { MAP[o] = max(MAP[o] * (1 - k), v); MAP[o + 2] = max(MAP[o + 2] * (1 - k), v); } else MAP[o] *= sstep(6, 8, w[0]);
       MAP[o + 3] *= sstep(5.5, 8, w[0]); }
+    for (let j = 1024 - 1023; j < 1024 - 884; j++) for (let i = 1024 - 9; i < 1024 + 9; i++) { const o = (j * 2048 + i) * 4; MAP[o] = MAP[o + 2] = 0; } // (the north avenue's old end; it turns off there, on its own paving)
     rng = RNG(4711);
     for (let i = lane + 6; i < P.length - 16; i += 5) for (const sd of [-1, 1]) { const a = P[i], b = P[i + 1], l = b[2] - a[2], x = a[0] - (b[1] - a[1]) / l * 7.6 * sd, z = a[1] + (b[0] - a[0]) / l * 7.6 * sd; if (free(x, z, 1)) tree('cypress', x, gH(x, z), z, 0.9, undefined, 0.55); }
     const s = SPOKES[1]; for (let i = 0; i < 60; i++) { const r = rr(WAY_END + 30, 866), l = rr(-8, 8), x = r * cos(s) - l * sin(s), z = r * sin(s) + l * cos(s), w = wayAt(x, z); if (w && w[0] < 9) continue; if (i % 3) shrub((rng() * 5) | 0, x, gH(x, z), z, 1.1); else tree(i % 2 ? 'cypress' : 'pine', x, gH(x, z), z, 1, undefined, 0.6); }
@@ -636,8 +647,6 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, gD, hard }
 
   // the pyramids, and a great sphinx below them watching the city
   for (const P of PYRAMIDS) { put(type([meshPyramid(P[2], P[3])], K.SOLID), P[0], pyrBase(P) - 0.5, P[1]); occ.push([P[0], P[1], P[2] * 1.5]); }
-  // their causeways
-  hard.ways = pyrWays().map((W) => { const c = W.P[W.P.length >> 1], L = [meshCauseway(W, c, 0), meshCauseway(W, c, 1)]; put(type(L, K.SOLID, 260), c[0], 0, c[1]); return [L[1], c[0], 0, c[1], 0]; });
   // the pyramid complex across the Nile, facing the city (layout: FARPYR)
   {
     const F = FARPYR, north = qYaw(PI / 2); // meshTemple faces local +x; turned to face -z, the city
