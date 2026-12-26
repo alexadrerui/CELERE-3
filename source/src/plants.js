@@ -258,6 +258,30 @@ function meshQuayBank(sd, c, land, look) {
   for (let i = 0; i + 1 < G.length; i++) for (let j = 0; j + 1 < n; j++) { const q = [id[i][j], id[i][j + 1], id[i + 1][j + 1], id[i + 1][j]]; mb.quad(...(sd > 0 ? q : q.reverse())); }
   return mb.build();
 }
+// the bank round the west quay between its terrace's wall and the walk at its foot (WQW), over the land where that lies
+// lower: angles a0..a1 from the quay's centre, eased into the land (`land`, with its `look`) near its end e (the other is
+// the steps' side). x, z from the centre
+const WQW = { r0: 48.6, r1: 52, y: 1.54, a: [[290, 308, 318], [205, 117, 107]] }; // the walk: from the steps' sides (degrees) to where it runs into the beach; the bank's end
+const wqBank = (r) => 1.3 + 7.4 * (1 - sstep(25, 46, r));
+const wqY = (x, z, land) => { const r = hypot(x - WQ[0], z - WQ[1]), g = land(x, z); return max(g, wqBank(r) + (fbm(x / 6, z / 6, 2) - 0.5) * 0.9 * sstep(25, 30, r) * sstep(48, 42, r)); };
+function meshWestBank(a0, e, land, look) {
+  const n = ceil(abs(e - a0) * 24.3 * DEG / (LV > 1 ? 2.5 : 1.4)), R = []; for (let r = 24.1; r < 48.9; r += LV > 1 ? 2.05 : 1.23) R.push(r); R.push(48.95);
+  const mb = new MB(4096), G = []; mb.mat = M.TERRAIN;
+  for (let i = 0; i <= n; i++) { const a = mix(a0, e, i / n) * DEG, end = sstep(0.3, 0.9, i / n); G.push(R.map((r) => {
+    const x = WQ[0] + r * cos(a), z = WQ[1] + r * sin(a), g = 0.8 * (1 - end), h = max(land(x + g, z), land(x - g, z), land(x, z + g), land(x, z - g)); const y = wqY(x, z, land); return [x, max(y, h) + 0.06 - 0.9 * sstep(0.9, 1, i / n), z, max(end, sstep(0.9, 0.1, y - land(x, z)))]; })); }
+  const m = R.length, id = G.map((q, i) => q.map((p, j) => { const A = G[min(i + 1, n)][j], B = G[max(i - 1, 0)][j], C = q[min(j + 1, m - 1)], D = q[max(j - 1, 0)]; let N = vnorm(vcross([C[0] - D[0], C[1] - D[1], C[2] - D[2]], [A[0] - B[0], A[1] - B[1], A[2] - B[2]])); if (N[1] < 0) N = N.map((v) => -v);
+    const L = look(p[0], p[2]), k = p[3], h = mix(128, L[3], k); mb.ea = round(mix(clamp((1 - N[1]) * 260, 0, 255), L[1], k)); mb.eb = round(L[2] * k); mb.ec = round(h); return mb.v(p[0] - WQ[0], p[1], p[2] - WQ[1], ...vnorm(N.map((v, q) => mix(v, L[0][q], k))), 1 - 0.3 * clamp((h - 128) / 90, 0, 1)); }));
+  for (let i = 0; i < n; i++) for (let j = 0; j + 1 < m; j++) { const q = [id[i][j], id[i][j + 1], id[i + 1][j + 1], id[i + 1][j]]; mb.quad(...(e < a0 ? q : q.reverse())); }
+  return mb.build();
+}
+// the walk itself, on from the lowest step's landing both ways
+function meshWestWalk() {
+  const mb = new MB(4096), { r0, r1, y } = WQW; mb.ea = 255;
+  for (const [a, b] of WQW.a) { const lo = min(a, b) * DEG, hi = max(a, b) * DEG;
+    mb.lathe([[r1, -7, M.QUAY], [r1, y - 0.1, M.TRIM], [r1 - 0.1, y, M.PAVE], [r0 + 0.35, y, M.TRIM], [r0 + 0.35, y + 0.3], [r0 - 0.1, y + 0.3], [r0 - 0.1, y - 1]], { seg: ceil((hi - lo) * r1 / 1.9), a0: lo, a1: hi });
+    const c = cos(b * DEG), s = sin(b * DEG), k = b > a ? 1 : -1; mb.mat = M.QUAY; mb.poly([[r0, y - 7], [r0, y], [r1, y], [r1, y - 7]].map(([r, v]) => [r * c, v, r * s]), [-s * k, 0, c * k]); }
+  mb.ea = 0; return mb.build();
+}
 // the gorge below the stream's cave, x, z from the cave's mouth c: a sheet of the mountain's rock along the stream, over a pit
 // in the coarse land. Across it: the bed, ledgy walls, and the land as it was about them, dipping out of sight at its edges
 function meshGorge(c, land) {
@@ -434,6 +458,7 @@ function volume(mb, frames, y0, heights, bayW, style, o = {}) {
     : [[-0.3, y, M.TRIM], [-0.3, y + 0.9], [-0.26, y + 0.95], [0.08, y + 0.95], [0.12, y + 0.9], [0.12, y + 0.8], [0.02, y + 0.74, wallMat], [0.02, y + 0.12, M.TRIM], [0.2, y + 0.06], [0.24, y], [0.24, y - 0.12], [0.1, y - 0.22], [0, y - 0.3]];
   const rim = [];
   for (const F of frames) { const st = fSteps(F, lod); mould(mb, F, 0, F.L, P, st); for (let i = 0; i < st; i++) rim.push(F.P(F.L * i / st, y, -0.3)); }
+  if (o.arc) return y; // (a long curved one lays its own roof: a fan from its middle would fold over itself)
   mb.mat = M.TERRACE; let cx = 0, cz = 0; for (const p of rim) { cx += p[0] / rim.length; cz += p[2] / rim.length; }
   const c = mb.v(cx, y, cz, 0, 1, 0), ids = rim.map((p) => mb.v(p[0], y, p[2], 0, 1, 0, 0.8)); for (let i = 0; i < ids.length; i++) mb.tri(c, ids[i], ids[(i + 1) % ids.length]);
   return y;
@@ -492,7 +517,8 @@ function hall(mb, rc, a0, a1, dep, front, seed, anchors) {
   const end = (a, flip) => { const p = [Ro * cos(a), Ro * sin(a)], q = [Ri * cos(a), Ri * sin(a)]; return flip ? fStraight(q[0], q[1], p[0], p[1]) : fStraight(p[0], p[1], q[0], q[1]); };
   const Fo = fRound(0, 0, Ro, a0, a1), Fi = fRound(0, 0, Ri, a0, a1, true), frames = [Fo, end(a1, false), Fi, end(a0, true)];
   const fa = front > 0 ? 0 : 2;
-  const top = volume(mb, frames, LAND, [H1, H2], 4.4, (fi, i, n, s) => (s ? (fi % 2 ? { t: 0 } : att) : fi === fa ? arc : fi % 2 ? (i === (n >> 1) ? { ...DOOR, hs: 3.4, m: 1.2 } : { t: 0 }) : win), { mat: M.MARBLE, lod });
+  const top = volume(mb, frames, LAND, [H1, H2], 4.4, (fi, i, n, s) => (s ? (fi % 2 ? { t: 0 } : att) : fi === fa ? arc : fi % 2 ? (i === (n >> 1) ? { ...DOOR, hs: 3.4, m: 1.2 } : { t: 0 }) : win), { mat: M.MARBLE, lod, arc: true });
+  { const n = max(2, ceil((a1 - a0) * rc / 2)), I = Ri + 0.3, O = Ro - 0.3, e = 0.3 / rc; mb.mat = M.TERRACE; let p = null; for (let i = 0; i <= n; i++) { const a = mix(a0 + e, a1 - e, i / n), q = [I, (I + O) / 2, O].map((r, k) => mb.v(r * cos(a), top, r * sin(a), 0, 1, 0, k === 1 ? 1 : 0.8)); if (p) for (const k of [0, 1]) mb.quad(p[k], p[k + 1], q[k + 1], q[k]); p = q; } }
   // loggia: back wall 3.4 m behind the arcade, and a ceiling over the walk
   const Rb = front > 0 ? Ro - 3.4 : Ri + 3.4, Fb = fRound(0, 0, Rb, a0, a1, front < 0), n = max(1, round(Fb.L / 4.4));
   mb.mat = M.MARBLE; for (let i = 0; i < n; i++) bay(mb, Fb, i * Fb.L / n, Fb.L / n, LAND, LAND + H1 - 0.5, i % 3 === 1 ? { ...DOOR, hs: 3.1, m: 1.1, lod } : { ...win, s: 1.1, hs: 3.1, lod });

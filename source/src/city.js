@@ -120,7 +120,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
     const x0 = x, z0 = z;
     const vi = (rng() * NV) | 0, v = villas[vi], s = rr(0.92, 1.1), c = PLASTER[(rng() * PLASTER.length) | 0], co = cos(yaw), si = sin(yaw);
     if (plan && mute) plan.push({ x, z, s, co, si, v, x0: x, z0: z }); else if (plan) { x = plan[nPlan].x; z = plan[nPlan++].z; }
-    put(v.ty, x, y, z, s, qYaw(yaw), rgb(c[0], c[1], c[2])); occ.push([x0, z0, 8.2 * s]); nVilla++; hard.villas.push(x, y, z, co, si, s, vi);
+    put(v.ty, x, y + (vi % 5) * 0.012, z, s, qYaw(yaw), rgb(c[0], c[1], c[2])); /* (no two slabs level, where they touch) */ occ.push([x0, z0, 8.2 * s]); nVilla++; hard.villas.push(x, y, z, co, si, s, vi);
     if (!mute && hypot(x, z) < 420) { paint(x, z, 9.5, 2, 200, 2.5); paint(x, z, 7, 1, 230, 2); }
     for (const a of v.anchors) {
       const X = x + (a[0] * co + a[2] * si) * s, Z = z + (-a[0] * si + a[2] * co) * s, Y = y + a[1] * s;
@@ -410,7 +410,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
   const QC = 466, QS = 8.6 * DEG;
   const quay = (far) => { const m = new MB(1 << 13), st = (r, y, n) => (far ? [] : steps(r, y, n)), fl = (r) => (r < 479.3 && r > 471.9) || (r < 461.3 && r > 453.9); m.ea = 255;
     m.lathe([[487, -7, M.QUAY], [487, 1.26, M.TRIM], [486.9, 1.36, M.TERRACE], [479.2, 1.36, M.STEP], ...st(479.2, 1.36, 24), [472, 5.68, M.TERRACE], [461.2, 5.68, M.STEP], ...st(461.2, 5.68, 24), [454, 10, M.TERRACE], [444, 10, M.TRIM], [444, 9.6]],
-      { seg: 11, cx: -QC, a0: -QS / 2 - 3e-4, a1: QS / 2 + 3e-4, up: far ? M.STEP : undefined, ao: far ? (r, y) => (y < 1 ? 0.6 + 0.4 * sstep(-6, 1, y) : fl(r) ? 0.8 : 1) : stepAO([479.2, 1.36, 24], [461.2, 5.68, 24]) }); return m.build(); };
+      { seg: 11, cx: -QC, a0: -QS / 2 - 1e-5, a1: QS / 2 + 1e-5, up: far ? M.STEP : undefined, ao: far ? (r, y) => (y < 1 ? 0.6 + 0.4 * sstep(-6, 1, y) : fl(r) ? 0.8 : 1) : stepAO([479.2, 1.36, 24], [461.2, 5.68, 24]) }); return m.build(); };
   const tQuay = type([quay(0), quay(1)], K.SOLID, 105, 1e9, 1e9);
   for (let k = 0; k < 10; k++) { const a = S90 + (k - 4.5) * QS; put(tQuay, QC * cos(a), 0, QC * sin(a), 1, qYaw(-a)); }
   // quay ends: a closing wall and a kerb; the terrain beside takes the same section (quayY)
@@ -455,7 +455,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
   xm.ea = 255;
   for (let k = -5; k <= 5; k++) {
     if (!k) continue; const a = S90 + k * 6.6 * DEG, c = cos(a), s = sin(a);
-    xm.fr = [487 * c, 0, 487 * s, cos(-a), sin(-a), 1]; xm.mat = M.QUAY; xm.box(-0.5, -7, -1.6, 26, 1.1, 1.6, 0.06); xm.mat = M.TERRACE; xm.box(-0.5, 1.1, -1.7, 26.1, 1.36, 1.7, 0.05); xm.fr = null;
+    xm.fr = [487 * c, 0, 487 * s, cos(-a), sin(-a), 1]; xm.mat = M.QUAY; xm.box(-0.5, -7, -1.6, 26, 1.1, 1.6, 0.06); xm.mat = M.TERRACE; xm.box(-0.1, 1.1, -1.7, 26.1, 1.36, 1.7, 0.05); xm.fr = null; // (its deck meets the quay's edge, level with it: any lap would flicker)
     put(tCraftIdle, 505 * c - 3.6 * s, 0.02, 505 * s + 3.6 * c, 0.85, qYaw(-a), rgb(1, 1, 1, (k + 6) / 12));
     if (k % 2) cupola(xm, 466.5 * c, 5.68, 466.5 * s, 2.4, 0);
   }
@@ -481,7 +481,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
       for (let i = 0; i + 1 < pts.length; i += 24) { const l = pts.slice(i, i + 25), m = l[l.length >> 1], k = floor(atan2(m[2], m[0]) / TAU * 12) + ',' + floor(hypot(m[0], m[2]) / 210); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(l); } }, add = addAll;
     const step = LV > 1 ? 7 : 3, G = (x, z) => [x, gD(x, z), z]; // (gD: the ground as drawn, coarser in Low)
     // a line [x, z] without what lies on other ways (or, for a way, on the avenues)
-    const over = (x, z, W) => (W && spokeLat(x, z) < KERB.road - 0.02 && hypot(x, z) < (z > 0 || abs(x) > 100 ? 706 : 770)) || [way(), ...eastWays()].some((V) => { if (V === W) return false; const w = wayNear(V, x, z); return w && w[0] < wayHw(V, w[1]) - 0.1; }); // (kerbs run a little into each other)
+    const ways = [way(), ...eastWays()], over = (x, z, W) => (W && spokeLat(x, z) < KERB.road + 0.1 && hypot(x, z) < (z > 0 || abs(x) > 100 ? 706 : 770)) || ways.some((V, i) => { if (V === W) return false; const w = wayNear(V, x, z); return w && w[0] < wayHw(V, w[1]) + (W && i < ways.indexOf(W) ? 0.1 : -0.1); }); // (kerbs run a little into each other; where two run along together the first way's is kept)
     const clip = (p, W) => { let q = []; const add = (l) => { const a = l[0], b = l[l.length - 1]; if (l.length > 2 || hypot(a[0] - b[0], a[2] - b[2]) > 1) addAll(l); }; // (no crumbs)
       for (let i = 0; i < p.length; i++) {
       const c = p[i], o = over(c[0], c[1], W), b = p[i - 1];
@@ -547,6 +547,16 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
     treeB('olive', 15, atan2(-12, 9)); treeB('pine', hypot(15, 3), atan2(3, 15)); villa(cx + 38, gH(cx + 38, cz + 28) - 0.2, cz + 28, 2.9); // (clear of the way)
     for (let i = 0; i < 110; i++) { const a = rng() * TAU, r = rr(30, 95), x = cx + 14 + r * cos(a), z = cz + 14 + r * sin(a), h = gH(x, z); if (h < 5 && h > -3.5 && hypot(x - cx, z - cz) > re + 2) put(rocks[(rng() * 3) | 0], x, h - 0.3, z, rr(1, 4.5), qMul(qYaw(rng() * 6), qAxis(1, 0, 0.3, rr(-0.5, 0.5))), 0xffffffff, rr(0.6, 1.1)); }
   }
+  // the walk at the foot of the west quay, on to the beach either side; the planted bank behind it (no random number drawn)
+  { const w = meshWestWalk(); put(type([w], K.SOLID), WQ[0], 0, WQ[1]); hard.banks.push([w, WQ[0], 0, WQ[1], 0]);
+    WQW.a.forEach(([a, b, e], k) => { const m = meshWestBank(a, e, gD, look); put(type([m], K.SOLID), WQ[0], 0, WQ[1]); hard.banks.push([m, WQ[0], 0, WQ[1], 0]);
+      const h = (n) => { const v = sin(n * 12.9898 + k * 78.233) * 43758.5453; return v - floor(v); }, at = (t, r) => { const q = mix(a, b, t) * DEG; return [WQ[0] + r * cos(q), WQ[1] + r * sin(q)]; }, N = k ? 1 : 0.22;
+      const tone = (c, i) => { const v = 0.88 + 0.24 * h(i); return rgb(c[0] * v, c[1] * v, c[2] * v, [1, 6, 7, 4][i & 3] / 255); };
+      for (let i = 0; i < 9 * N; i++) { const [x, z] = at((i + 0.3 + 0.4 * h(i)) / (9 * N), 31 + 11 * h(i + 20)); put(trees.cypress[i & 1], x, wqY(x, z, gD) - 0.1, z, 0.62 + 0.25 * h(i + 40), qYaw(h(i + 60) * TAU), tone(TINT.cypress, i)); }
+      for (let i = 0; i < 46 * N; i++) { const [x, z] = at((i + h(i + 100)) / (46 * N), 27 + 19 * h(i + 200)), y = wqY(x, z, gD), s = 1.3 + 0.9 * h(i + 300); if (i % 3 === 2) put(shrubs[[3, 1, 4, 2][i >> 2 & 3]], x, y - 0.05, z, 0.8 + 0.5 * h(i + 400), qYaw(h(i + 500) * TAU), tone(TINT.shrub, i)); else { const q = (i * 7 >> 1) % 3; put(tDry[q], x, y - 1.02 * s, z, s, qYaw(h(i + 500) * TAU), rgb(...[[0.44, 0.52, 0.36], [0.5, 0.55, 0.45], [0.72, 0.63, 0.42]][q].map((v) => v * (0.9 + 0.2 * h(i + 600))), [7, 7, 4][q] / 255)); } }
+      for (let i = 0; i < 6 * N; i++) { const [x, z] = at((i + 0.5) / (6 * N), 49.85); urn(x, WQW.y, z, 1.25, i % 3); } }); }
+  // the north avenue's end
+  { const W = pyrWays()[10], p = W.P[0], m = meshSill(W, (x, z) => gD(p[0] + x, p[1] + z)); put(type([m], K.SOLID, 1e9, 1e9, 1100), p[0], 0, p[1]); hard.banks.push([m, p[0], 0, p[1], 0]); }
   put(type([xm.build()], K.SOLID), 0, 0, 0);
 
   // the river and the mountain waterfalls

@@ -605,7 +605,7 @@ function column(mb, cx, cz, y, r, h, lod, seg = 0) {
 function meshTemple(R, lod) {
   const mb = new MB(1 << 14), s = R / 18, H = 15 * s, px = R * 0.62;
   mb.mat = M.TERRACE; mb.box(-R * 1.05, -0.6, -R * 0.66, R * 1.2, 0.45, R * 0.66, 0.05, false);
-  mb.mat = M.STEP; for (let i = 0; i < 3; i++) mb.box(R * 1.2, -0.6, -R * 0.2, R * 1.2 + 0.4 * (3 - i), 0.15 * i, R * 0.2, 0.02, false);
+  mb.mat = M.STEP; for (let i = 1; i < 3; i++) mb.box(R * 1.2, -0.6, -R * 0.2, R * 1.2 + 0.4 * (3 - i), 0.15 * i, R * 0.2, 0.02, false);
   // pylon: two battered towers either side of the gate
   for (const sd of [-1, 1]) {
     const cz = sd * R * 0.33; mb.mat = M.MARBLE; mb.eb = GLYPH;
@@ -1564,6 +1564,14 @@ const rod = (mb, P, sides) => { const [a, b] = P, l = hypot(b[0] - a[0], b[1] - 
 function meshBollard(lod) { const mb = new MB(256); unpaint(mb, M.TRIM); mb.lathe([[0.42, -0.05], [0.42, 0.12], [0.27, 0.2], [0.24, 0.75], [0.4, 0.92], [0.4, 1.05], [0.2, 1.2], [0, 1.22]], { seg: lod ? 6 : 12 }); return mb.build(); }
 // a pier's end post, gilt-capped, as at the dam's ends
 const quayPost = (mb, x, y, z, bv) => { unpaint(mb); mb.box(x - 0.8, y - 1, z - 0.8, x + 0.8, y + 1.9, z + 0.8, bv); unpaint(mb, M.TRIM); mb.box(x - 0.95, y + 1.88, z - 0.95, x + 0.95, y + 2.2, z + 0.95, bv); unpaint(mb, M.GOLD); frustum(mb, x, z, 0.75, 0.75, 0.02, 0.02, y + 2.2, y + 3.2, false); };
+// where the north avenue's paving meets the causeway to the sphinx (heading -z from W.P[0]): a stone sill, a ramp up to
+// it, a post each side over the ends of the kerbs. g(x, z): the avenue's height, from W.P[0]
+function meshSill(W, g) {
+  const mb = new MB(1024), Y = W.Y[0][1], w = W.hw + 0.05, bv = 0.05; unpaint(mb, M.TRIM); mb.box(-w, Y - 1, -0.5, w, Y + 0.05, 1.5, 0.03, false);
+  unpaint(mb, M.PAVE); const L = 3.6, n = vnorm([0, L - 1.5, Y - g(0, L)]), f = (x, z) => [x, max(g(x, z) + 0.04, mix(Y + 0.03, g(x, L) + 0.04, (z - 1.5) / (L - 1.5))), z];
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) { const a = mix(-w, w, i / 8), b = mix(-w, w, (i + 1) / 8), c = mix(L, 1.5, j / 3), d = mix(L, 1.5, (j + 1) / 3); mb.quad(...[f(a, c), f(b, c), f(b, d), f(a, d)].map((p) => mb.v(...p, ...n))); }
+  for (const s of [-1, 1]) quayPost(mb, s * (W.hw + 0.55), Y, 0.6, bv); return mb.build();
+}
 // the pyramids' side of the lake, from the dam to their harbour, round its channel and basin, and on up the shore
 // (relative to LQ); with the stairs down to the water: [x, z, unit vector toward the water, width]
 const LQ = [-1112, -1425];
