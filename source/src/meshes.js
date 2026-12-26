@@ -1692,3 +1692,255 @@ function meshCauseway(W, c, lod) {
   for (const s of W.posts || []) for (const sd of [-1, 1]) { const q = at(s, sd * (hw + 0.35), seg(s)), d = D[seg(s)]; mb.fr = [q[0], pyrY(W, s), q[1], d[0], -d[1], 1]; quayPost(mb, 0, 0, 0, lod ? 0 : 0.05); mb.fr = null; }
   return mb.build();
 }
+// the pyramid still being built: its white casing up to 26.7 m, stepped courses of great blocks over it, and an open top
+// where more blocks lie on the sand of the fill. Its middle at the origin, on the ground at y = 0 (sizes from the kit's
+// BldgLgPyramidConstruction_A, 2.4x). RISE_TOP: the top's blocks [x, z, half length (< 0: along z), level]
+const MONO = 90; // ea on MARBLE: weathered stone in one piece, no courses drawn on it
+const RISE_HALF = (y) => 101 - 0.8525 * y, RISE_LV = [42.6, 43.8, 47.8, 49.7, 55.4];
+const RISE_TOP = [[-54.3, -41.1, -14.4, 0], [-37.2, -47.3, 14.4, 2], [-48.6, -37.2, -7.3, 2], [-38.6, -41.4, 7.3, 2], [-50.3, -23.7, 7.2, 0], [-44.2, -52.8, 7.2, 0], [-22.7, -52.8, 14.4, 0], [-36.2, -23.6, 7.2, 0], [-27.5, 45.1, -7.2, 1], [-8.3, 49.3, 14.4, 3], [-22.6, 55, 7.2, 1], [-14.7, 31.8, -14.4, 3], [-8.8, 19.1, -7.2, 3], [-5.3, 33.7, -7.2, 4], [-14.5, 15, 7.2, 1], [12, 29.5, 14.5, 4], [5.6, 36.8, 7.6, 4], [-1.1, 55, 14.4, 1], [13.3, 49.2, 7.2, 3], [23.3, 39.6, -7.2, 4], [6, 43.8, 14.4, 4], [8.7, 15.5, 14.4, 3], [20.5, 55, 7.2, 1], [28.5, -48.1, -7.2, 1], [24.8, 21.2, 7.2, 3], [34.3, -41, -14.4, 1], [19.6, 5.7, 14.4, 1], [19.6, 23.4, 14.4, 4], [37.6, 30.9, -7.2, 3], [37.6, 45.2, -7.2, 3], [27.7, 49.9, 7.2, 3], [30.2, 15.2, 7.2, 3], [44.4, -29.9, 7.2, 1], [44.4, -52.4, 7.2, 1], [44.2, -23.8, 7.4, 1], [44.3, -46.4, 7.4, 1], [34.8, 55, 7.2, 1], [43.7, 38.3, -14.4, 3], [30.9, 11.8, 14.4, 1], [42.4, 21.9, -7.2, 1], [39.1, 21, 7.2, 3], [48.3, 37.7, -14.4, 1], [48.3, 16.2, -7.2, 1], [49.2, 55, 7.2, 1], [54.2, 45, -7.2, 1], [54.5, -19.5, -7.2, 1], [54.4, -41, -14.5, 1]];
+const RISE_SAND = [[18.5, 4.6, 33.9, 27.4, 25.7], [7.4, 44.2, -37.4, 17.4, 16.6], [5.8, -37.9, -40.1, 25.8, 23.3], [3.1, -11.1, -12.9, 30.3, 19.5], [9.7, 33.9, 31.5, 14.9, 23.7], [3.9, -17.5, 47.3, 6.5, 6.9], [4.2, 26.3, -18.1, 16.8, 16.8]]; // the sand's heaps over 43.2: height, x, z, their two spreads
+const riseSand = (x, z) => mix(43.9, riseHeap(x, z), sstep(0, 9, max(abs(x - 1) - 11, z + 36))); // (level by the ramp's wheels)
+const riseHeap = (x, z) => min(43.2 + max(0, 56.3 - max(abs(x), abs(z))) * 0.9, RISE_SAND.reduce((h, [a, cx, cz, rx, rz]) => h + a * exp(-(((x - cx) / rx) ** 2) - ((z - cz) / rz) ** 2), 43.2)); // (kept low toward the edge, behind the blocks)
+function meshPyramidRise(lod) {
+  const mb = new MB(1 << 15), { face } = kitTools(mb, lod), rng = RNG(2611), stone = () => { mb.mat = M.MARBLE; mb.eb = 0; mb.ea = MONO; };
+  // a side of length 2h cut into lengths about those of `sizes`
+  const cuts = (a, b, sizes) => { const o = [a]; for (;;) { const l = sizes[floor(rng() * sizes.length)], at = o[o.length - 1]; if (b - at < l + sizes[0] * 0.6) { o.push(b); return o; } o.push(at + l); } };
+  stone(); { const a = RISE_HALF(-1) - 0.12, b = RISE_HALF(26) - 0.12; frustum(mb, 0, 0, a, a, b, b, -1, 26, false); } // behind the casing: its open joints
+  const l = hypot(1, 0.8525), nh = 1 / l, ny = 0.8525 / l, R = 6, Y = (i) => [-0.5, 2.4, 7.7, 12.9, 18.1, 23.4, 26.7][i];
+  for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const Q = (u, h, y) => (ax ? [ax * h, y, u] : [u, y, az * h]), P = (u, y, d) => Q(u, RISE_HALF(y) + d * nh, y + d * ny), out = Q(0, nh, ny);
+    for (let i = 0; i < R; i++) {
+      const y0 = Y(i) + 0.05, c = cuts(-1, 1, [7.5, 10.5, 13.5].map((s) => s / RISE_HALF(Y(i)))), last = i === R - 1;
+      for (let k = 0; k + 1 < c.length; k++) {
+        const end = !k || k + 2 === c.length, d = end ? 0.07 : 0.02 + 0.1 * rng(), y1 = Y(i + 1) + (last ? (end ? -0.1 : -0.45 * rng()) : -0.05), g = (t, y, e) => (abs(t) > 0.999 ? t * (RISE_HALF(y) + d * nh) : t * RISE_HALF(Y(i)) + e); /* (the corners meet on the arris) */
+        const a0 = g(c[k], y0, 0.05), a1 = g(c[k], y1, 0.05), b0 = g(c[k + 1], y0, -0.05), b1 = g(c[k + 1], y1, -0.05); mb.mat = M.PLASTER; mb.eb = PAINT; mb.ea = WHITE * 51 + 15;
+        const f = [P(a0, y0, d), P(b0, y0, d), P(b1, y1, d), P(a1, y1, d)]; face(f, out);
+        if (last) { const q = RISE_HALF(26.7) - 1.2, t = (u) => max(-q, min(q, u)); face([f[3], f[2], Q(t(b1), q, f[2][1]), Q(t(a1), q, f[3][1])], [0, 1, 0]); }
+        if (lod) continue; const e = [P(a0, y0, -0.13), P(b0, y0, -0.13), P(b1, y1, last ? -1 : -0.13), P(a1, y1, last ? -1 : -0.13)], side = Q(1, 0, 0);
+        if (!last) face([f[3], f[2], e[2], e[3]], [0, 1, 0]); if (end) face([f[0], f[1], e[1], e[0]], [0, -1, 0]); if (abs(c[k]) < 0.999) face([f[0], f[3], e[3], e[0]], side.map((v) => -v)); if (abs(c[k + 1]) < 0.999) face([f[1], f[2], e[2], e[1]], side);
+      }
+    }
+  }
+  // the courses: a ring of blocks, half its outer width h, w deep
+  stone(); const ring = (h, y0, y1, w, sizes, bv, jit) => { for (const s of [-1, 1]) for (const x of [0, 1]) { const e = x ? h - w : h, c = cuts(-e, e, sizes); for (let k = 0; k + 1 < c.length; k++) { const o = s * (h + (rng() - 0.5) * jit), i = s * (h - w), p = min(o, i), q = max(o, i), t = y1 + (rng() - 0.5) * jit * 0.5; if (x) mb.box(p, y0, c[k], q, t, c[k + 1], bv, false); else mb.box(c[k], y0, p, c[k + 1], t, q, bv, false); } } };
+  const bv = lod ? 0 : 0.22, big = [7.2, 14.4, 28.8, 28.8];
+  ring(102.1, -1.5, 1.4, 2.2, lod ? [7.2, 9.8] : [2.4, 4.9, 4.9], 0, 0.3);
+  ring(77.9, 21.4, 27.2, 6, big, bv, 0.5); ring(75, 27, 30, 3, big, bv, 0.4); ring(72.2, 26.9, 32.7, 6, big, bv, 0.5); ring(67.3, 32.5, 38.3, 6, big, bv, 0.5); ring(62, 38.1, 44.1, 6, big, bv, 0.5);
+  for (const [x, z, r, k] of RISE_TOP) { const u = r > 0 ? r : 3, v = r > 0 ? 3 : -r, y = RISE_LV[k]; mb.box(x - u, y - (k > 1 ? 0.1 : 1.5), z - v, x + u, y + 6, z + v, bv, k > 1); }
+  // the fill's sand
+  mb.mat = M.GROUND; mb.ea = mb.eb = 0; mb.ec = 128; const n = lod > 1 ? 10 : lod ? 16 : 30, g = 112.6 / n, V = [];
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = i * g - 56.3, z = j * g - 56.3; V.push(mb.v(x, riseSand(x, z), z, ...vnorm([riseSand(x - 1, z) - riseSand(x + 1, z), 2, riseSand(x, z - 1) - riseSand(x, z + 1)]))); }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; mb.quad(V[a], V[a + n + 1], V[a + n + 2], V[a + 1]); }
+  mb.ec = 0; return mb.build();
+}
+
+// the works round it: four timber ramps, the decked one the blocks' way up (side 3), scaffolds on poles laid up the casing,
+// and bamboo ladders. A side's frame is (u along it, d out from the middle, y); sides 0 +x, 1 -x, 2 +z, 3 -z
+const WOOD = 50; // ea on PLASTER with eb SPHINX_STONE: bare timber, ec its tone
+const RISE_AT = [(u, d, y) => [d, y, u], (u, d, y) => [-d, y, u], (u, d, y) => [u, y, d], (u, d, y) => [u, y, -d]];
+const RISE_RAMPS = [[1, [-8.2, -0.6, 8], 61.1, 43.3, 150.3, -0.2], [2, [-9.5, -1.8, 6.8], 61.4, 43, 151.9, -0.5], [3, [-8.8, -0.3, 7.4], 60, 43.6, 150.9, 0.1], [0, [-6.7, 1.8, 9.5], 61.6, 43.1, 150.9, -0.4]]; // side, its three frames, the rail's two ends
+const RISE_BRACE = [[80.9, 33.1, 75.3, 31.9], [90.5, 22.5, 80.6, 18.7], [90.7, 28.5, 80.4, 26.1], [101.2, 16.1, 90.9, 13.4], [101.2, 23, 90.8, 20.6], [101.3, 9.3, 90.7, 9.8], [111, 0.4, 101.7, 1.1], [111.1, 6, 101.7, 3.7], [111.2, 11.9, 101.7, 9.4], [112, 19, 101.7, 16.5], [120.8, 0.4, 111.5, 1.2], [120.8, 6.2, 111.3, 3.7], [121.6, 13.3, 111.3, 10.9], [131.5, 7.6, 121.2, 5.1], [141.5, 3.5, 131.2, 1], // the ties, then the braces
+  [90.6, 15.4, 81, 26.4], [90.6, 22.1, 81, 33.1], [101.5, 9.1, 91, 19], [101.7, 4, 90.4, 13.9], [101.7, 16.2, 90.4, 26.2], [111.1, 6.1, 101.9, 15], [111.6, 0.2, 101.2, 9.3], [111.6, 13, 101.2, 22.1], [120.7, 0.5, 111.5, 9.3], [121.2, 7.3, 110.9, 16.5], [131, 0.1, 121.1, 3.8], [131.2, 1.5, 120.8, 10.7], [141.5, -0.5, 130.7, 8.1]];
+// side, the poles [u, top], the decks [their joists' height, from, to, on the poles from..to]
+const RISE_SCAF = [[2, [[-55.9, 38.8], [-37.4, 28.8], [-24, 30.4], [-18.2, 37.6]], [[23.1, -56.8, -16.4, 0, 3], [16.4, -57.3, -11.5, 0, 3]]], [2, [[41.4, 34], [53, 41.5], [63.2, 28.8], [71.8, 41.5]], [[26.7, 33.2, 73.6, 0, 3]]], [0, [[58.2, 28.8], [72.9, 24.8], [79.2, 24.1]], [[23.1, 51.9, 85.5, 0, 2]]],
+  [3, [[12.1, 41.5], [20.7, 28.8], [30.9, 41.5], [42.5, 34]], [[26.7, 10.4, 50.8, 0, 3]]], [1, [[-72.7, 24.8], [-79, 24.1], [-58.1, 28.8]], [[23.1, -88.6, -51.7, 0, 2]]], [3, [[-80.1, 27.6], [-64.2, 28.8], [-48.3, 37.6], [-42.5, 30.4], [-29.1, 28.8], [-10.6, 38.8]], [[23.1, -88.6, -9.7, 0, 5], [16.4, -52, -9.2, 2, 5]]]];
+const RISE_LADDERS = [[2, 45.35, 99.6, 85.3, 27.9], [2, -53.9, 99.5, 92, 27.6], [0, 68.25, 99.7, 86.9, 25.3], [3, 25.55, 99.5, 85.2, 27.9], [3, -55.65, 99.5, 87.7, 26], [1, -68.2, 99.6, 87.1, 25.5]]; // side, u, its foot's and its head's d, its height
+function meshRiseWorks(lod) {
+  const mb = new MB(1 << 15), { solid, face } = kitTools(mb, lod), rng = RNG(907); mb.mat = M.PLASTER; mb.eb = SPHINX_STONE; mb.ea = WOOD;
+  const tone = (a, b) => { mb.ec = round(a + (b - a) * rng()); };
+  // a timber from a to b ([d, y]) in the plane u of a side, w wide (along the side), h deep
+  const beam = (S, u, a, b, w, h, skip = []) => { const l = hypot(b[0] - a[0], b[1] - a[1]), nd = -(b[1] - a[1]) / l * h / 2, ny = (b[0] - a[0]) / l * h / 2, end = (p) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => RISE_AT[S](u + s * w / 2, p[0] + nd * t, p[1] + ny * t)); solid(end(a), end(b), skip); };
+  // planks side by side over a deck: rows across `d`, each in lengths along u
+  const deck = (S, u0, u1, d0, d1, y0, y1, n, lens, th) => { const k = (y1 - y0) / (d1 - d0), g = (d1 - d0) / n; for (let i = 0; i < n; i++) { let u = u0 + (n > 40 ? 0 : 1.6 * (rng() - 0.5)); const e = u1 + (n > 40 ? 0 : 1.6 * (rng() - 0.5)), a = d0 + g * i + 0.02, b = a + g - 0.04; while (u < e - 0.1) { let v = min(e, u + lens[floor(rng() * lens.length)]); if (e - v < 3) v = e; const y = (rng() - 0.5) * 0.07, Y = (d) => y0 + k * (d - d0) + y, q = (h) => [[u, a], [v, a], [v, b], [u, b]].map(([s, d]) => RISE_AT[S](s, d, Y(d) - h)); tone(105, 255); solid(q(th), q(0), []); u = v; } } };
+  const slab = (S, u0, u1, d0, d1, y0, y1, th) => { mb.ec = 175; const q = (h) => [[u0, d0, y0], [u1, d0, y0], [u1, d1, y1], [u0, d1, y1]].map(([u, d, y]) => RISE_AT[S](u, d, y - h)); solid(q(th), q(0), []); };
+  for (const [S, us, d1, y1, d2, y2] of RISE_RAMPS) {
+    const k = (y2 - y1) / (d2 - d1), Y = (d) => y1 + k * (d - d1), foot = (d) => (d < 101 ? (101 - d) / 0.8525 - 1.2 : -3);
+    for (const u of us) {
+      tone(90, 130); beam(S, u, [d1, y1], [d2, y2], 2.46, 1.36); tone(80, 120); beam(S, u, [102.1, -1.3], [68.2, Y(68.2) - 0.4], 2.44, 1.69, [0, 1]);
+      for (const d of [75.2, 80.9, 90.6, 101.4, 111.3, 121.2, 131, 140.9, 145.8]) { tone(70, 130); beam(S, u, [d, foot(d)], [d, Y(d)], 1.68, 1.26, [0, 1]); }
+      for (const d of [85.9, 95.6, 106.4, 115.9, 126.1, 136.2]) for (const s of lod > 1 ? [0] : [-0.4, 0.4]) { tone(70, 130); beam(S, u + s, [d, foot(d)], [d, Y(d)], lod > 1 ? 1.3 : 0.53, 1.01, [0, 1]); }
+      if (lod < 2) for (const [a, b, c, e] of RISE_BRACE) { tone(100, 170); beam(S, u, [a, b], [c, e], 0.34, 0.35, [0, 1]); }
+    }
+    if (S === 3) { const a = 59.9, b = 151.4, h = (d) => 44.2 - 0.479 * (d - 60.2) + 0.25; if (lod) slab(S, -10.2, 9.8, a, b, h(a), h(b), 0.5); else deck(S, -10.2, 9.8, a, b, h(a), h(b), 153, [5, 10, 10], 0.48); }
+  }
+  for (const [S, poles, decks] of RISE_SCAF) {
+    for (const [u, top] of poles) { const t = (y) => [RISE_HALF(y) + 1.05, y]; tone(80, 130); beam(S, u, [RISE_HALF(-1.2) + 0.9, -1.2], t(top), 1.3, 1.65, [0]); }
+    for (const [j, u0, u1, p0, p1] of decks) {
+      const H = RISE_HALF(j); for (let i = p0; i <= p1; i++) { const u = poles[i][0]; tone(80, 130); beam(S, u, [H + 1.5, j], [H + 8, j], 0.87, 0.8); beam(S, u, [H + 6.4, j - 6.3], [H + 6.4, j - 0.3], 1, 0.6, [1]); if (!lod) beam(S, u, [H + 6.65, j - 6.25], [H + 7.35, j - 6.25], 1.25, 0.6); /* (the chock at its foot) */ }
+      const d0 = H + 0.8, y = j + 0.64; if (lod) slab(S, u0, u1, d0, d0 + 6.9, y, y, 0.22); else deck(S, u0, u1, d0, d0 + 6.9, y, y, 12, [10, 20, 20, 22], 0.22);
+    }
+  }
+  for (const [S, u, d0, d1, y1] of RISE_LADDERS) { const n = 19; for (const s of [-0.8, 0.8]) { tone(170, 220); beam(S, u + s, [d0, 0.9], [d1, y1], 0.25, 0.25); } if (lod < 2) for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, d = mix(d0, d1, t), y = mix(0.9, y1, t), q = (h) => [[u - 1.2, d - 0.09], [u + 1.2, d - 0.09], [u + 1.2, d + 0.09], [u - 1.2, d + 0.09]].map(([a, b]) => RISE_AT[S](a, b, y + h)); tone(170, 230); solid(q(-0.09), q(0.09), []); } }
+  mb.ea = mb.eb = mb.ec = 0; return mb.build();
+}
+
+// the gear: two cranes worked by treadwheels, the two wheels that haul the sledges up the ramp, the sledges, and the blocks
+// waiting in rows. A timber: its two ends, then its section across and up. RISE_CRANE: from the middle of the crane's foot
+const RISE_CRANE = [[-5.4, 8.8, 0.5, 9.6, 17.6, 0.5, 0.6, 0.6], [3.6, -0.1, 0.5, 3.6, 14.1, 0.5, 0.59, 0.59], [-7.5, 9.3, 0.1, 5.2, 9.3, 0.1, 0.2, 0.47], [-2.6, 10.9, 0.1, 5.4, 10.9, 0.1, 0.2, 0.47], [-2.6, 10.9, -0.4, 5.4, 10.9, -0.4, 0.2, 0.47], [4.4, 7.5, 0.5, 5.5, 15.3, 0.5, 0.44, 0.36], [-0.6, 3.3, 0.5, -0.6, 11.2, 0.5, 0.6, 0.46], [-7.3, 2.2, 0.5, -7.3, 9.8, 0.5, 0.6, 0.6], [-2.9, 3.3, 0.5, -2.9, 9.8, 0.5, 0.6, 0.6], [2.9, 0.6, 0.5, 2.9, 7, 0.5, 0.6, 0.6], [4.3, 0.6, 0.5, 4.3, 7, 0.5, 0.6, 0.6], [2.9, 0.3, -2.3, 2.9, 0.3, 3.3, 0.6, 0.6], [4.3, 0.3, -2.2, 4.3, 0.3, 3.3, 0.6, 0.6], [5.6, 12.6, 0.1, 2.8, 15.8, 0.1, 0.2, 0.47], [5.6, 12.6, -0.2, 2.8, 15.8, -0.2, 0.2, 0.47], [-3.2, 7.9, -1.5, -3.2, 7.9, 2.4, 0.08, 0.49], [-2.5, 7.9, -1.5, -2.5, 7.9, 2.4, 0.08, 0.49], [-7.6, 7.9, -1.5, -7.6, 7.9, 2.5, 0.08, 0.49], [-7, 7.9, -1.5, -7, 7.9, 2.5, 0.08, 0.49], [3.9, 1.3, -1.5, 3.9, 1.3, 2.5, 0.08, 0.49], [4.6, 1.3, -1.5, 4.6, 1.3, 2.5, 0.08, 0.49], [2.6, 1.3, -1.5, 2.6, 1.3, 2.4, 0.08, 0.49], [3.2, 1.3, -1.5, 3.2, 1.3, 2.4, 0.08, 0.49], [-2.9, 6.6, 0.6, -2.9, 8.8, 2.8, 0.6, 0.61], [-7.3, 6.6, 0.6, -7.3, 8.8, 2.8, 0.6, 0.62], [2.9, 2.6, 0.6, 2.9, 0.4, 2.8, 0.6, 0.61], [4.3, 2.6, 0.6, 4.3, 0.4, 2.8, 0.6, 0.61], [4.3, 0.4, -1.9, 4.3, 2.5, 0.4, 0.6, 0.61], [-7.3, 8.8, -1.9, -7.3, 6.7, 0.4, 0.6, 0.61], [-2.9, 8.8, -1.9, -2.9, 6.7, 0.3, 0.6, 0.61], [2.9, 0.4, -1.9, 2.9, 2.5, 0.3, 0.6, 0.61], [-2.9, 8.9, -2.3, -2.9, 8.9, 0.1, 0.6, 0.6], [-7.3, 8.9, -2.2, -7.3, 8.9, 0.2, 0.6, 0.6], [-7.3, 8.9, 0.7, -7.3, 8.9, 3.1, 0.6, 0.6], [-2.9, 8.9, 0.7, -2.9, 8.9, 3.1, 0.6, 0.6], [2.5, 3.1, 0.2, 4.6, 3.1, 0.2, 0.08, 0.49], [2.5, 3.1, 0.8, 4.6, 3.1, 0.8, 0.08, 0.49], [2.5, 6.7, 0.2, 4.6, 6.7, 0.2, 0.08, 0.49], [2.5, 6.7, 0.8, 4.6, 6.7, 0.8, 0.08, 0.49], [-3.5, 4.7, -0.4, -3.5, 5.1, 0.4, 0.16, 0.27], [-6.7, 4, 1.6, -6.7, 4.7, 1.3, 0.16, 0.27], [-6.7, 3.1, -0.3, -6.7, 3.9, -0.7, 0.16, 0.27], [-3.5, 2.8, 0.6, -3.5, 3.1, 1.3, 0.16, 0.27], [-3.5, 3.1, -0.3, -3.5, 3.8, -0.7, 0.16, 0.27], [-6.7, 2.8, 0.6, -6.7, 3.1, 1.3, 0.16, 0.27], [-6.7, 4.7, -0.3, -6.7, 5.1, 0.4, 0.16, 0.27], [-3.5, 4, 1.6, -3.5, 4.8, 1.3, 0.16, 0.27]];
+const RISE_ROPE = [[-1.6, 3.9, 0], [-1.55, 11.1, 0], [2.7, 16.2, 0], [9.2, 17.95, 0], [9.7, 17.4, 0], [9.75, 11.8, 0]]; // from the wheel's drum over the boom to the ring
+// rows of blocks: their length's direction (1: along x), the row's place across, where each block's middle lies along it, section
+const RISE_ROWS = [...[-115.6, -121.6, -127.5, -133, -137.9, -142.9].map((z, i) => [1, z, [-86.8, -77.6, -68.8, -59.2, -49.7, -40.8, -31.9].slice(i > 4 ? 1 : 0), i > 2 ? 2.5 : 4]), [1, -115.6, [32.4, 41.3, 50.2, 60.3, 69.2, 78.1], 4], [1, -121.6, [32.4, 41.1, 50.5, 60.3, 69.2, 78], 4], [1, -127.5, [51.2, 60, 68.9, 78.1], 4], [1, -132.3, [69.7, 78.6], 2.5], [1, -137.2, [78.6], 2.5], [1, -142.4, [78.7], 2.5],
+  [0, 115.1, [-71.3, -62.5, -34.5, -25.6], 4], [0, 121, [-71.3, -62.6, -34.7, -25.6], 4], [0, 127, [-71.5, -62.6], 4], [0, 129.6, [-25.6], 4], [0, -111.9, [-76.3, -67.4, -58.5, -48.4, -39.5, -30.6, -21.4], 4], [0, -117.9, [-39.2, -30.5], 4]];
+function meshRiseGear(lod) {
+  const mb = new MB(1 << 15), { solid, face } = kitTools(mb, lod), rng = RNG(5150); let F = (p) => p; // (F: the piece's own frame, out to the pyramid's)
+  const wood = (a, b) => { mb.mat = M.PLASTER; mb.eb = SPHINX_STONE; mb.ea = WOOD; mb.ec = round(a + (b - a) * rng()); }, rope = () => paint2(mb, REED), stone = () => { mb.mat = M.MARBLE; mb.eb = mb.ec = 0; mb.ea = MONO; };
+  const beam = (a, b, w, h, skip = []) => { const x = vnorm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), s = vnorm(vcross(x, abs(x[1]) < 0.95 ? [0, 1, 0] : [1, 0, 0])), u = vcross(s, x), end = (p) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => F(p.map((v, k) => v + s[k] * i * w / 2 + u[k] * j * h / 2))); solid(end(a), end(b), skip); };
+  const cord = (pts, w = 0.14) => { rope(); for (let i = 1; i < pts.length; i++) beam(pts[i - 1], pts[i], w, w, pts.length > 2 ? [0, 1] : []); };
+  // a round block from a to b (along x or z), its radius q
+  const disc = (a, b, q, keep) => { if (!keep) wood(60, 90); const k = lod ? 6 : 12, ax = abs(b[0] - a[0]) > 1e-3, pt = (p, t) => (ax ? [p[0], p[1] + q * sin(t), p[2] + q * cos(t)] : [p[0] + q * cos(t), p[1] + q * sin(t), p[2]]), dir = (v) => F(v).map((c, i) => c - F([0, 0, 0])[i]), ends = [a, b].map((p) => Array.from({ length: k }, (_, i) => F(pt(p, TAU * i / k)))), n = b.map((v, i) => v - a[i]);
+    face(ends[0], dir(n.map((v) => -v))); face(ends[1], dir(n)); for (let i = 0; i < k; i++) { const j = (i + 1) % k, t = TAU * (i + 0.5) / k; face([ends[0][i], ends[0][j], ends[1][j], ends[1][i]], dir(ax ? [0, sin(t), cos(t)] : [cos(t), sin(t), 0])); } };
+  // a treadwheel round (x, y, z), its axle along x: boards within two rims, spokes; its rope wound from r0 to r1 along the axle
+  const wheel = (x, y, z, r0, r1) => {
+    const n = lod > 1 ? 14 : lod ? 20 : 50, m = lod ? 12 : 25, at = (r, t, u) => [x + u, y + r * sin(t), z + r * cos(t)], quad = (P, t, s, u = 0) => face(P.map(F), F(at(s, t, u)).map((v, k) => v - F(at(0, t, 0))[k]));
+    for (let i = 0; i < n; i++) { const a = TAU * i / n, b = TAU * (i + 1) / n, c = (a + b) / 2; wood(i % 2 ? 60 : 105, i % 2 ? 95 : 165); for (const [r, s] of [[3.84, 1], [3.7, -1]]) quad([at(r, a, -1.45), at(r, a, 1.45), at(r, b, 1.45), at(r, b, -1.45)], c, s); }
+    for (const e of [-1, 1]) {
+      for (let i = 0; i < m; i++) { const a = TAU * i / m, b = TAU * (i + 1) / m, c = (a + b) / 2; if (!lod || !(i % 3)) wood(70, 110); for (const [p, q, s, d] of [[[3.98, 1.2], [3.98, 1.5], 1, 0], [[3.52, 1.2], [3.52, 1.5], -1, 0], [[3.52, 1.5], [3.98, 1.5], 0, e], [[3.52, 1.2], [3.98, 1.2], 0, -e]]) quad([at(p[0], a, e * p[1]), at(q[0], a, e * q[1]), at(q[0], b, e * q[1]), at(p[0], b, e * p[1])], c, s, d); }
+      for (let i = 0; i < 4; i++) { const t = i * PI / 2 + 0.35, o = 0.5, k = (r, w, u) => { const p = at(r, t, u); return [p[0], p[1] + w * cos(t), p[2] - w * sin(t)]; }; wood(80, 130); beam(k(-0.4, o, e * 1.56), k(3.85, o, e * 1.56), 0.24, 0.35); if (!lod) { const g = t + PI / 4, q = (r) => at(r, g, e * 1.53); beam(q(1.2), q(3.95), 0.13, 0.23); } }
+    }
+    if (r1 > r0) { rope(); const c = lod ? 1 : round((r1 - r0) / 0.24), w = (r1 - r0) / c, v = lod ? 14 : 24; for (let j = 0; j < c; j++) for (let i = 0; i < v; i++) { const a = TAU * i / v, b = TAU * (i + 1) / v, u = r0 + j * w; for (const [p, q, d] of [[u, u + w / 2, -0.4], [u + w / 2, u + w, 0.4]]) { const f = (s) => (abs(s - u - w / 2) < 1e-6 ? 4.02 : 3.9); quad([at(f(p), a, p), at(f(q), a, q), at(f(q), b, q), at(f(p), b, p)], (a + b) / 2, 1, d); } } }
+    wood(70, 90); beam([x - 2.6, y, z], [x + 2.6, y, z], 0.4, 0.4);
+  };
+  // the cranes: the south-east one square to the pyramid, the other on the top blocks, turned and leaning a little
+  for (const [o, X, Y, Z] of [[[40.3, 49.7, -43.6], [1, 0, 0], [0, 1, 0], [0, 0, 1]], [[4.4, 61.45, 33.56], [0.4902, -0.0438, -0.8705], [-0.0028, 0.9987, -0.0519], [0.8716, 0.0278, 0.4894]]]) {
+    F = (p) => o.map((v, k) => v + X[k] * p[0] + Y[k] * p[1] + Z[k] * p[2]); const loaded = o[1] < 60;
+    for (const [a, b, c, d, e, f, w, h] of RISE_CRANE) { const l = hypot(d - a, e - b, f - c); if (lod && (max(w, h) < 0.5 && l < 3 || min(w, h) < 0.1) || lod > 1 && l < 3) continue; wood(70, 125); beam([a, b, c], [d, e, f], w, h); }
+    wheel(-5.1, 3.93, 0.49, 0, 0); wood(60, 80); beam([-7.6, 3.93, 0.49], [-1.9, 3.93, 0.49], 0.27, 0.27); rope(); disc([-2.5, 3.93, 0.49], [-0.9, 3.93, 0.49], 0.5, 1); // its axle and the rope's drum
+    if (lod < 2) { // the rope over its pulleys, down to a ring and the tongs
+      cord(RISE_ROPE); const ring = (y, r) => cord(Array.from({ length: lod ? 7 : 13 }, (_, i) => [9.75, y + r * cos(TAU * i / (lod ? 6 : 12)), r * sin(TAU * i / (lod ? 6 : 12))]), 0.1); ring(10.8, 0.9); if (!lod) ring(12, 0.32);
+      for (const e of [-1, 1]) { cord([[9.75, 10.35, e * 2], [9.75, 7.5, -e * 3.8]], 0.18); cord([[9.75, 10.35, e * 2], [9.75, 10.75, e * 0.85]], 0.1); }
+      for (const [x, y, z, q, w] of [[2.95, 15.67, -0.05, 0.72, 0.24], [9.35, 17.35, 0, 0.55, 0.3], [-1.3, 10.92, -0.1, 0.5, 0.36]]) disc([x, y, z - w / 2], [x, y, z + w / 2], q);
+    }
+    if (loaded) { stone(); const q = (y) => [[6.85, y, -3.75], [12.4, y, -3.75], [12.4, y, 3.5], [6.85, y, 3.5]].map(F); solid(q(2.05), q(7.55), []); } // a block on its way up
+  }
+  // the ramp's two wheels, each in its trestle, and their sledges on the way up
+  F = (p) => p;
+  for (const [x, z, r0, r1, sx, d, y] of [[-3.35, -41.25, -1.15, -0.2, -4.3, 127.75, 12.25], [5.8, -48.6, -1.2, 0.55, 6, 90.75, 29.85]]) {
+    wheel(x, 48.56, z, r0, r1);
+    for (const e of [-2.3, 2.35]) { const u = x + e; wood(70, 120); beam([u, 44.3, z - 5.4], [u, 44.3, z + 5.4], 0.6, 0.6); for (const s of [-1, 1]) beam([u, 44.4, z + s * 5.2], [u, 49, z + s * 0.2], 0.6, 0.6); beam([u, 44, z], [u, 51, z], 0.6, 0.6); if (!lod) for (const s of [-0.34, 0.34]) beam([u + s, 47.8, z - 1.95], [u + s, 47.8, z + 1.95], 0.08, 0.49); }
+    const l = hypot(1, 0.474), cs = 1 / l, sn = 0.474 / l, S = (u, s, h) => [sx + u, y + s * sn + h * cs, -(d - s * cs + h * sn)]; // (on the slope: across, up it, off it)
+    const p = [S(0, 6.6, 0.15), [sx, 45.1, -60], [x + (r0 + r1) / 2, 44.66, z]]; cord(p, 0.2); cord([S(0, 6.6, 0), S(2, 3.7, 0), S(2, -3.6, 0), S(-2, -3.6, 0), S(-2, 3.7, 0), S(0, 6.6, 0)], 0.18);
+    stone(); { const q = (h) => [[-1.65, -3.05], [1.65, -3.05], [1.65, 3.05], [-1.65, 3.05]].map(([a, b]) => S(a, b, h)); solid(q(-0.3), q(2.85), []); }
+    for (const h of [0, 2.45]) { wood(60, 110); for (const e of [-1.76, 1.76]) beam(S(e, -3.2, h), S(e, 3.2, h), 0.22, 0.64); for (const s of [-3.15, 3.15]) beam(S(-1.87, s, h), S(1.87, s, h), 0.42, 0.64); }
+    if (!lod) for (const e of [-1.76, 1.76]) for (let i = 0; i < 4; i++) { const s = -3 + 1.7 * i; wood(80, 130); beam(S(e, s, 0), S(e, s, 2.4), 0.14, 0.27, [0, 1]); beam(S(e, s, 0), S(e, s + 1.6, 2.4), 0.14, 0.27, [0, 1]); if (i < 2) for (const t of [-3.1, 3.1]) beam(S((e > 0 ? 1 : -1) * (0.3 + 0.8 * i), t, 0), S((e > 0 ? 1 : -1) * (0.8 + 0.8 * i), t, 2.4), 0.29, 0.24, [0, 1]); }
+  }
+  stone(); for (const [k, c, L, s] of RISE_ROWS) for (const t of L) { const j = () => (rng() - 0.5) * 0.3, a = c + j(), b = t + j(), h = s / 2, top = (s < 3 ? 2.35 : 3.75) + j() * 0.4, u = k ? 3.6 : h, v = k ? h : 3.6, x = k ? b : a, z = k ? a : b; mb.box(x - u, -1, z - v, x + u, top, z + v, lod ? 0 : 0.16, false); }
+  mb.ea = mb.eb = mb.ec = 0; return mb.build();
+}
+
+// the camp of the pyramid being built: two long mudbrick sheds under vaults, two red tents on their stays; then what lies
+// about it (meshRiseGoods). Shed: its front left corner, the way its front runs; along it u, inward w
+const MUD = 64, CLOTH = 36, // (ea on PLASTER with eb SPHINX_STONE, beside WOOD: sun-dried mud, its tone in ec; woven cloth, red or, with ec over 128, undyed)
+  RISE_SHEDS = [[-81.67, 139.23, 0.013], [-140.69, 22.5, 1.518]], RISE_DOORS = [6.35, 16.45, 26.45, 36.45, 46.55, 57.15];
+// a tent: its mast's foot and head, each stay from the cloth's tip down to its stake; the cloth's edge between two tips dips in to `r`, at height `y`
+const RISE_TENTS = [[127.4, 131.3, 12.3, 9.2, 5.6, [[142.5, 3.3, 130, 153.5, 130.1], [135.8, 5.6, 138.4, 146.1, 146.3], [128.2, 3.5, 146.8, 128.5, 156.8], [120.3, 5.5, 139.8, 112.4, 150], [111.2, 2.9, 132.4, 99.5, 132.3], [119.1, 5.5, 124.4, 108.6, 116.2], [125.9, 3, 115.7, 125, 102.4], [134.5, 5.6, 122.9, 142.6, 112.4]]],
+  [74.9, 130.7, 8.3, 6.4, 3.85, [[85.2, 2.1, 127.5, 94.3, 124.6], [81.6, 3.8, 134.3, 89.7, 138.2], [77.9, 2.2, 140.6, 79.7, 148], [71.4, 3.9, 137.3, 67.5, 145.3], [64.6, 2.4, 133.4, 58, 134.7], [68.2, 3.8, 127.1, 60.3, 123.2], [71.9, 2, 120, 69.9, 112.5], [78.4, 3.8, 124.1, 82.4, 115.9]]]];
+const campTools = (mb, lod, rng) => {
+  const T = { ...kitTools(mb, lod), F: (p) => p }, { solid } = T, tone = (a, b) => { mb.ec = round(a + (b - a) * rng()); };
+  T.wood = (a, b) => { mb.mat = M.PLASTER; mb.eb = SPHINX_STONE; mb.ea = WOOD; tone(a, b); }; T.mud = (a, b = a) => { mb.mat = M.PLASTER; mb.eb = SPHINX_STONE; mb.ea = MUD; tone(a, b); }; T.cloth = (k) => { mb.mat = M.PLASTER; mb.eb = SPHINX_STONE; mb.ea = CLOTH; mb.ec = k === MADDER ? 60 : 200; };
+  T.box = (x0, y0, z0, x1, y1, z1, skip = [0]) => { const q = (y) => [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]].map((p) => T.F(p)); solid(q(y0), q(y1), skip); };
+  T.beam = (a, b, w, h, skip = []) => { const x = vnorm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), s = vnorm(vcross(x, abs(x[1]) < 0.95 ? [0, 1, 0] : [1, 0, 0])), u = vcross(s, x), end = (p) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => T.F(p.map((v, k) => v + s[k] * i * w / 2 + u[k] * j * h / 2))); solid(end(a), end(b), skip); };
+  T.at = (x, y, z, a) => { const c = cos(a), s = sin(a); T.F = (p) => [x + p[0] * c - p[2] * s, y + p[1], z + p[0] * s + p[2] * c]; }; // (its own x along the angle a)
+  return T;
+};
+function meshRiseCamp(lod) {
+  const mb = new MB(1 << 15), rng = RNG(6161), T = campTools(mb, lod, rng), { face, box, beam, wood, mud, cloth } = T, plain = () => { unpaint(mb, M.PLASTER); mb.ec = 0; };
+  for (const [ox, oz, a] of RISE_SHEDS) {
+    const c = cos(a), s = sin(a), L = 60.9, D = 25.8, bay = L / 6, n = lod > 1 ? 4 : lod ? 6 : 10, P = (u, y, w) => [ox + u * c + w * s, y, oz + u * s - w * c], dir = (u, y, w) => [u * c + w * s, y, u * s - w * c]; T.F = (p) => P(...p);
+    const rect = (p, q, r, t, d) => face([P(...p), P(...q), P(...r), P(...t)], dir(...d)), H = 6.8, dw = 1.3, top = 5.38, foot = (u) => 1.75 + 0.16 * sin(u * 1.1) + 0.1 * sin(u * 2.7 + 1);
+    // walls: the front in stretches between its doors, their reveals and the dark within
+    let u0 = 0; for (const d of [...RISE_DOORS, L + dw]) {
+      const e = d - dw; plain(); rect([u0, -0.6, 0], [e, -0.6, 0], [e, H, 0], [u0, H, 0], [0, 0, -1]);
+      if (d < L) { rect([e, top, 0], [d + dw, top, 0], [d + dw, H, 0], [e, H, 0], [0, 0, -1]); for (const k of [-1, 1]) rect([d + k * dw, -0.6, 0], [d + k * dw, -0.6, 1.1], [d + k * dw, top, 1.1], [d + k * dw, top, 0], [-k, 0, 0]); rect([e, top, 0], [d + dw, top, 0], [d + dw, top, 1.1], [e, top, 1.1], [0, -1, 0]); paint(mb, BLACK); rect([e, -0.6, 1.1], [d + dw, -0.6, 1.1], [d + dw, top, 1.1], [e, top, 1.1], [0, 0, -1]);
+        cloth(MADDER); const k = lod > 1 ? 2 : lod ? 8 : 20, f = (t) => 0.4 + 0.13 * sin(t * TAU * 3.5 + d) + 0.05 * sin(t * TAU * 6), hd = (t) => 5.3 - 0.55 * abs(sin(t * TAU)) ** 0.7; let p0, q0; // (the curtain hangs from three rings)
+        for (let i = 0; i <= k; i++) { const t = i / k, x = e + 0.02 + (2 * dw - 0.04) * t, g = (f(t + 0.01) - f(t - 0.01)) / 0.02 / 2.6, N = dir(...vnorm([g, 0, -1])), p = mb.v(...P(x, 0.1, f(t)), ...N), q = mb.v(...P(x, lod > 1 ? 5 : hd(t), f(t)), ...N); if (i) mb.quad(p0, q0, q, p); p0 = p; q0 = q; }
+        if (!lod) { wood(70, 110); beam([e - 0.3, top + 0.05, 0.05], [d + dw + 0.3, top + 0.05, 0.05], 0.18, 0.2); }
+      }
+      // the footing before it, its top uneven
+      mud(150, 175); const b = min(e, L + 0.15), a0 = u0 ? u0 : -0.15, m = lod ? 1 : max(1, round((b - a0) / 1.6)); for (let i = 0; i < m; i++) { const x = mix(a0, b, i / m), y = mix(a0, b, (i + 1) / m), ya = foot(x), yb = foot(y); face([P(x, -0.6, -0.16), P(y, -0.6, -0.16), P(y, yb, -0.16), P(x, ya, -0.16)], dir(0, 0, -1)); face([P(x, ya, -0.16), P(y, yb, -0.16), P(y, yb + 0.1, 0), P(x, ya + 0.1, 0)], dir(0, 1, -0.3)); }
+      if (d < L) face([P(b, -0.6, -0.16), P(b, foot(b), -0.16), P(b, foot(b) + 0.1, 0), P(b, -0.6, 0)], dir(1, 0, 0)); if (u0) face([P(a0, -0.6, -0.16), P(a0, foot(a0), -0.16), P(a0, foot(a0) + 0.1, 0), P(a0, -0.6, 0)], dir(-1, 0, 0));
+      u0 = d + dw;
+    }
+    plain(); rect([0, -0.6, D], [L, -0.6, D], [L, H, D], [0, H, D], [0, 0, 1]);
+    for (const [x, k] of [[0, -1], [L, 1]]) {
+      plain(); rect([x, -0.6, 0], [x, -0.6, D], [x, H, D], [x, H, 0], [k, 0, 0]); mud(150, 175); const m = lod ? 1 : 12, X = x + k * 0.15;
+      for (let i = 0; i < m; i++) { const w = mix(-0.15, D, i / m), v = mix(-0.15, D, (i + 1) / m), ya = foot(w + x), yb = foot(v + x); face([P(X, -0.6, w), P(X, -0.6, v), P(X, yb, v), P(X, ya, w)], dir(k, 0, 0)); face([P(X, ya, w), P(X, yb, v), P(x, yb + 0.1, v), P(x, ya + 0.1, w)], dir(k, 3, 0)); }
+      mud(105, 125); for (const [p, q] of [[0, 1.4], [5.3, 7.3], [16.8, 18.7], [24.4, D]]) box(min(x, X) - (k < 0 ? 0 : 0.02), 1.6, p, max(x, X) + (k < 0 ? 0.02 : 0), H, q, [0, 1, k < 0 ? 3 : 5]);
+    }
+    mud(115); box(-0.17, 6.8, -0.17, L + 0.17, 7.41, D + 0.17, [1]); rect([-0.17, 7.41, -0.17], [L + 0.17, 7.41, -0.17], [L + 0.17, 7.41, D + 0.17], [-0.17, 7.41, D + 0.17], [0, 1, 0]);
+    // the vaults, side by side, a raised band round each at the piers
+    const arc = (t, h) => 8.45 + h + 1.55 * (1 - abs(t) ** 2.4);
+    for (let i = 0; i < 6; i++) {
+      const m = (i + 0.5) * bay, x = (t) => m + t * bay / 2, tilt = 0.05 * (rng() - 0.5), Y = (t, w, h) => arc(t, h) + tilt * (w / D - 0.5) * 6, nrm = (t) => dir(...vnorm([1.55 * 2.4 * abs(t) ** 1.4 * (t < 0 ? -1 : 1), bay / 2, 0]));
+      const strip = (w0, w1, h) => { let p0, q0; for (let j = 0; j <= n; j++) { const t = -1 + 2 * j / n, N = nrm(t), p = mb.v(...P(x(t), Y(t, w0, h), w0), ...N), q = mb.v(...P(x(t), Y(t, w1, h), w1), ...N); if (j) mb.quad(p0, p, q, q0); p0 = p; q0 = q; } };
+      mud(175, 200); strip(0, D, 0); for (const [w, k] of [[0, -1], [D, 1]]) { const fan = [P(x(-1), 7.41, w), P(x(1), 7.41, w)]; for (let j = n; j >= 0; j--) { const t = -1 + 2 * j / n; fan.push(P(x(t), Y(t, w, 0), w)); } mud(120, 140); face(fan, dir(0, 0, k)); }
+      if (lod < 2) for (const [w0, w1] of [[-0.12, 1.3], [5.3, 7.3], [16.8, 18.7], [24.5, D + 0.12]]) { mud(140, 155); strip(w0, w1, 0.26); for (const [w, k] of [[w0, -1], [w1, 1]]) for (let j = 0; j < n; j++) { const t = -1 + 2 * j / n, v = t + 2 / n; face([P(x(t), Y(t, w, -0.4), w), P(x(v), Y(v, w, -0.4), w), P(x(v), Y(v, w, 0.26), w), P(x(t), Y(t, w, 0.26), w)], dir(0, 0, k)); } if (i % 5 === 0) { const t = i ? 1 : -1; face([P(x(t), 8.2, w0), P(x(t), 8.2, w1), P(x(t), Y(t, w1, 0.26), w1), P(x(t), Y(t, w0, 0.26), w0)], dir(t, 0, 0)); } }
+      mud(150, 170); { const b = [5.3, 15.7, 25.7, 35.6, 45.5, 55.3][i], q = (y, o) => [[b - 1.43, y, D], [b + 1.43, y, D], [b + 1.43, y, D + o], [b - 1.43, y, D + o]].map((p) => P(...p)); T.solid(q(-0.6, 1.65), q(9.45, 0.85), [0, 2]); } // (a buttress behind)
+    }
+    for (const [x, w, k] of [[0, 0, -1], [L, 0, 1]]) { mud(175); rect([x, 7.41, 0], [x, 7.41, D], [x, 8.45, D], [x, 8.45, 0], [k, 0, 0]); }
+    if (lod < 2) for (const x of [1.1, 5, 9.8, 14.7, 19, 23.8, 29.2, 34.3, 39.3, 44.2, 48.5, 54.3, 59.3]) { wood(70, 110); box(x - 0.32, 6.02, -0.6, x + 0.32, 6.65, 0, [4]); } // the beams' ends
+  }
+  T.F = (p) => p;
+  for (const [x, z, top, r, y, stays] of RISE_TENTS) {
+    const pr = [[0, 12.3], [0.6, 12.3], [1.9, 10.7], [3.1, 9.3], [4.4, 8.2], [5.6, 7.35], [6.9, 6.65], [8.1, 6.1], [10, 5.2], [13, 3.8], [16, 3.1], [99, 3]], k0 = top / 12.3, nr = lod > 1 ? 3 : lod ? 5 : 7, ns = lod > 1 ? 2 : lod ? 4 : 6, G = (d) => { d /= k0; let i = 0; while (d > pr[i + 1][0]) i++; return k0 * mix(pr[i][1], pr[i + 1][1], (d - pr[i][0]) / (pr[i + 1][0] - pr[i][0])); }, r0 = 0.055 * top, rim = [];
+    for (let i = 0; i < 8; i++) { const A = stays[i], B = stays[(i + 1) % 8], a = atan2(A[2] - z, A[0] - x); let b = atan2(B[2] - z, B[0] - x); if (b < a) b += TAU; const m = (a + b) / 2, C = [x + r * cos(m), y, z + r * sin(m)].map((v, k) => 2 * v - (A[k] + B[k]) / 2); for (let j = 0; j < ns; j++) { const t = j / ns; rim.push([0, 1, 2].map((k) => (1 - t) ** 2 * A[k] + 2 * t * (1 - t) * C[k] + t * t * B[k])); } }
+    const N = rim.length, V = (i, j) => { const e = rim[(i + N) % N], t = j / nr, l = hypot(e[0] - x, e[2] - z), d = r0 + (l - r0) * t, q = d / l; return [x + (e[0] - x) * q, G(d) + (e[1] - G(l)) * t * t, z + (e[2] - z) * q]; };
+    cloth(MADDER); for (const sd of [1, -1]) { const id = []; for (let i = 0; i < N; i++) for (let j = 0; j <= nr; j++) { const d = (p, q) => p.map((v, k) => v - q[k]), n = vnorm(vcross(d(V(i + 1, j), V(i - 1, j)), d(V(i, min(nr, j + 1)), V(i, max(0, j - 1))))), k = (n[1] < 0 ? -1 : 1) * sd, p = V(i, j); id.push(mb.v(p[0], p[1], p[2], n[0] * k, n[1] * k, n[2] * k)); }
+      for (let i = 0; i < N; i++) for (let j = 0; j < nr; j++) { const a = i * (nr + 1) + j, b = ((i + 1) % N) * (nr + 1) + j; if (sd > 0) mb.quad(a + id[0], b + id[0], b + 1 + id[0], a + 1 + id[0]); else mb.quad(a + id[0], a + 1 + id[0], b + 1 + id[0], b + id[0]); } }
+    wood(70, 100); beam([x, -0.2, z], [x, top, z], 0.05 * top, 0.05 * top, [0]); cloth(MADDER); mb.lathe([[r0 * 1.04, top - 0.06], [r0 * 0.96, top + 0.08], [0, top + 0.1]], { seg: 12, cx: x, cz: z, crease: 30 }); wood(70, 100); if (lod < 2) beam([x + 0.1, -0.2, z + 0.5], [x + 0.1, 2.45, z + 0.5], 0.5, 0.42, [0]);
+    for (const [a, b, c, d, e] of stays) { cloth(REED); beam([a, b, c], [d, 0.2, e], lod ? 0.12 : 0.09, lod ? 0.12 : 0.09, [1]); wood(60, 90); const k = hypot(d - x, e - z); if (lod < 2) beam([d, -0.3, e], [d + 0.3 * (d - x) / k, 0.85, e + 0.3 * (e - z) / k], 0.36, 0.36, [0]); }
+  }
+  mb.ea = mb.eb = mb.ec = 0; return mb.build();
+}
+// what lies about the camp and the works. Crates [kind, x, its foot, z, turn]: small, middling, large
+const RISE_CRATES = [[2, -52.7, 48.53, -32, 1.57], [2, 58.9, 44.19, -48.6, 1.57], [1, 58.9, 46.06, -48.9, 2.97], [1, 59.1, 44.15, -53.5, 2.97], [0, 145.9, 0, 18.5, 2.48], [0, 147.7, 0, 18.7, 2.02], [0, 145.4, 0, 15.8, 0.28], [0, 145, 0, 17, 0.28], [0, 145.2, 1.13, 16.3, 1.33], [0, 144.9, 0, 13, 1.68], [0, 146.2, 0, 13.2, 1.68], [0, 147.4, 0, 16.4, 1.68], [0, 145.7, 1.13, 13.7, 3.07], [1, 149.2, 0, 16.5, 2.02], [0, 73.5, 0, 131.3, 0.98], [0, 73.8, 0, 129.5, 0.56], [0, 74.5, 0, 128.5, 0.56], [0, 73.4, 1.13, 129.1, 1.95], [0, 74.7, 1.13, 129.1, 1.95], [0, 71.8, 0, 132.1, 1.95], [0, 70.7, 0, 131.6, 1.95], [0, 71.5, 0, 129.7, 0.21], [0, 71.2, 1.13, 131.8, 3], [1, 71.7, 0, 127.8, 0.56], [0, 14, 0, 108, 0.63], [0, 13.2, 0, 109, 0.63], [0, 14.4, 0, 106.3, 1.08], [0, 14.3, 1.13, 108.5, 2.02], [0, 16.1, 0, 105.7, 2.02], [0, 17.2, 0, 106.3, 2.02], [0, 13, 1.13, 108.4, 2.02], [0, 20, 0, 106.3, 0.28], [0, 19.6, 0, 107.5, 0.28], [0, 16.2, 0, 108.1, 0.28], [0, 20.4, 1.13, 106.6, 1.68], [0, 19.2, 1.13, 107, 1.68], [0, 16.8, 1.13, 106, 3.07], [1, 15.9, 0, 110, 0.63], [0, -111, 0, 78.7, 1.78], [0, -109.8, 0, 79.1, 1.78], [0, -110.5, 1.13, 78.3, 0.03], [0, -110, 1.13, 79.5, 0.03], [1, -110.7, 0, 81.6, 1.78], [0, -140.5, 0, -15.8, 2.55], [2, -141, 0, -11.4, 0.28], [0, -21.4, 0.21, -149.2, 0.94], [1, -22.4, 0.19, -148.2, 2.44], [0, 24, 0, -137.6, 2.72], [2, 26.1, 0, -136.1, 1.92], [2, -17.7, 49.77, 53.3, 0], [1, -12.9, 49.74, 53.5, 1.4], [1, -17.4, 51.65, 53.4, 1.4], [2, -25.8, 48.53, -51.4, 0], [1, -29.1, 48.5, -51.3, 2.44], [0, -119.1, 0.25, 96.8, 2.09], [2, 23, 44.04, -46.1, 1.57]];
+const RISE_CRATE = [[0.88, 1.12, 0.55], [0.78, 1.88, 0.9], [1.55, 1.88, 0.92]]; // half length, height, half width
+// pots [kind, x, foot, z]: jug, wide jar, small jug, vase, urn, one tied with cloth, pan on its feet, painted barrel, round pot
+const RISE_POTS = [[0, -141.5, 0, 22.1], [0, 72.3, 0, 141.5], [0, 75.8, 0, 130.1], [0, 132.7, 0, 133], [0, 119.7, 0, 133.9], [0, 124.3, 0, 125.7], [0, 136.7, 0, 119.3], [0, 81.8, 0, 127.3], [0, 75.4, 0, 135.1], [0, -134.5, 0, 83.8], [1, -78.7, 0, 140.5], [1, -117, 0, 20.2], [1, -19.9, 0, 137.3], [2, -81.3, 0, 140.4], [2, 124.4, 0, 132.7], [2, 133.7, 0, 133.4], [2, 120.5, 0, 134.5], [2, 129.7, 0, 137.2], [2, -124.1, 0, 90], [2, 134.5, 0, 119.9], [2, 131, 0, 112], [2, 79.6, 0, 127.9], [2, 75.9, 0, 136.1], [2, 76.7, 0, 138.2], [3, -139, 0, 77.3], [3, -140.7, 0, 41.1], [4, -140.9, 0, 42.2], [5, 68.2, 0, 135.4], [5, 69.3, 0, 136.4], [5, 127.6, 0, 129.8], [5, -132.9, 0, 83.9], [6, 113, -0.2, 134.2], [6, 112.4, 0, 137.5], [6, 82.8, 0, 137.2], [6, 70.8, 0, 140.1], [9, 121.6, 0, 129.7], [6, 88.7, -0.2, 129.4], [6, -119.1, 1.2, 96.2], [7, 123.3, 0, 135.1], [7, 129, 0, 133.4], [7, 130.5, 0, 113.3], [7, 75.6, 0, 121.3], [7, 77.6, 0, 132.1], [8, -82.3, 0, 116.1], [0, 76.4, 0, 132.7]];
+const RISE_POT = [[[0, 0], [0.33, 0], [0.48, 0.3], [0.54, 0.65], [0.52, 0.9], [0.28, 1.19], [0.16, 1.32], [0.23, 1.49], [0, 1.4]], [[0, 0], [0.48, 0], [0.71, 0.41], [0.88, 1.02], [0.99, 1.55], [0.93, 1.85], [0.8, 1.92], [0.9, 2.04], [0.74, 1.98], [0.76, 1.6], [0, 1.5]], [[0, 0], [0.12, 0], [0.12, 0.08], [0.3, 0.33], [0.3, 0.5], [0.14, 0.78], [0.17, 0.95], [0, 0.9]], [[0, 0], [0.33, 0], [0.54, 0.3], [0.54, 0.56], [0.32, 0.9], [0.16, 1.26], [0.16, 1.45], [0.27, 1.8], [0, 1.6]],
+  [[0, 0], [0.31, 0], [0.56, 0.3], [0.63, 0.6], [0.58, 1], [0.4, 1.25], [0.46, 1.51], [0, 1.4]], [[0, 0], [0.5, 0], [0.57, 0.35], [0.57, 0.6], [0.5, 0.78]], [[0, 0.2], [0.24, 0.2], [0.42, 0.29], [0.49, 0.46], [0.52, 0.58], [0.3, 0.66], [0, 0.68]], [[0.5, 0.2], [0.56, 0.54], [0.5, 0.87]], [[0, 0], [0.3, 0], [0.55, 0.3], [0.62, 0.65], [0.5, 0.95], [0.27, 1.17], [0, 1.1]], [[0, 0.02], [0.28, 0.02], [0.38, 0.14], [0.3, 0.07], [0, 0.07]]];
+const RISE_SACKS = [[24.9, 45.3, -42.6], [22.9, 44.7, -43.9], [-82.1, 0, 117.7], [60.4, 27.2, 75.2], [59, 27.2, 75.4], [-52.2, 48.4, -42.2], [-52.4, 48.4, -43.6], [57.8, 44.2, 42.4], [58, 44.2, 43.8]]; // standing, tied at the neck
+const RISE_BAGS = [[0, -136.5, 0.46, 20.9, 1.13, 0.36, 0.8, 2.88], [0, -135.8, 0.64, 21.3, 0.99, 0.34, 0.79, -1.6], [0, -134.4, 0.47, 85.8, 1.07, 0.33, 0.76, 2.48], [0, -134.2, 0.29, 86.4, 1.08, 0.25, 0.79, 1.76], [0, 123.9, 0.24, 128.3, 0.56, 0.26, 0.48, 1.99], [0, 123.2, 0.16, 128, 0.76, 0.16, 0.76, 1.45], [0, 120.7, 0.24, 133.6, 0.56, 0.26, 0.48, -0.02], [0, 120.7, 0.16, 132.8, 0.76, 0.16, 0.76, -0.56], [0, -83.2, 0.32, 119, 1.2, 0.28, 0.89, -2.45], [1, -112.9, 0.54, 82.5, 0.96, 0.3, 0.59, 2.82], [1, -19.6, 0.54, 139.4, 0.96, 0.3, 0.59, -2.15], [1, -19.8, 0.54, 135.6, 0.96, 0.3, 0.59, -1.89], [1, -136.3, 0.54, 84.9, 0.96, 0.3, 0.59, -2.15], [1, -47.6, 0.54, 140.7, 0.96, 0.3, 0.59, -3.02], [1, -113, 0.27, 82.6, 1.01, 0.27, 0.59, 2.86], [1, -19.7, 0.27, 139.3, 1.01, 0.27, 0.59, -2.12], [1, -19.7, 0.27, 135.7, 1.01, 0.27, 0.59, -1.86], [1, -136.4, 0.27, 84.8, 1.01, 0.27, 0.59, -2.12], [1, -47.5, 0.27, 140.8, 1.01, 0.27, 0.59, -2.99], [1, -19.4, 0.57, 138.8, 0.88, 0.3, 0.5, 2.68], [1, -136.1, 0.57, 84.2, 0.88, 0.3, 0.5, 2.68], [1, -20.3, 0.57, 139.9, 0.82, 0.34, 0.49, 2.64], [1, -136.9, 0.57, 85.4, 0.82, 0.34, 0.49, 2.64]]; // lying: red cloth or plain, its middle, half its length, height, width, its turn
+const RISE_RUGS = [[0, 125.1, 126.5, 2.3, 1.3, -2.17], [0, 129.7, 135.2, 2.3, 1.3, 1.76], [0, 122.2, 130.2, 5.1, 2.9, 1.64], [1, 133.7, 135.8, 3.25, 3, -2.37], [1, 132.8, 114, 3.25, 3, -2.37], [1, 77.9, 122, 3.25, 3, -2.37], [1, -125.4, 91.2, 2.3, 1.3, 2.84], [1, -146.1, -28.7, 2.3, 1.3, 2.36], [1, -143.9, -26.8, 2.3, 1.3, 1.93], [1, 134.8, 118.1, 2.3, 1.3, 2.23], [1, 79.9, 126.1, 2.3, 1.3, 2.23], [1, 78.8, 133.4, 2.3, 1.3, 2.36], [1, 76.6, 136.6, 2.3, 1.3, 2.01]]; // red or plain, its middle, half its length and width, its turn
+const RISE_STACKS = [[152.8, 16.6, 24, 0.35], [15.2, 113.4, 24, 2.09], [-145.2, -16, 60, 2.44], [-142.3, -18.5, 60, 2.44], [-107.2, -94.5, 60, 1.4], [-106.5, -90.8, 60, 1.4], [-108.2, -98.9, 44, 1.4], [-21.4, -109.4, 60, 1.83], [-22.3, -105.7, 60, 1.83], [-18, -107.3, 60, 2.27], [-15.6, -110.2, 60, 2.27], [-12.9, -113.9, 44, 2.27]]; // stacks of boards: the middle, how many, the way they lie
+const RISE_FIRES = [[126.3, 136.4, -0.87], [-90.9, 136.9, -0.87], [89.6, 121.1, -0.87], [103.3, 121.5, -0.87], [108.1, 141.5, -2.42], [99.7, 141, 2.38], [88.4, 144.6, -0.87], [89.5, 131.7, -2.07], [-122.8, 93.8, -0.87]]; // tripods over a ring of stones: the first leg's way
+const RISE_PALLETS = [[-76.34, 0.25, 108.94, -0.94, 0.02, 0.34, 0.67, 0.35, 1.84], [-75.81, 0.07, 109.96, -0.94, 0.02, 0.34, 0.68, 0.01, 1.87], [-140.09, 0.25, 20.37, -0.96, -0.02, -0.26, 0.51, 0.35, -1.89], [-139.94, 0.07, 19.24, -0.97, -0.02, -0.26, 0.51, 0.01, -1.92], [-16.72, 0.25, -117.55, -0.94, 0.02, 0.34, 0.67, 0.35, 1.84], [-16.2, 0.07, -116.53, -0.94, 0.02, 0.34, 0.68, 0.01, 1.87], [149.42, 0.78, 14.8, -0.89, 0.01, -0.46, -0.63, 1.41, 1.25], [70.04, 0.78, 127.47, -0.54, 0.01, 0.84, 1.19, 1.41, 0.74], [17.5, 0.78, 110.41, -0.61, -0.01, 0.79, -1.12, 1.41, -0.84], [-110.43, 0.78, 83.26, -0.98, -0.01, -0.22, 0.29, 1.41, -1.37], [-144.49, 0.07, -12.18, -0.62, -0.02, 0.78, -1.56, 0.01, -1.24], [-21.87, 0.07, -148.62, -0.78, -0.02, 0.63, -1.25, 0.01, -1.55], [27.13, 0.07, -139.5, -0.72, -0.02, -0.69, 1.37, 0.01, -1.44], [-147.03, 0.07, -28.78, -0.97, -0.02, -0.26, 0.51, 0.01, -1.92]]; // hand-barrows: the middle, the way of their poles, from one pole to the other
+const RISE_LADDERS2 = [[20.4, 47.4, -28, 29.2, 49.28, -28.76], [53.7, 43.2, 33.2, 53.7, 50.6, 38.4], [-13.7, 54.9, 32.5, -7.9, 61.8, 32.5], [-48.5, 48.3, -25.4, -48.5, 55.2, -31.2], [-8.2, 48.9, 7.2, -8.2, 56.3, 12.4]];
+function meshRiseGoods(lod) {
+  const mb = new MB(1 << 15), rng = RNG(3377), T = campTools(mb, lod, rng), { face, box, beam, wood, mud, cloth, at } = T, sg = lod > 1 ? 5 : lod ? 7 : 12;
+  for (const [k, x, y, z, a] of RISE_CRATES) { const [l, h, w] = RISE_CRATE[k], e = lod ? 0 : 0.05; at(x, y, z, a); wood(45, 95); box(-l + e, e * 2, -w + e, l - e, h - e, w - e); if (!lod) { wood(80, 120); const b = 0.09; for (const s of [-1, 1]) { for (const t of [-1, 1]) box(s * l - (s > 0 ? b * 1.6 : 0), 0, t * w - (t > 0 ? b * 1.6 : 0), s * l + (s < 0 ? b * 1.6 : 0), h, t * w + (t < 0 ? b * 1.6 : 0)); for (const y0 of [0.02, h - 0.2]) { box(-l + b, y0, s * w - (s > 0 ? b : 0), l - b, y0 + 0.18, s * w + (s < 0 ? b : 0), [0, 3, 5]); box(s * l - (s > 0 ? b : 0), y0, -w + b, s * l + (s < 0 ? b : 0), y0 + 0.18, w - b, [0, 2, 4]); } } } }
+  if (lod < 2) for (const [k, x, y, z] of RISE_POTS) {
+    const o = { seg: sg, cx: x, cy: y, cz: z, crease: 40 }, L = (p) => mb.lathe(p, o);
+    if (k === 7) { paint(mb, WHITE); mb.ec = 0; L(RISE_POT[7]); cloth(MADDER); L([[0, 0], [0.45, 0], [0.51, 0.2]]); L([[0.51, 0.87], [0.46, 1.08], [0, 1.09]]); continue; }
+    mud(k === 6 ? 90 : 190, k === 6 ? 110 : 235); L(RISE_POT[k]); if (k === 5) { cloth(MADDER); L([[0.57, 0.68], [0.48, 0.83], [0.42, 0.92], [0, 0.95]]); }
+    T.F = (p) => [x + p[0], y + p[1], z + p[2]]; if (k === 6 && !lod && y === 0) for (let i = 0; i < 3; i++) { const c = cos(i * TAU / 3), s = sin(i * TAU / 3); wood(30, 50); beam([0.55 * c, 0, 0.55 * s], [0.4 * c, 0.45, 0.4 * s], 0.06, 0.06, [0]); }
+    if ((k === 0 || k === 2) && !lod) { const a = rng() * TAU, m = k ? 0.6 : 1, H = (r, h) => [r * m * cos(a), h * m, r * m * sin(a)]; mud(200, 215); const pts = [H(0.17, 1.36), H(0.46, 1.36), H(0.56, 1.1), H(0.5, 0.86)]; for (let i = 1; i < 4; i++) beam(pts[i - 1], pts[i], 0.12 * m, 0.09 * m); }
+  }
+  if (lod < 2) for (const [x, y, z] of RISE_SACKS) { cloth(MADDER); mb.lathe([[0, 0], [0.62, 0.02], [0.75, 0.35], [0.66, 0.85], [0.4, 1.2], [0.2, 1.33], [0.32, 1.62], [0, 1.55]], { seg: sg, cx: x, cy: y, cz: z, crease: 55 }); }
+  if (lod < 2) for (const [k, x, y, z, a, h, b, t] of RISE_BAGS) {
+    cloth(k ? MADDER : REED); const n = lod ? 8 : 12, m = lod ? 3 : 5, c = cos(t), s = sin(t), pw = (v, e) => (v < 0 ? -1 : 1) * abs(v) ** e, id = [];
+    for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const f = -PI / 2 + PI * j / m, g = TAU * i / n, q = [pw(cos(f), 0.8) * pw(cos(g), 0.6), sin(f), pw(cos(f), 0.8) * pw(sin(g), 0.6)], nn = vnorm([q[0] ** 3 / a, q[1] / h, q[2] ** 3 / b]); id.push(mb.v(x + a * q[0] * c - b * q[2] * s, y + h * q[1], z + a * q[0] * s + b * q[2] * c, nn[0] * c - nn[2] * s, nn[1], nn[0] * s + nn[2] * c)); }
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const p = id[j * (n + 1) + i], q = p + n + 1; if (j) mb.tri(p, p + 1, q + 1); if (j < m - 1) mb.tri(p, q + 1, q); }
+  }
+  RISE_RUGS.forEach(([k, x, z, a, b, t], i) => { at(x, 0, z, t); cloth(k ? MADDER : REED); const y = 0.06 + 0.012 * i; box(-a, 0, -b, a, y, b); if (k && lod < 2) { cloth(REED); for (const s of [-1, 1]) face([[s * (a - 0.35), y + 0.01, -b], [s * (a - 0.2), y + 0.01, -b], [s * (a - 0.2), y + 0.01, b], [s * (a - 0.35), y + 0.01, b]].map((p) => T.F(p)), [0, 1, 0]); } });
+  for (const [x, z, n, a] of RISE_STACKS) { at(x, 0, z, a); const w = n > 50 ? 2.5 : n > 40 ? 1.85 : 1.15, H = n > 40 ? 0.78 : 0.58; if (lod) { wood(80, 120); box(-1.7, 0, -w / 2, 1.7, H, w / 2); continue; } const ly = n > 40 ? 4 : 3, c = round(n / ly / 2), p = w / c; for (let j = 0; j < ly; j++) for (let i = 0; i < c; i++) { const o = 0.45 * (rng() - 0.5), u = -w / 2 + i * p; wood(60, 160); box(-1.7 + o, j * H / ly + 0.01, u + 0.02, 1.7 + o, (j + 1) * H / ly, u + p - 0.02); } }
+  for (const [x, z, a] of RISE_FIRES) {
+    at(x, 0, z, a); const tip = [0, 3.42, 0]; for (let i = 0; i < 3; i++) { const c = cos(i * TAU / 3), s = sin(i * TAU / 3); wood(45, 85); beam([2 * c, -0.05, 2 * s], [-0.16 * c, 3.68, -0.16 * s], 0.16, 0.16, [0]); }
+    if (lod > 1) continue; cloth(REED); beam([0, 3.25, 0], [0, 3.48, 0], 0.34, 0.34); beam([0, 3.3, 0], [0, 1.3, 0], 0.04, 0.04, [0, 1]);
+    const F = T.F, n = lod ? 7 : 12; for (let i = 0; i < n; i++) { const t = TAU * (i + 0.3 * rng()) / n, q = 1.05 + 0.12 * rng(), r = 0.2 + 0.1 * rng(), h = 0.2 + 0.14 * rng(); const c = F([q * cos(t), -0.05, q * sin(t)]); mb.mat = M.MARBLE; mb.eb = mb.ec = 0; mb.ea = MONO; mb.lathe([[r * 1.15, 0], [r * 1.1, h * 0.7], [r * 0.6, h + 0.05], [0, h + 0.06]], { seg: lod ? 4 : 6, cx: c[0], cy: c[1], cz: c[2], a0: t, a1: t + TAU, crease: 40 }); }
+    for (let i = 0; i < 4; i++) { const t = i * 0.8 + 0.3, c = 0.72 * cos(t), s = 0.72 * sin(t); wood(25, 60); beam([-c, 0.1 + 0.05 * i, -s], [c, 0.16 + 0.05 * i, s], 0.18, 0.16); }
+  }
+  T.F = (p) => p; { const [x, y, z] = [126.3, 0.74, 136.3]; mud(75); mb.lathe([[0, 0], [0.23, 0], [0.38, 0.12], [0.4, 0.28], [0.36, 0.42], [0.4, 0.5], [0.2, 0.6], [0, 0.64]], { seg: sg, cx: x, cy: y, cz: z, crease: 40 }); } // the pot over the kitchen's fire
+  for (const [x, y, z, a, b, c, p, q, r] of RISE_PALLETS) {
+    if (lod > 1 && abs(q) < 1) continue; const o = [x, y, z], A = vnorm([a, b, c]), B = [p, q, r], W = hypot(p, q, r), U = B.map((v) => v / W), V = vcross(A, U), up = V[1] < 0 ? V.map((v) => -v) : V, P = (s, t, h) => o.map((v, k) => v + A[k] * s + U[k] * t + up[k] * h), bar = (s0, s1, t0, t1, h0, h1) => { const g = (h) => [P(s0, t0, h), P(s1, t0, h), P(s1, t1, h), P(s0, t1, h)]; T.solid(g(h0), g(h1), []); };
+    for (const s of [-1, 1]) { wood(70, 110); bar(-2.55, 2.55, s * W / 2 - 0.08, s * W / 2 + 0.08, -0.08, 0.08); } if (lod) { wood(100, 130); bar(-1.5, 1.5, -W / 2, W / 2, 0.08, 0.14); } else { for (let i = 0; i < 4; i++) { wood(90, 170); const t = -W / 2 + W * i / 4; bar(-1.5, 1.5, t + 0.02, t + W / 4 - 0.02, 0.08, 0.14); } for (const s of [-1.3, 0, 1.3]) { wood(60, 90); bar(s - 0.08, s + 0.08, -W / 2, W / 2, -0.06, 0.07); } }
+  }
+  for (const [a, b, c, d, e, f] of RISE_LADDERS2) { const X = vnorm([d - a, e - b, f - c]), S = vnorm(vcross(X, [0, 1, 0])), P = (t, s) => [mix(a, d, t) + S[0] * s, mix(b, e, t) + S[1] * s, mix(c, f, t) + S[2] * s]; for (const s of [-0.68, 0.68]) { wood(110, 150); beam(P(0, s), P(1, s), 0.2, 0.2); } if (lod < 2) for (let i = 0; i < 9; i++) { wood(120, 170); beam(P((i + 0.6) / 9.3, -0.8), P((i + 0.6) / 9.3, 0.8), 0.14, 0.14); } }
+  if (lod < 2) {
+    for (const [x, z] of [[-139.6, 64], [-82.4, 136]]) { T.F = (p) => [x + p[0], p[1], z + p[2]]; wood(80, 120); box(-0.5, 0.74, -2.2, 0.5, 0.9, 2.2, []); for (const s of [-0.4, 0.4]) for (const t of [-2.05, 2.05]) { wood(60, 90); box(s - 0.09, 0, t - 0.09, s + 0.09, 0.74, t + 0.09, [0, 1]); } } // benches
+    for (const [x, z] of [[-140.3, 47.2], [-33.2, 141.1], [-143.7, 52.2]]) { wood(80, 120); mb.lathe([[0, 0.72], [0.48, 0.74], [0.5, 0.86], [0, 0.88]], { seg: sg, cx: x, cz: z, crease: 30 }); T.F = (p) => [x + p[0], p[1], z + p[2]]; for (let i = 0; i < 3; i++) { const c = cos(i * TAU / 3), s = sin(i * TAU / 3); beam([0.45 * c, 0, 0.45 * s], [0.3 * c, 0.75, 0.3 * s], 0.1, 0.1, [0, 1]); } } // stools
+    at(-127, 0, 20.5, 0.07); wood(90, 130); box(-3.02, 1.82, -1.1, 3.02, 1.95, 1.1, []); for (const s of [-2.6, 2.6]) { wood(60, 90); beam([s, 0, -0.95], [s, 1.82, 0.7], 0.16, 0.2); beam([s, 0, 0.95], [s, 1.82, -0.7], 0.16, 0.2); } // the masons' table
+    for (const [x, z] of [[112, 133], [86.6, 145.5]]) { wood(60, 90); mb.lathe([[0, 0], [0.38, 0], [0.52, 0.95], [0.46, 0.95], [0.38, 0.7], [0, 0.7]], { seg: sg, cx: x, cz: z, crease: 30 }); } wood(70, 100); mb.lathe([[0, 0.05], [0.5, 0.05], [0.58, 0.7], [0.52, 0.7], [0.48, 0.5], [0, 0.5]], { seg: sg, cx: -142.4, cz: 52.8, crease: 30 }); // buckets, the wash tub
+    for (const [x, z] of [[-143.1, -14.6], [-20, -149.7], [29.4, -137.9]]) { cloth(REED); mb.lathe([[0.42, 0], [0.8, 0], [0.86, 0.14], [0.78, 0.27], [0.5, 0.27], [0.42, 0]], { seg: sg, cx: x, cz: z, crease: 60 }); } // coils of rope
+  }
+  mb.ea = mb.eb = mb.ec = 0; return mb.build();
+}

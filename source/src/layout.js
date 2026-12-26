@@ -370,6 +370,11 @@ const wayY = (k) => {
   if (B) line(0);
   return (W.y = Y);
 };
+// the building site of the pyramid still going up (meshPyramidRise and its works, src/meshes.js): its middle, the level of
+// its ground, half its size (x, z); its decked ramp faces west, onto the end of the blocks' road
+const RISE = { x: -880, z: -1703, y: 48, hx: 158, hz: 156 };
+const riseOut = (x, z) => hypot(max(0, abs(x - RISE.x) - RISE.hx), max(0, abs(z - RISE.z) - RISE.hz)); // how far outside it
+const riseLand = (x, z, h) => { const e = riseOut(x, z); if (e > 140) return h; let w = sstep(min(140, max(50, 7 * abs(RISE.y - h)) * (0.8 + 0.4 * fbm(x / 60 + 2, z / 60 + 8, 2))), 3, e); for (const P of PYRAMIDS) w *= sstep(P[2] * 1.04, P[2] * 1.26, max(abs(x - P[0]), abs(z - P[1]))); return mix(h, RISE.y, w); };
 const terrainH = (x, z) => {
   const r = hypot(x, z), t = atan2(z, x), ro = RB.out(t), rc = coastR(t), north = northOf(x, z), d = coastD(r, t, rc);
   let h = landH(x, z, r, ro, rc, north, d);
@@ -431,7 +436,7 @@ const terrainH = (x, z) => {
     h = mix(h, pyrBase(P), sstep(R, P[2] * 1.2, (dx ** 4 + dz ** 4) ** 0.25)); // (sloping away over 60 m and more, no two sides alike)
     if (q > P[2] * 0.85 && q < P[2] * 1.16) h = max(h, pyrBase(P) + (P[2] * 1.16 - q) * (0.28 + 0.25 * fbm(x / 40 + 3, z / 40 + 1, 2))); // and sand drifted against its foot
   }
-  if (grading > 98 && inDam(x, z)) h = damLand(x, z, h);
+  if (grading > 98 && inDam(x, z)) h = damLand(x, z, riseLand(x, z, h));
   // (falling away again before the land's edge at ~7 km, so no hard rim shows against the sky)
   // the great sphinx's hollow, its sides drifted over with sand
   { const e = hypot(x - SPHINX[0], z - SPHINX[1]) / (SPHINX[2] * (0.9 + 0.2 * fbm(x / 12 + 5, z / 12 + 3, 2))); if (e < 1.7) h = mix(h, SPHINX[3], sstep(1.7, 0.96, e)); }

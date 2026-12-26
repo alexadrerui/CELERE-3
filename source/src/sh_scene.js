@@ -466,8 +466,8 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
         o.nb = triN(p, dx, dy, w, 2.3, false) * .015;
       }
     }
-    // (no courses on monoliths: glyph-carved stone with a glyph scale (ea), i.e. obelisks and the gate's piers)
-    if (mat != 9u && !(i.uv.y > .3 && i.uv.y < .5) && !(i.uv.y > .5 && i.uv.x > .02)) {
+    // (no courses on monoliths: glyph-carved stone with a glyph scale (ea), i.e. obelisks and the gate's piers; nor on MONO blocks)
+    if (mat != 9u && !(i.uv.y < .3 && i.uv.x > .3) && !(i.uv.y > .3 && i.uv.y < .5) && !(i.uv.y > .5 && i.uv.x > .02)) {
       let wall = 1. - abs(N.y); let cy = p.y / .62; let j = line(min(fract(cy), 1. - fract(cy)) * .62, .004, fw) * wall;
       let ax = select(p.x, p.z, w.x > w.z) / 1.3 + h11(floor(cy)) * 7.; let vj = line(min(fract(ax), 1. - fract(ax)) * 1.3, .004, fw) * wall * ss(.6, .9, max(w.x, w.z));
       // each block its own tone (quarried from different beds), and streaks of iron and water stain running down
@@ -519,6 +519,12 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     // sun-faded and flaking where the noise wears through to the stone
     // the great sphinx (eb = SPHINX_STONE): grey stone; its dark polished gems (ea 255)
     if (i.uv.y > .93) { o.alb = select(vec3f(.525, .49, .45) * (.8 + .4 * A.r) * (.9 + .2 * B.a), vec3f(.05, .055, .08), i.uv.x > .5); o.rough = select(.8, .15, i.uv.x > .5); }
+    if (i.uv.y > .93 && i.uv.x > .1 && i.uv.x < .3) {
+      // bare timber bleached by the sun (ea = WOOD), each piece its own tone (ec)
+      o.alb = vec3f(.235, .172, .118) * (.45 + 1.1 * i.uv.z) * (.88 + .24 * A.r) * (.82 + .36 * B.a); o.rough = .85; o.nb = triN(p, dx, dy, w, 3.3, false) * .3;
+      if (i.uv.x > .22) { o.alb = vec3f(.6, .43, .285) * (.55 + .6 * i.uv.z) * (.9 + .2 * A.r) * (.88 + .24 * B.a); } // (ea = MUD: sun-dried mud and clay)
+      if (i.uv.x < .17) { o.alb = select(vec3f(.43, .085, .05), vec3f(.6, .5, .35), i.uv.z > .5) * (.86 + .2 * A.r) * (.9 + .2 * B.a); o.rough = .92; o.nb *= .4; } // (ea = CLOTH: woven, sun-faded)
+    }
     if (i.uv.y > .93 && i.uv.x > .3 && i.uv.x < .5) {
       // its slab (ea 100): black granite as on the far pyramid, in blocks 5 x 4.8 m laid in running bond along the sphinx
       let ax = vec2f(${(-SPHINX[0] / hypot(SPHINX[0], SPHINX[1])).toFixed(5)}, ${(-SPHINX[1] / hypot(SPHINX[0], SPHINX[1])).toFixed(5)}); let e = p.xz - vec2f(${SPHINX[0]}., ${SPHINX[1]}.); let az = vec2f(-ax.y, ax.x);
@@ -642,7 +648,7 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     let bank = ss(1.4 + .8 * S.g, 0., p.y - gy + (S2.r - .5) * .6) * ss(gy - .4, gy - .1, p.y) * (1. - ss(.6, .9, N.y));
     // (the polished granite of the far pyramid sheds the sand: its own dust is laid at its foot, above)
     let polished = mat == 0u && i.uv.y > .3 && i.uv.y < .5 && i.uv.x > .5;
-    let dr = select(1., 0., mat == 2u && i.uv.y > .93 && i.uv.x > .5) * sat(max(lie * select(select(1., .05, polished), .14, mat == 2u && i.uv.y > .93 && i.uv.x > .3), bank * ss(.3, .55, S.r + .15))) * (1. - o.inlay); // the swept inlay stays clear
+    let dr = select(1., 0., mat == 2u && i.uv.y > .93 && i.uv.x > .5) * sat(max(lie * select(select(1., .05, polished), .14, mat == 2u && i.uv.y > .93 && i.uv.x > .1), bank * ss(.3, .55, S.r + .15))) * (1. - o.inlay); // the swept inlay stays clear
     o.alb = mix(o.alb, mix(vec3f(.67, .52, .35), vec3f(.74, .6, .42), S2.r) * (.9 + .2 * S2.a), dr);
     o.rough = mix(o.rough, .93, dr); o.inlay *= 1. - dr; o.metal *= 1. - dr; o.nb = mix(o.nb, o.nb * .2, dr);
   }
