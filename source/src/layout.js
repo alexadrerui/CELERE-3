@@ -167,7 +167,10 @@ const way = () => {
 // bends at the north avenue; [6]: the paving between the bends of [0] and [2];
 // [7]: the lane west of the north avenue, over the dunes and down to the north-west one, which it bends into; [8], [9]:
 // its bends at the north avenue; [10]: on along the shore to the way to the west quay; [11]-[13], [14]-[16]: bend, middle
-// and filling of the junctions at its ends. fade, flare: whether, at its start and end, its levelling fades out and it
+// and filling of the junctions at its ends; [17]: nearer the city, over the eastern sand, straight across from the
+// south-east avenue to the north-east one, and [18] on from there to the north avenue, over the river's low reach by a
+// second bridge (lift: how high the way climbs to it, for its arches to clear the water), [19] to the
+// north-west avenue, [20] to the south-west one. fade, flare: whether, at its start and end, its levelling fades out and it
 // widens to an avenue. y: graded height every ~4 m (wayY); box: where it can matter
 // (copies the points: ways share some)
 const wayOf = (pts, fade, flare) => {
@@ -186,11 +189,11 @@ const eastWays = () => {
   let a = -9.4, b = -10; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (L(m)[0] > 0) a = m; else b = m; }
   const X = L(a), B = lane([L(v1)], v1, a); B.push(X);
   // the bridge: straight between two places on level ground either side of the valley
-  let m = 0; B.forEach((p, i) => { if (riverDist(p[0], p[1]) < riverDist(B[m][0], B[m][1])) m = i; });
+  const span = (B, arch, lift) => { let m = 0; B.forEach((p, i) => { if (riverDist(p[0], p[1]) < riverDist(B[m][0], B[m][1])) m = i; });
   let i0 = m, i1 = m; while (riverDist(B[i0][0], B[i0][1]) < WBR.reach) i0--; while (riverDist(B[i1][0], B[i1][1]) < WBR.reach) i1++;
   B.splice(i0 + 1, i1 - i0 - 1);
-  const W = wayOf(B), p = W.P[i0], q = W.P[i0 + 1], l = q[2] - p[2]; W.br = { x: p[0], z: p[1], ux: (q[0] - p[0]) / l, uz: (q[1] - p[1]) / l, L: l, s0: p[2], mid: 0 };
-  { let d = 1e9; for (let u = 0; u < l; u += 0.25) { const e = riverDist(p[0] + W.br.ux * u, p[1] + W.br.uz * u); if (e < d) { d = e; W.br.mid = u; } } W.br.water = riverLevel(p[1] + W.br.uz * W.br.mid); }
+  const W = wayOf(B), p = W.P[i0], q = W.P[i0 + 1], l = q[2] - p[2]; W.br = { x: p[0], z: p[1], ux: (q[0] - p[0]) / l, uz: (q[1] - p[1]) / l, L: l, s0: p[2], mid: 0, arch };
+  { let d = 1e9; for (let u = 0; u < l; u += 0.25) { const e = riverDist(p[0] + W.br.ux * u, p[1] + W.br.uz * u); if (e < d) { d = e; W.br.mid = u; } } W.br.water = riverLevel(p[1] + W.br.uz * W.br.mid); } if (lift) W.br.lift = W.br.water + lift; return W; }, W = span(B, WBR.arch);
   const e = L(a + 0.17), f = L(a - 0.17), v3 = -16.2;
   // the north-west avenue's junction, like the north-east one's, and the one at the west quay: the lane [10] runs on into
   // the way there (`way`), T: where it meets the line of that way's last stretch, from E on
@@ -198,6 +201,9 @@ const eastWays = () => {
   let g = -20.8, h = -21.8; for (let i = 0; i < 30; i++) { const m = (g + h) / 2, p = L(m); if (p[1] < E[1] + (p[0] - E[0]) * tan(WGATE)) g = m; else h = m; }
   const T = L(g), Q = L(g + 0.45), M = (k) => [mix(E[0], T[0], k), mix(E[1], T[1], k)], U = at(C(2, 706), C(2, 765), L(v3), 0.63), F = S.P.reduce((b, p) => (abs(p[2] - a0[2] - 32) < abs(b[2] - a0[2] - 32) ? p : b));
   const both = [1, 1], from = [1, 0], none = [0, 0];
+  const LN = (v) => parcelPt(2, v, 2), on = (k, a, b) => { for (let i = 0; i < 30; i++) { const m = (a + b) / 2, p = LN(m); if (p[0] * -sin(SPOKES[k]) + p[1] * cos(SPOKES[k]) > 0) a = m; else b = m; } return a; }, j0 = on(5, 5.4, 3.5), j1 = on(4, -1.4, -3.3), N = [LN(j0)]; { const n = ceil((j0 - j1) / 0.035); for (let i = 1; i <= n; i++) N.push(LN(mix(j0, j1, i / n))); }
+  const j2 = on(3, -8, -10), N2 = []; { const n = ceil((j1 - j2) / 0.035); for (let i = 0; i <= n; i++) N2.push(LN(mix(j1, j2, i / n))); }
+  const j3 = on(2, -15.6, -16.8), j4 = on(1, -22.8, -24), run = (a, b) => { const n = ceil((a - b) / 0.035); return Array.from({ length: n + 1 }, (_, i) => LN(mix(a, b, i / n))); };
   return (EAST = [wayOf(A, both, both), Object.assign(W, { fade: [0, 1], flare: none }),
     wayOf(bend([], C(4, 706), C(4, 757), L(v2), 24), from, from), wayOf([C(4, 706), C(4, 720), C(4, 735), C(4, 746), L((v1 + v2) / 2)], from, from),
     wayOf(bend([], [0, X[1] + 22], X, e, 12), from, from), wayOf(bend([], [0, X[1] - 22], X, e, 12), from, from),
@@ -205,12 +211,13 @@ const eastWays = () => {
     wayOf(bend(lane([X], a, v3), L(v3), C(2, 765), C(2, 706), 24), both, both), wayOf(bend([], [0, X[1] + 22], X, f, 12), from, from), wayOf(bend([], [0, X[1] - 22], X, f, 12), from, from),
     wayOf([...lane([L(v3)], v3, -21.8), a0], [0, 1], none), wayOf(bend([], C(2, 706), C(2, 765), L(v4), 24), from, from), wayOf([C(2, 706), C(2, 722), C(2, 738), C(2, 752), L(vN)], from, from),
     wayOf([U, C(2, 757), at(C(2, 706), C(2, 765), L(v4), 0.63), C(2, 751.5), U], none, none),
-    wayOf(bend([], Q, T, E, 24), [0, 1], none), wayOf([T, M(0.8), [mix(E[0], T[0], 0.4), mix(E[1], T[1], 0.4)], E], [0, 1], none), wayOf([F, M(0.86), at(Q, T, E, 0.37), M(0.72), F], none, none)]);
+    wayOf(bend([], Q, T, E, 24), [0, 1], none), wayOf([T, M(0.8), [mix(E[0], T[0], 0.4), mix(E[1], T[1], 0.4)], E], [0, 1], none), wayOf([F, M(0.86), at(Q, T, E, 0.37), M(0.72), F], none, none),
+    Object.assign(wayOf(N, both, none), { soft: 600 }), Object.assign(span(N2, 14, 3), { fade: both, flare: none, soft: 600 }), Object.assign(wayOf(run(j2, j3), both, none), { soft: 600 }), Object.assign(wayOf(run(j3, j4), both, none), { soft: 600 })]); // (soft: its climb to the avenue's dune spread over a longer run)
 };
-// that bridge: half width, distance of its ends from the river's middle, half length of the arched part, its hump, and
+// that bridge: half width, distance of its ends from the river's middle, half length of the arched part (the low bridge has its own), its hump, and
 // how far its deck lies above the way's level, the length of the slopes at its ends (Low's coarse land lies up to 2 m off)
 const WBR = { hw: WAY_HW + 0.5, reach: 27, arch: 19, hump: 0.45, up: 0.3, run: LV > 1 ? 12 : 3.2 };
-const wbrY = () => { const W = eastWays()[1], Y = wayY(1), at = (s) => { const k = s / W.len * (Y.length - 1), i = floor(k); return mix(Y[i], Y[min(i + 1, Y.length - 1)], k - i) + WBR.up; }, B = W.br; return B.y0 ? B : Object.assign(B, { y0: at(B.s0), y1: at(B.s0 + B.L) }); };
+const wbrY = (n = 1) => { const W = eastWays()[n], Y = wayY(n), at = (s) => { const k = s / W.len * (Y.length - 1), i = floor(k); return mix(Y[i], Y[min(i + 1, Y.length - 1)], k - i) + WBR.up; }, B = W.br; return B.y0 ? B : Object.assign(B, { y0: at(B.s0), y1: at(B.s0 + B.L) }); };
 // half width of a way at arc length s: an avenue's where it leaves one
 const wayHw = (W, s) => mix(KERB.road, WAY_HW + 0.15, sstep(0, 4, min(W.flare[0] ? s : 9, W.flare[1] ? W.len - s : 9)));
 // the nearest place on one way (see above), or null beyond 45 m
@@ -224,7 +231,7 @@ const wayNear = ({ P, box }, x, z) => {
   }
   return R;
 };
-const inRing = (x, z) => (x > -46 || z < -290 || (x < -560 && z < 260)) && z < 420 && abs(hypot(x, z) - 740) < 95;
+const inRing = (x, z) => ((x > 380 || x < -46 || z < -250) && z < 380 && abs(hypot(x, z) - 585) < 78) || (x > -46 || z < -290 || (x < -560 && z < 260)) && z < 420 && abs(hypot(x, z) - 740) < 95;
 // on any of them; [6]: which of the eastern ones, -1: the west quay's
 const wayAt = (x, z) => {
   let R = null; if (x < -560 && z > 0) { R = wayNear(way(), x, z); if (R) R.push(-1); }
@@ -374,7 +381,8 @@ const wayY = (k) => {
   const was = grading, e0 = eased; grading = k; eased = true; let Y = []; for (let i = 0; i <= n; i++) Y.push(terrainH(...at(i / n * W.len))); grading = was; eased = e0;
   const B = W.br, line = B && ((e) => { const i0 = floor((B.s0 - e) / W.len * n), i1 = ceil((B.s0 + B.L + e) / W.len * n), a = Y[i0], b = Y[i1]; for (let i = i0 + 1; i < i1; i++) Y[i] = mix(a, b, (i - i0) / (i1 - i0)); });
   if (B) line(6);
-  for (let q = 0; q < 160; q++) Y = Y.map((y, i) => (i && i < n ? mix(y, (Y[i - 1] + Y[i + 1]) / 2, 0.9 * (W.len < 200 ? 1 : sstep(0, 10, min(i, n - i)))) : y));
+  const lift = B && B.lift, l0 = lift && floor(B.s0 / W.len * n), l1 = lift && ceil((B.s0 + B.L) / W.len * n), hold = (y, i) => (lift && i >= l0 && i <= l1 ? lift : y); if (lift) Y = Y.map(hold);
+  for (let q = 0; q < (W.soft || 160); q++) Y = Y.map((y, i) => (i && i < n ? mix(y, (Y[i - 1] + Y[i + 1]) / 2, 0.9 * (W.len < 200 || W.soft ? 1 : sstep(0, 10, min(i, n - i)))) : y)).map(hold);
   if (B) line(0);
   return (W.y = Y);
 };

@@ -173,7 +173,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
     }
     for (const zn in runs) {
       const R = runs[zn], n = R.length - 1, m = max(1, round(n * 8.5 / (zn === '8' ? 34 : 30)));
-      for (let i = 0; i <= m; i++) { const r = R[i * 2 > m ? n - round(n * (m - i) / m) : round(n * i / m)]; for (const sd of [-1, 1]) { const [x, z] = at(r, sd); put(tSph, x, r < 424 ? LAND : gH(x, z) - 0.3, z, 0.75, qYaw(atan2(sd * cos(s), sd * sin(s)))); } }
+      for (let i = 0; i <= m; i++) { let r = R[i * 2 > m ? n - round(n * (m - i) / m) : round(n * i / m)]; while (r > 460 && [-1, 1].some((sd) => { const w = wayAt(...at(r, sd)); return w && w[0] < 10; })) r -= 2; /* (clear of the mouths of other ways) */ for (const sd of [-1, 1]) { const [x, z] = at(r, sd); put(tSph, x, r < 424 ? LAND : gH(x, z) - 0.3, z, 0.75, qYaw(atan2(sd * cos(s), sd * sin(s)))); } }
     }
   }
   // a place too near the water, moved in from the bank to distance d
@@ -283,8 +283,10 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
   const tFarm = [0, 1, 2].map((v) => type([meshFarm(v, 0), meshFarm(v, 1)], K.SOLID, 300, 1e9, 3000));
   const FIELDSTONE = rgb(0.74, 0.69, 0.62); // darker than the shore rocks
   const NBAND = 11, LANES = [2, 5], secLen = (b) => TAU * (440 + (b + 0.5) * PB) / parcelN(b);
-  // lanes: a track along two rings of boundaries, all the way round
-  for (const b of LANES) { const n = parcelN(b); for (let v = 0; v < n; v += 1.5 / secLen(b)) { const [x, z] = parcelPt(b, v, b); if (open(x, z, 4)) { paint(x, z, 1.5, 0, 255, 1.3); paint(x, z, 2.4, 3, 0, 1.5); paint(x, z, 1.4, 2, 0, 1.5); } } }
+  // lanes: a track along two rings of boundaries, all the way round; none over bare sand, where they led nowhere (rubbed
+  // out once all is planted: what stands by them looks at the map)
+  for (const b of LANES) { const n = parcelN(b); for (let v = 0; v < n; v += 1.5 / secLen(b)) { const [x, z] = parcelPt(b, v, b); if (open(x, z, 4)) { paint(x, z, 1.5, 0, 255, 1.3); paint(x, z, 2.4, 3, 0, 1.5); paint(x, z, 1.4, 2, 0, 1.5);
+    if (lushAt(x, z) < 0.6) cleared.push(() => { const i0 = floor(x + 1024), j0 = floor(z + 1024), k = sstep(0.3, 0.6, lushAt(x, z)); for (let j = j0 - 4; j <= j0 + 4; j++) for (let i = i0 - 4; i <= i0 + 4; i++) { const o = (j * 2048 + i) * 4; if (MAP[o + 2] < 40) MAP[o] = min(MAP[o], 255 * k); } }); } } }
   let nFarm = 0, nEdge = 0;
   for (let b = 0; b < NBAND; b++) for (let s = 0, n = parcelN(b); s < n; s++) {
     const use = parcelUse(b, s); if (!use.farm) continue;
@@ -295,6 +297,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
         const c = PLASTER[(rng() * PLASTER.length) | 0], yaw = -atan2(z, x) + (rng() < 0.5 ? 0 : PI) + rr(-0.3, 0.3);
         // (back from the avenue to the pyramids; the choices after it still see it in its old place)
         const fs = rr(0.95, 1.1), X0 = x, Z0 = z; if (onPyrWay(x, z, 16)) for (const W of pyrWays()) { const w = wayNear(W.near, x, z), d = W.hw + 17; if (w && w[0] < d) { x += w[2] * (d - w[0]); z += w[3] * (d - w[0]); h = gH(x, z); } }
+        { const w = wayAt(x, z); if (w && w[6] >= 17 && w[0] < 20) { x += w[2] * (20 - w[0]); z += w[3] * (20 - w[0]); h = gH(x, z); } } // (and from the inner ring of ways)
         put(tFarm[nFarm++ % 3], x, h - 0.12, z, fs, qYaw(yaw), rgb(c[0], c[1], c[2])); occ.push([X0, Z0, 11.5]); for (const f of [(X, Z) => { paint(X, Z, 13, 3, 0, 4); paint(X, Z, 12, 2, 0, 3); paint(X, Z, 9.5, 0, 255, 3); }]) { f(X0, Z0); if (x !== X0) cleared.push(() => { paint(X0, Z0, 13, 0, 0, 4); f(x, z); }); }
         for (let k = 0; k < 5; k++) { const a = rng() * TAU, q = rr(12.5, 17), X = x + q * cos(a), Z = z + q * sin(a); tree(k < 3 ? 'cypress' : k < 4 ? 'pine' : 'olive', X, gH(X, Z), Z); }
         for (let k = 0; k < 6; k++) { const a = rng() * TAU, q = rr(11.5, 14), X = x + q * cos(a), Z = z + q * sin(a); shrub((rng() * 5) | 0, X, gH(X, Z), Z); }
@@ -380,9 +383,9 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
   // the way to the west quay: paved like the avenue (track and verge at once, see `terrain`); palms along its last
   // stretch, and a grove where the avenue used to run on to the shore
   { const { P, lane } = way();
-    for (const [x0, x1, z0, z1] of [[-875, -560, 95, 420], [-14, 830, -835, 420], [-760, -14, -835, -290], [-875, -560, -290, 95]]) for (let j = 1024 + z0; j < 1024 + z1; j++) for (let i = 1024 + x0; i < 1024 + x1; i++) {
+    for (const [x0, x1, z0, z1] of [[-875, -560, 95, 420], [-14, 830, -835, 420], [-760, -14, -835, -290], [-875, -560, -290, 95], [-560, -430, -290, 420]]) for (let j = 1024 + z0; j < 1024 + z1; j++) for (let i = 1024 + x0; i < 1024 + x1; i++) {
       const w = wayAt(i + 0.5 - 1024, j + 0.5 - 1024), o = (j * 2048 + i) * 4; if (!w || w[0] > 8) continue;
-      if (w[6] === 1 && riverDist(i + 0.5 - 1024, j + 0.5 - 1024) < 22) { MAP[o] = MAP[o + 2] = MAP[o + 3] = 0; continue; } // (under the bridge)
+      if (w[6] >= 0 && eastWays()[w[6]].br && riverDist(i + 0.5 - 1024, j + 0.5 - 1024) < 22) { MAP[o] = MAP[o + 2] = MAP[o + 3] = 0; continue; } // (under the bridge)
       const k = clamp(0.775 + (WAY_HW + 0.15 - w[0]) * 0.4, 0, 1), v = w[0] < 7 ? 255 * k : 0; if (v > 0) { MAP[o] = max(MAP[o] * (1 - k), v); MAP[o + 2] = max(MAP[o + 2] * (1 - k), v); } else MAP[o] *= sstep(6, 8, w[0]);
       MAP[o + 3] *= sstep(5.5, 8, w[0]); }
     for (let j = 1024 - 1023; j < 1024 - 884; j++) for (let i = 1024 - 9; i < 1024 + 9; i++) { const o = (j * 2048 + i) * 4; MAP[o] = MAP[o + 2] = 0; } // (the north avenue's old end; it turns off there, on its own paving)
@@ -395,7 +398,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
     const e = SPOKES[5]; for (let i = 0; i < 60; i++) { const r = rr(WAY_END + 34, 850), l = rr(-8, 8), x = r * cos(e) - l * sin(e), z = r * sin(e) + l * cos(e), w = wayAt(x, z), h = gH(x, z); if ((w && w[0] < 9) || h < 3.5) continue; if (i % 3) shrub((rng() * 5) | 0, x, h, z, 1.1); else tree(i % 2 ? 'cypress' : 'pine', x, h, z, 1, undefined, 0.6); }
     palms(eastWays()[1].P); palms(eastWays()[7].P);
     const g = SPOKES[2]; for (let i = 0; i < 60; i++) { const r = rr(WAY_END + 58, 860), l = rr(-8, 8), x = r * cos(g) - l * sin(g), z = r * sin(g) + l * cos(g), w = wayAt(x, z), h = gH(x, z); if ((w && w[0] < 9) || h < 3.5) continue; if (i % 3) shrub((rng() * 5) | 0, x, h, z, 1.1); else tree(i % 2 ? 'cypress' : 'pine', x, h, z, 1, undefined, 0.6); }
-    palms(eastWays()[10].P); }
+    palms(eastWays()[10].P); palms(eastWays()[17].P); for (const k of [18, 19, 20]) palms(eastWays()[k].P); }
   rng = rngA;
 
   // the boats (boatMesh): all rock at their moorings (tint's alpha 253); hit: solid
@@ -616,8 +619,8 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
     // the quay's copings end in a stone pier either side of the arch
     for (const sd of [-1, 1]) { const p = at(sd * (arch - 0.9), -hw - 0.1); cm.fr = [p[0], 0, p[1], -sin(t), -cos(t), 1]; cm.mat = M.QUAY; cm.box(-0.9, FLOOR_Y.out - 0.2, -0.45, 0.9, 10.3, 0.45, 0.05, false); cm.mat = M.TRIM; cm.box(-1, 10.3, -0.52, 1, 10.5, 0.52, 0.05); cm.fr = null; }
     put(type([cm.build()], K.SOLID), 0, 0, 0); for (const l of [-20, 0, 20]) { const p = at(l); occ.push([p[0], p[1], l ? 7 : 14]); } }
-  // the eastern way's bridge over the river: three arches between causeways that reach level ground (WBR)
-  { const cm = new MB(4096), b = wbrY(), { hw, arch, hump, up } = WBR, y = (u) => mix(b.y0, b.y1, u / b.L), P = (u) => [b.x + b.ux * u, b.z + b.uz * u];
+  // the eastern ways' bridges over the river: three arches between causeways that reach level ground (WBR)
+  for (const k of [1, 18]) { const cm = new MB(4096), b = wbrY(k), { hw, hump, up } = WBR, { arch } = b, y = (u) => mix(b.y0, b.y1, u / b.L), P = (u) => [b.x + b.ux * u, b.z + b.uz * u];
     for (const [u0, u1, h, n] of [[0, b.mid - arch, 0, 0], [b.mid - arch, b.mid + arch, hump, 3], [b.mid + arch, b.L, 0, 0]]) {
       const p = P(u0), q = P(u1), B = bridge(cm, p[0], p[1], q[0], q[1], hw, y(u0), y(u1), h, n, b.water - 4, 0, undefined, undefined, b.water);
       if (!n) bridgeEnd(cm, B, hw, u0 ? 1 : 0, y(u0 ? b.L : 0) - up + 0.012, LV > 1 ? 0 : 3.2, WAY_HW);
@@ -721,10 +724,10 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH: gH0, gD, l
   }
   // the great sphinx: winged, 75 m long and 29 m high, lying on a granite slab on the level floor of its hollow; solid (its far mesh is close enough)
   { const [x, z] = SPHINX, y = gH(x, z), a = atan2(z, -x), L = [meshWingedSphinx(0), meshWingedSphinx(1)], S = meshSphinxSlab(); put(type(L, K.SOLID, 420, 1e9, 1e9), x, y + SLAB_H, z, 3.4, qYaw(a)); put(type([S], K.SOLID), x, y, z, 1, qYaw(a)); hard.sphinx = [[L[1], x, y + SLAB_H, z, a, 3.4], [S, x, y, z, a]]; occ.push([x, z, SPHINX[2] + 5]); }
-  // fishing boats on the Nile (open water, clear of the shore) and a few in the canals, all on the same tack
+  // fishing boats under sail on the Nile (open water, clear of the shore) and a few in the canals, all on the same tack
   for (let i = 0, n = 0; i < 400 && n < 34; i++) {
     const x = rr(-2600, 2600), z = rr(-400, 2600); if (gH(x, z) > -3 || gH(x + 12, z) > -3 || gH(x - 12, z) > -3 || hypot(x, z) < 500) continue;
-    const s = rr(0.9, 1.1); boat('skiff', x, 0.02, z, 0.35 + rr(-0.25, 0.25), s, false); rng(); n++;
+    const s = rr(0.9, 1.1); boat('sail', x, 0.02, z, 0.35 + rr(-0.25, 0.25), s, false); rng(); n++;
   }
   const CB = []; for (const [R0, R1] of [[RB.civ, RB.mid], [RB.gar, RB.out]]) for (let k = 0; k < 4; k++) { const t = rr(0, TAU); if (spokeLat(cos(t) * 300, sin(t) * 300) < 30) continue; const r = (R0(t) + R1(t)) / 2; rng(); const x = r * cos(t), z = r * sin(t); if (CB.some((q) => hypot(q[0] - x, q[1] - z) < 16)) continue; CB.push([x, z]); boat('skiff', x, WATER + 0.02, z, -t - PI / 2, 0.85); }
   if (AUTO) console.log(`villas ${nVilla} · trees ${nTree} (${nCut} left out for room)`);

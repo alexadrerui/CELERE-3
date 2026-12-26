@@ -1652,13 +1652,24 @@ function meshBarge(lod) {
   dark(); rod(mb, [[-6.4, 2.9, 0.7, 0.08], [-9.4, 1.0, 1.4, 0.09]], 5); cedar(); rod(mb, [[-9.4, 1.0, 1.4, 0.1], [-10.2, 0.4, 1.6, 0.34], [-11.2, -0.5, 1.85, 0.2]], 5); dark(); for (const s of [-1, 1]) mb.tube([[-8.2, 0.8, s * 1.3, 0.09], [-8.2, 2.3, s * 1.3, 0.09]], 5); rod(mb, [[-8.2, 2.2, -1.6, 0.08], [-8.2, 2.2, 1.6, 0.08]], 5);
   return mb.build();
 }
-// a fishing boat: a small open hull, its lateen sail furled along the raked yard
-function meshSkiff(lod) {
+// a fishing boat: a small open hull, its lateen sail furled along the raked yard, or (set) spread: the yard's foot at the
+// bow, its peak aft, the sail bellied to leeward (+z) and sheeted to the stern
+function meshSkiff(lod, set) {
   const mb = new MB(1 << 12), cedar = () => paint2(mb, CEDAR), dark = () => paint2(mb, TIMBER), sg = lod ? 4 : 7;
   hull(mb, lod, { L: 4.6, b: 1.15, full: 2.4, sheer: (t) => 0.62 + 0.75 * abs(t) ** 2.6, keel: (t) => -0.4 + 1.3 * abs(t) ** 4, yd: 0.28, deck: () => paint2(mb, REED), bands: [[0, 0.2, () => paint2(mb, TURQ)], [0.2, 1, cedar]] });
   dark(); for (const x of [-2.2, -0.6, 1.6]) mb.box(x - 0.14, 0.42, -0.92, x + 0.14, 0.5, 0.92, 0);
-  cedar(); mb.tube([[0.9, 0.2, 0, 0.09], [1.15, 5.2, 0, 0.06]], sg); rod(mb, [[-2.7, 1.9, 0.16, 0.05], [0.9, 4.6, 0.16, 0.065], [3.6, 7.0, 0.16, 0.035]], sg);
+  cedar(); mb.tube([[0.9, 0.2, 0, 0.09], [1.15, 5.2, 0, 0.06]], sg);
+  if (set) {
+    const T = [4.1, 1.35], Q = [-1.38, 7.32], C = [-2.7, 1.55], n = lod ? 5 : 12, m = lod ? 4 : 9, at = (u, v) => [mix(mix(T[0], Q[0], u), C[0], v), mix(mix(T[1], Q[1], u), C[1], v), 0.17 + 3.4 * v * (1 - v) * (0.35 + 2.6 * u * (1 - u))];
+    rod(mb, [[...T, 0.12, 0.05], [mix(T[0], Q[0], 0.55), mix(T[1], Q[1], 0.55), 0.12, 0.065], [...Q, 0.12, 0.035]], sg);
+    paint(mb, WHITE); mb.ea += 20; // (whole cloth: no courses)
+    for (const s of [-1, 1]) { const V = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const u = i / n, v = j / m, e = 0.02, w = min(v, 0.97), a = at(u - e, w), b = at(u + e, w), c = at(u, w - e), d = at(u, w + e), N = vnorm(vcross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - c[0], d[1] - c[1], d[2] - c[2]])), k = s * (N[2] < 0 ? -1 : 1), p = at(u, v); V.push(mb.v(p[0], p[1], p[2] + s * 0.012, N[0] * k, N[1] * k, N[2] * k)); }
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const o = i * (m + 1) + j; mb.quad(V[o], V[o + 1], V[o + m + 2], V[o + m + 1]); } }
+    paint2(mb, REED); if (!lod) rod(mb, [[C[0], C[1], 0.17, 0.025], [-3.9, 1.0, 0.3, 0.025]], 3);
+  } else {
+  rod(mb, [[-2.7, 1.9, 0.16, 0.05], [0.9, 4.6, 0.16, 0.065], [3.6, 7.0, 0.16, 0.035]], sg);
   paint(mb, WHITE); { const P = [], n = lod ? 5 : 12; for (let i = 0; i < n; i++) { const t = i / (n - 1); P.push([mix(-2.4, 3.0, t), mix(1.98, 6.3, t), 0.16, 0.07 + 0.13 * sin(PI * t ** 0.8) + (i % 2 ? 0.03 : 0)]); } rod(mb, P, sg); }
+  }
   if (!lod) { paint2(mb, REED); mb.tube([[1.15, 5.1, 0, 0.025], [4.4, 1.3, 0, 0.025]], 3); mb.tube([[1.15, 5.1, 0, 0.025], [-4.3, 1.2, 0, 0.025]], 3); }
   dark(); rod(mb, [[-3.4, 1.35, 0.3, 0.045], [-4.6, 0.35, 0.75, 0.05]], 5); cedar(); rod(mb, [[-4.6, 0.35, 0.75, 0.06], [-5.0, 0.0, 0.9, 0.17], [-5.4, -0.35, 1.05, 0.1]], 5);
   return mb.build();
@@ -1666,7 +1677,7 @@ function meshSkiff(lod) {
 const GREEN_PIG = 5;
 // where the boats lie: the river harbour's in the dam's frame [mesh, x, z, yaw]; the lake's in the world's
 const RIVER_BOATS = [['barge', -30, -52.0, 0], ['barge', -31, -128.6, 0], ['skiff', -32, -118.0, PI], ['skiff', -31, -62.0, 0], ['skiff', -39.0, -146, PI / 2]], LAKE_BOATS = [['barque', -1112, -1470, 0], ['barge', -1112, -1379.2, PI], ['skiff', -1076.9, -1398, PI / 2], ['skiff', -1181, -1438.2, 0]];
-const boatMesh = (k, lod) => (k === 'barque' ? meshBarque(lod) : k === 'barge' ? meshBarge(lod) : meshSkiff(lod));
+const boatMesh = (k, lod) => (k === 'barque' ? meshBarque(lod) : k === 'barge' ? meshBarge(lod) : meshSkiff(lod, k === 'sail'));
 // ======== the pyramids' causeways (layout: pyrWays) ========
 // one of them, relative to c: a deck and its flights of steps between low kerbs, on walls that go into the ground; no kerb
 // and no wall across another's paving. lod 1: flights as slopes
