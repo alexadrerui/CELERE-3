@@ -201,11 +201,12 @@ function addSolids(list, on = () => true) { // on: whether it is solid now
   each((c) => { TC[c + 1]++; }); for (let c = 0; c < TW * H; c++) TC[c + 1] += TC[c];
   const TI = new Uint32Array(TC[TW * H]), at = TC.slice(); each((c, t) => { TI[at[c]++] = t; }); SETS.push({ TR, TC, TI, TW, TB, on });
 }
-const bySolids = (x, y, z) => { for (const S of SETS) { const B = S.TB; if (x > B[0] && x < B[2] && z > B[1] && z < B[3] && y < B[4] && S.on()) return S; } return null; }; // (the sets stand well apart)
+const bySolids = (x, y, z) => { for (const S of SETS) { const B = S.TB; if (x > B[0] && x < B[2] && z > B[1] && z < B[3] && y < B[4] && S.on()) return S; } return null; }; // (whether it is among any)
 function solidPush() {
   for (let it = 0; it < 6; it++) {
-    const x = F[CX], y = F[CY], z = F[CZ], S = bySolids(x, y, z); if (!S) return; const { TR, TC, TI, TW, TB } = S;
-    const c = floor((z - TB[1]) / TG) * TW + floor((x - TB[0]) / TG); let deep = 0.001, nx = 0, ny = 0, nz = 0;
+    const x = F[CX], y = F[CY], z = F[CZ]; let deep = 0.001, nx = 0, ny = 0, nz = 0;
+    for (const S of SETS) { const { TR, TC, TI, TW, TB } = S; if (x <= TB[0] || x >= TB[2] || z <= TB[1] || z >= TB[3] || y >= TB[4] || !S.on()) continue; // (sets may overlap: the deepest of all of them counts)
+    const c = floor((z - TB[1]) / TG) * TW + floor((x - TB[0]) / TG);
     for (let q = TC[c]; q < TC[c + 1]; q++) {
       const o = TI[q] * 12, px = x - TR[o], py = y - TR[o + 1], pz = z - TR[o + 2], h = px * TR[o + 9] + py * TR[o + 10] + pz * TR[o + 11]; if (h < 0 || h >= BALL) continue;
       // nearest point of the triangle: inside it, or on the nearest of its edges
@@ -218,7 +219,7 @@ function solidPush() {
       }
       if (inside) { if (BALL - h > deep) { deep = BALL - h; nx = TR[o + 9]; ny = TR[o + 10]; nz = TR[o + 11]; } }
       else if (d2 < BALL * BALL) { const d = sqrt(d2) + 1e-6; if (BALL - d > deep) { deep = BALL - d; nx = vx / d; ny = vy / d; nz = vz / d; } }
-    }
+    } }
     if (nx === 0 && ny === 0 && nz === 0) return;
     pushBy(nx, ny, nz, deep);
   }
