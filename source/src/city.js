@@ -5,7 +5,8 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
   // farmland and wild land draw from their own stream, so changes there move nothing in the city
   const rngA = RNG(20261), rngB = RNG(90210); let rng = rngA; const rr = (a, b) => a + (b - a) * rng();
   // bushes and rocks (`loose`) are not put down on the way to the west quay
-  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (loose.has(ty) && y < 16) { const w = wayAt(x, z); if (w && w[0] < 6) return; } putAny(ty, x, y, z, ...a); };
+  const onWalk = (x, z, m) => { const e = hypot(x, z) - RB.out(atan2(z, x)); return e > -1 && e < QWALK.b + m; }; // the outer quay's walk (and coping)
+  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (loose.has(ty) && y < 16) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7)) return; } putAny(ty, x, y, z, ...a); };
   // plant types
   // leaf tints are square roots (the shader squares them); alpha seeds the flower colour
   // olive: tamarisk, plane: sycamore fig, pine: umbrella acacia, bloom: flowering acacia, cypress: date palm
@@ -38,7 +39,7 @@ function populate({ tPost, type, put: putAny, paint, MAP, balRun, gH, hard }) {
     const s = V[i + 5], X = (dx * V[i + 3] - dz * V[i + 4]) / s, Z = (dx * V[i + 4] + dz * V[i + 3]) / s, o = V[i + 6] * 9; if (H[o] > 0 ? hypot(X, Z) < H[o] + m : abs(X) < H[o + 1] + m && abs(Z) < H[o + 2] + m) return true;
     if (H[o + 6] > 0 && abs(X - H[o + 4]) < H[o + 6] + m && abs(Z - H[o + 5]) < H[o + 7] + m) return true; } return false; };
   const trunkBy = (x, z, d) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = planted.get((floor(x / CELL) + i) * 8192 + floor(z / CELL) + j); if (c) for (let q = 0; q < c.length; q += 3) if (hypot(x - c[q], z - c[q + 1]) < d) return true; } return false; };
-  const inCanal = (x, z) => { const r = hypot(x, z), t = atan2(z, x); return r > RB.gar(t) - 0.8 && r < RB.out(t) + 1.6; }; // the outer one
+  const inCanal = (x, z) => { const r = hypot(x, z), t = atan2(z, x); return r > RB.gar(t) - 0.8 && r < RB.out(t) + QWALK.b + 1.2; }; // the outer one, and the walk along it
   // all random numbers are drawn before deciding, so a skipped tree moves nothing else. `walls`: keep the crown off buildings
   const tree = (k, x, y, z, s = 1, seed = (rng() * 256) | 0, lap = 0.69, walls = false) => {
     const ty = trees[k][seed & 1], sc = s * rr(0.85, 1.2), q = qYaw(rng() * TAU), tint = tintOf(k, seed), sy = rr(0.9, 1.15);

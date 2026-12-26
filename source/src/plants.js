@@ -181,6 +181,7 @@ function meshTreeBed(lod) {
 function meshLanding(lod) {
   const mb = new MB(1024), w = 2.6, n = 21, ze = 0.3 + n * 0.3, top = (z) => -max(z - 0.3, 0) * 0.6 + 0.3;
   mb.mat = M.TRIM; mb.box(-w - 0.4, -0.3, -0.9, w + 0.4, 0.04, 0.3, 0.03);
+  mb.box(-w - 0.4, -0.45, -1.36, w + 0.4, -0.1, -0.88, 0.03); // and a step up to it from the land
   mb.mat = M.STEP;
   // ramp from afar, as meshPodiumStair
   if (lod) { mb.eb = 255; mb.quad(mb.v(-w, 0, 0.3, 0, 1, 0, 0.85), mb.v(w, 0, 0.3, 0, 1, 0, 0.85), mb.v(w, -n * 0.18, ze, 0, 1, 0, 0.85), mb.v(-w, -n * 0.18, ze, 0, 1, 0, 0.85)); mb.eb = 0; }

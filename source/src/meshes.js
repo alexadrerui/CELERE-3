@@ -183,6 +183,31 @@ function meshBalPanel(lod) {
   return mb.build();
 }
 
+// the walk along the outer quay: paving and a low kerb on the grass side, from each avenue's bridge to the next (it ends
+// against their slopes) and to the slopes of the quay's bridge over the river mouth
+function meshQuayWalk() {
+  const mb = new MB(1 << 14), { a, b, y } = QWALK, foot = 5.15;
+  const P = [[a, y, 0], [(a + b) / 2, y, 0], [b - 0.3, y, 1], [b - 0.3, y + 0.05, 1], [b - 0.26, y + 0.07, 1], [b - 0.04, y + 0.07, 1], [b, y + 0.04, 1], [b, LAND - 0.25, 1]], pn = profNormals(P);
+  // ends: [angle, sideways distance at a point `o` out from the bank]
+  const slope = (o) => mix(6.35, foot, clamp((o - 0.68) / 3.2, 0, 1)), cuts = SPOKES.map((t) => [t, slope]); cuts.push([RIV_MOUTH.t, () => MOUTH.end + 3.1]);
+  for (const c of cuts) c[0] = (c[0] + TAU * 2) % TAU; cuts.sort((p, q) => p[0] - q[0]);
+  for (let k = 0; k < cuts.length; k++) {
+    const [t0, l0] = cuts[k], [t1, l1] = cuts[(k + 1) % cuts.length], T1 = t1 > t0 ? t1 : t1 + TAU, n = ceil((T1 - t0) * 420 / (LV > 1 ? 8 : 3.5));
+    let prev = null;
+    for (let i = 0; i <= n; i++) {
+      const V = (q, N) => {
+        const e = (t, l, sg) => { let u = t; for (let m = 0; m < 4; m++) u = t + sg * asin(l(q[0]) / (RB.out(u) + q[0])); return u; };
+        const t = mix(e(t0, l0, 1), e(T1, l1, -1), i / n), r = RB.out(t) + q[0], d = (RB.out(t + 1e-3) - RB.out(t - 1e-3)) / 2e-3 / r, h = hypot(1, d), c = cos(t), s = sin(t);
+        return mb.v(r * c, q[1], r * s, N[0] * (c + d * s) / h, N[1], N[0] * (s - d * c) / h);
+      };
+      const ring = []; for (let j = 0; j < P.length - 1; j++) { mb.mat = P[j][2] ? M.TRIM : M.PAVE; ring.push(V(P[j], pn[j][0]), V(P[j + 1], pn[j][1])); }
+      if (prev) for (let j = 0; j < ring.length; j += 2) mb.quad(prev[j], ring[j], ring[j + 1], prev[j + 1]);
+      prev = ring;
+    }
+  }
+  return mb.build();
+}
+
 // bridges
 // marble deck (x0, z0) -> (x1, z1) over `arches`, heights ya -> yb with a hump, half width hw, piers to `floor`.
 // e0, e1 (v): how far each end reaches along the deck at v across it, so that it follows a bank it meets at an angle

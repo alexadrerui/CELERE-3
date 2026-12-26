@@ -106,7 +106,7 @@ function surfaceAt(x, z, y0) {
     COL[0] = f + CLEAR; return;
   }
   // outside the city: land mesh, what is built on it, and the water over it
-  let h = landY(x, z), nat = 1; if (sy > h) { h = sy; nat = 0; }
+  let h = landY(x, z), nat = 1; if (r < ro + QWALK.b && h < QWALK.y && h > LAND - 0.3) { h = QWALK.y; nat = 0; } if (sy > h) { h = sy; nat = 0; }
   const sa = abs(angd(t, PI / 2));
   if (sa < 0.9 && r < 660) {
     // harbour: stepped quays, south pier and its round head, breakwaters

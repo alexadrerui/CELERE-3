@@ -27,14 +27,15 @@ function buildWorld() {
   };
   for (let j = 0; j < 2048; j++) for (let i = 0; i < 2048; i++) {
     const x = i + 0.5 - 1024, z = j + 0.5 - 1024, r = hypot(x, z), o = (j * 2048 + i) * 4;
-    if (r < 420) { const zn = zoneOf(x, z), lat = spokeLat(x, z); MAP[o] = zn === 2 || lat < 8.5 ? 255 : 0; }
+    const t = atan2(z, x), eo = r - RB.out(t); // (eo: how far outside the city)
+    if (eo < -3) { const zn = zoneOf(x, z), lat = spokeLat(x, z); MAP[o] = zn === 2 || lat < 8.5 ? 255 : 0; }
     else {
       LANDMAP[o] = 140; LANDMAP[o + 1] = 162; LANDMAP[o + 2] = 115; // grass, for a crop's edge to blend into
       // alpha off the fields: how green the land is (the Nile's flood plain and the river banks); the rest is sand
-      const t = atan2(z, x), dc = coastT(t) - r, rdist = riverDist(x, z);
-      LANDMAP[o + 3] = 255 * max(sstep(380, 230, dc) * sstep(-30, 10, dc), sstep(150, 40, rdist), sstep(70, 20, r - RB.out(t)) * 0.7);
+      const dc = coastT(t) - r, rdist = riverDist(x, z);
+      LANDMAP[o + 3] = 255 * max(sstep(380, 230, dc) * sstep(-30, 10, dc), sstep(150, 40, rdist), sstep(70, 20, eo) * 0.7, sstep(46, 24, eo)); // (all grass by the city's outer quay)
       // no fields at the canal, coast, river or under the woods
-      const zone = r < 1250 ? sstep(20, 50, r - RB.out(t)) * sstep(25, 60, coastT(t) - r) * sstep(RIV_SHELF + 2, RIV_SHELF + 10, riverDist(x, z)) * (1 - sstep(0.57, 0.62, woodAt(x, z))) : 0;
+      const zone = r < 1250 ? sstep(20, 50, eo) * sstep(25, 60, coastT(t) - r) * sstep(RIV_SHELF + 2, RIV_SHELF + 10, riverDist(x, z)) * (1 - sstep(0.57, 0.62, woodAt(x, z))) : 0;
       if (zone > 0) {
         const pa = parcelAt(x, z), use = parcelUse(pa.b, pa.s), C = CROP[use.kind], tone = 0.8 + 0.4 * use.id;
         if (use.farm) MAP[o + 2] = 255 * zone * (1 - sstep(1, 3.2, pa.edge));
@@ -45,6 +46,7 @@ function buildWorld() {
 
   // ground, podium, terrain
   put(type([meshCityGround()], K.SOLID, 1e9, 1e9, 1e9, 0, DRAW_LAST), 0, 0, 0);
+  put(type([meshQuayWalk()], K.SOLID, 1e9, 1e9, 1e9), 0, 0, 0);
   put(type([meshPodium()], K.SOLID), 0, 0, 0);
   const tStair = type([meshPodiumStair(0), meshPodiumStair(1)], K.SOLID, 125, 1e9, 1e9);
   for (const a of SPOKES) put(tStair, STAIR_C[0] * cos(a), STAIR_C[1], STAIR_C[0] * sin(a), 1, qYaw(-a));

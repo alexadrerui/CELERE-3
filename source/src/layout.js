@@ -138,6 +138,8 @@ const riverDist = (x, z) => { if (z > RIV_Z0 || z < river().zh) return 1e9; cons
 // under a one-arched bridge (city.js). RIV_SHELF: how far the river's low banks reach from its centre line.
 const RIV_GAP = 8.4, RIV_SHELF = 12;
 // the quay's bridge over it: half width, half length of the arch and of the whole, its centre line's distance from the bank
+// the walk along the outer quay, behind its coping: from and to (distance out from the bank), height
+const QWALK = { a: 0.64, b: 5.1, y: 10.08 };
 const MOUTH = { hw: 2.4, arch: 10.6, end: 19.6, hump: 0.3, out: 2.3 };
 const RIV_MOUTH = (() => { let a = -440, b = RIV_Z0; for (let i = 0; i < 40; i++) { const z = (a + b) / 2, x = riverX(z); if (hypot(x, z) > RB.out(atan2(z, x))) a = z; else b = z; } const x = riverX(a); return { x, z: a, t: atan2(a, x), r: hypot(x, a) }; })();
 // the way to the west quay: the south-west avenue bends right at r = 722 into the lane (parcel band 5), follows it north,
