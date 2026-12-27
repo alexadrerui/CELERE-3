@@ -606,6 +606,9 @@ const parcelUse = (b, s) => {
   }
   return p;
 };
+// fields the northern dunes have torn apart (a point in each): given up to the sand, their hedges and walls too
+const LOST_FIELDS = [[425, -985], [-244, -1003], [350, -1000]];
+const lostEdge = (x, z) => LOST_FIELDS.some(([X, Z]) => { if (hypot(x - X, z - Z) > 95) return false; const L = parcelAt(X, Z); let by = 0; for (const [a, c] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) { const p = parcelAt(x + a, z + c); if (p.b === L.b && p.s === L.s) by |= 1; else if (parcelUse(p.b, p.s).farm && !LOST_FIELDS.some(([u, v]) => { const q = parcelAt(u, v); return q.b === p.b && q.s === p.s; })) by |= 2; } return by === 1; });
 const ISLES = [[-3900, 1150, 620, 95], [-4700, -900, 480, 70], [-3000, 2700, 380, 50], [3600, 2500, 700, 110], [900, 4700, 560, 80], [4800, -200, 520, 85]];
 // mountain waterfalls beside the river's: the x of the north-south line each is searched along (city.js)
 const FALL_X = []; // the desert cliffs are dry: only the river's own fall

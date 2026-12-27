@@ -118,6 +118,8 @@ function buildWorld() {
   // once all is planted (what grows wild looks at the map as it was): the borders of the fields and the ground of the groves
   // are grass, never a strip of bare sand, and where fields lie in the desert the grass thins out round them, raggedly
   // (so too where the plain's green would stop short, within 16 m, the shore turning away from it: in long lobes there)
+  // (scraps of field torn off by the dunes in the north are left to the sand first: LOST_FIELDS)
+  for (const [X, Z] of LOST_FIELDS) { const L = parcelAt(X, Z); for (let j = max(0, floor(Z + 1024 - 90)); j < Z + 1024 + 90; j++) for (let i = floor(X + 1024 - 90); i < X + 1024 + 90; i++) { const pa = parcelAt(i - 1023.5, j - 1023.5), k = j * 2048 + i; if (pa.b === L.b && pa.s === L.s) { FARM[k] = 0; MAP[k * 4 + 3] = 0; MAP[k * 4 + 2] = 0; LANDMAP[k * 4 + 3] = GREEN[k]; } } }
   { const N = 2048, D = new Uint8Array(N * N), J = new Uint8Array(N * N), far = 120, spread = (D, a1) => { // (D: metres to the nearest field, in fifths; J: to such an edge, in thirds)
     const step = (k, a, b, c, d) => { if (D[k]) D[k] = min(D[k], D[k + a] + a1, D[k + b] + a1, D[k + c] + a1 * 1.42, D[k + d] + a1 * 1.42); };
     for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) step(j * N + i, -1, -N, -N - 1, -N + 1);
@@ -178,6 +180,19 @@ function buildWorld() {
   // sand about the musician's house, his seats and his stage
   for (let j = 330; j < 472; j++) for (let i = 905; i < 1018; i++) {
     const x = i - 1023.5, z = j - 1023.5, s = min(hypot(max(0, -101 - x, x + 19), max(0, -676 - z, z + 622)), hypot(x - MUSES.x, z - MUSES.z) - 26), o = (j * 2048 + i) * 4 + 3; if (s < 12) LANDMAP[o] = min(LANDMAP[o], mix(LANDMAP[o], 36, sstep(9, 1, s + 9 * (fbm(i / 7 + 5, j / 7, 3) - 0.35))));
+  }
+  // the fields' crops, on the ground as it is painted by now: tiles laid along each parcel, tilted with the land; where one would
+  // run over the field's edge, a farm, a way or a bend of the land, whichever of its quarters fit
+  { const tCrop = {}, S = CROP_TILE, g = land.drawnAt, at = (x, z) => ((clamp(floor(z + 1024), 0, 2047) * 2048 + clamp(floor(x + 1024), 0, 2047)) * 4), onField = (x, z) => { const o = at(x, z); return MAP[o + 3] > 120 && MAP[o] < 60; }, offWays = (x, z) => { const w = wayAt(x, z); return !(w && w[0] < 5) && !onPyrWay(x, z, 2.5) && onHallWay(x, z) > HALLW_HW + 1.4 && (hypot(x, z) > 700 || spokeLat(x, z) > 9); };
+    for (const k of [1, 2, 3, 5, 6]) tCrop[k] = type(QL([0, 1, 2, 3], [0, 1, 2, 3], [1, 2, 2, 3]).map((l) => meshCrop(k, l)), K.LEAF, 30, 95, 1500, 0, NO_MIRROR | NO_BAKE, 280);
+    const lay = (k, x, z, ux, uz, s, e) => { const d = s * S / 2, c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + (ux * a - uz * b) * d, z + (uz * a + ux * b) * d]); if (!onField(x, z) || c.some(([X, Z]) => !onField(mix(x, X, 0.85), mix(z, Z, 0.85)) || !offWays(X, Z))) return false;
+      const y = c.map((p) => g(p[0], p[1])), m = (y[0] + y[1] + y[2] + y[3]) / 4, X = vnorm([ux * 2 * d, (y[1] + y[2] - y[0] - y[3]) / 2, uz * 2 * d]), Z = vnorm([-uz * 2 * d, (y[2] + y[3] - y[0] - y[1]) / 2, ux * 2 * d]), n = vnorm(vcross(Z, X)), h = g(x, z); if (n[1] < 0.88 || abs(m - h) > (k === 5 ? 0.2 : 0.22 * s + 0.05) || abs(y[0] + y[2] - y[1] - y[3]) > 0.7 * s) return false;
+      const f = h2(e, 5) < 0.5 ? 1 : -1, C = CROP_TINT[k], t = 0.92 + 0.16 * h2(e, 7), xa = X.map((q) => q * f); put(tCrop[k], x, k === 5 ? max(m, h) : (m + h) / 2, z, s, qBasis(xa, n, vcross(xa, n)), rgb(C[0] * t, C[1] * t, C[2] * t, C[3]), 1 / s); return true; };
+    for (let b = 0; b < 11; b++) for (let s = 0, n = parcelN(b); s < n; s++) { const use = parcelUse(b, s); if (!use.farm || !tCrop[use.kind]) continue;
+      const len = TAU * (440 + (b + 0.5) * PB) / n, nu = round((PB - 5) / S), nv = round((len - 5) / S), P = (i, j) => parcelPt(b + mix(2.5 / PB, 1 - 2.5 / PB, i / nu), s + mix(2.5 / len, 1 - 2.5 / len, j / nv), b);
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const c = P(i + 0.5, j + 0.5), p = P(i + 0.5, j), q = P(i + 0.5, j + 1), r = P(i, j + 0.5), t = P(i + 1, j + 0.5), dx = q[0] - p[0], dz = q[1] - p[1], L = hypot(dx, dz), ux = dx / L, uz = dz / L, k = clamp(max(L, hypot(t[0] - r[0], t[1] - r[1])) / S, 0.9, 1.3), e = i * 97 + j * 13 + s * 7 + b * 1009;
+        if (use.kind !== 5 && lay(use.kind, c[0], c[1], ux, uz, k, e)) continue; for (let m = 0; m < 4; m++) { const w = P(i + 0.25 + 0.5 * (m & 1), j + 0.25 + 0.5 * (m >> 1)); lay(use.kind, w[0], w[1], ux, uz, k / 2, e + m); } } }
+    if (AUTO) console.log('crops ' + Object.entries(tCrop).map(([k, t]) => k + ':' + types[t].n + ' (' + types[t].lods.map((m) => meshes[m].ib.length / 3) + ')').join(' '));
   }
   return { meshes, types, inst: IB.slice(0, nI * 48), nI, MAP, LANDMAP, ground: land.drawnAt, hard };
 }

@@ -338,7 +338,7 @@ fn terrain(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f, tv: vec3f) -> Mt {
   grass = mix(grass, mix(vec3f(.72, .7, .62), vec3f(.75, .58, .12), step(.5, B.r)), ss(.15, .08, A.g) * ss(.5, .68, M.r + (L.g - .3) * .5) * sat(1. - fw / .05));
   grass = mix(grass, vec3f(.26, .25, .13), ss(240., 520., h + L.r * 200.) * .7);
   // farmland from the load-time maps (world.js): tMap r track, g wide rows, b verge, a tilled; tLand rgb crop colour,
-  // a earth between rows. Rows follow the rings; far away they average out.
+  // a earth between rows. 
   let muv = p.xz / 2048. + .5; var mp = vec4f(0.); var crop = vec4f(.3, .4, .2, 0.);
   if (max(abs(muv.x - .5), abs(muv.y - .5)) < .5) { mp = textureSampleGrad(tMap, sLin, muv, dx.xz / 2048., dy.xz / 2048.); crop = textureSampleGrad(tLand, sLin, muv, dx.xz / 2048., dy.xz / 2048.); }
   let field = ss(.35, .6, mp.a + (A.r - .5) * .25) * (1. - ss(.1, .2, steep));
@@ -360,8 +360,7 @@ fn terrain(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f, tv: vec3f) -> Mt {
   let rph = (p.x * .36 + p.z * .93) * 15. + A.r * 7. + M.r * 11.; let rpk = sat(1. - fw / .15) * (1. - ss(.25, .45, steep));
   let snb = vec3f(.36, 0., .93) * cos(rph) * .35 * rpk + triN(p, dx, dy, w, 1.4, false) * .25;
   grass = mix(sand, grass, lush);
-  let wob = L.r * 2.5 + (A.r - .5) * .35;
-  let row = mix(mix(.5, ss(.3, .7, sin(r * 4.488 + wob) * .5 + .5 + (B.r - .5) * .5), sat(1. - fw / .45)), mix(.5, ss(.3, .7, sin(r * 2.244 + wob) * .5 + .5 + (B.r - .5) * .4), sat(1. - fw / .9)), mp.g);
+  let row = .24 + (B.r - .5) * .4; // (the rows themselves are planted: world.js, meshCrop)
   let earth = vec3f(.24, .175, .115) * (.72 + .56 * B.a) * (.85 + .3 * A.a);
   let plant = crop.rgb * crop.rgb * (.74 + .52 * A.a) * (.8 + .4 * B.a) * (.9 + .2 * M.r);
   o.alb = mix(grass, mix(plant, earth, crop.a * (1. - row)), field); o.rough = mix(.94, .88, lush); o.nb = mix(snb, triN(p, dx, dy, w, 1.4, true) * .5, lush);

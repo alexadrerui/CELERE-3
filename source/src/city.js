@@ -317,7 +317,7 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
     const kind = pick01 < 0.26 ? 0 : pick01 < 0.62 ? 1 : pick01 < 0.8 ? 2 : 3, sort = ['cypress', 'pine', 'cypress'][floor(pick01 * 97) % 3]; if (!kind) return;
     for (let i = 0; i + 1 < pts.length; i++) {
       const a = pts[i], c = pts[i + 1], x = (a[0] + c[0]) / 2, z = (a[1] + c[1]) / 2, L = hypot(c[0] - a[0], c[1] - a[1]), y = gH(x, z); if (L < 2 || y < 3 || !open(x, z) || onMap(x, z, 0) > 60) continue;
-      const q = qYaw(-atan2(c[1] - a[1], c[0] - a[0])), k = L / 6.2; nEdge++;
+      const dy = clamp((gH(c[0], c[1]) - gH(a[0], a[1])) / L, -0.6, 0.6), q = qMul(qYaw(-atan2(c[1] - a[1], c[0] - a[0])), qAxis(0, 0, 1, atan2(dy, 1))) /* (leaning with the land) */, k = L / 6.2 * hypot(1, dy); nEdge++;
       // along the way to the west quay hedges and walls stand back to its sides; what crosses it is left out
       const w = wayAt(x, z), tt = kind === 1 ? tintOf('shrub', 0) : FIELDSTONE, hk = kind === 1 ? rr(0.85, 1.25) : 1;
       if (kind < 3 && [-0.5, 0, 0.5].some((u) => onPyrWay(x + (c[0] - a[0]) * u, z + (c[1] - a[1]) * u, 0.4))) continue; // (nor across the avenue to the pyramids)
@@ -326,6 +326,7 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
         const X = x + w[2] * (6.3 - w[0]), Z = z + w[3] * (6.3 - w[0]); if (wayAt(X, Z)[0] < 6) continue;
         if (kind === 1 || !idleWall(X, Z)) put(kind === 1 ? tHedge[i & 1] : tWall, X, gH(X, Z) - (kind === 1 ? 0.1 : 0), Z, k, q, tt, hk / k); continue;
       }
+      if (kind < 3 && lostEdge(x, z)) continue;
       if (kind === 1) put(tHedge[i & 1], x, y - 0.1, z, k, q, tt, hk / k);
       else if (kind === 2) { if (![-2, 0, 2].some((u) => trunkBy(x + (c[0] - a[0]) / L * u, z + (c[1] - a[1]) / L * u, 1.5)) && !idleWall(x, z)) put(tWall, x, y, z, k, q, FIELDSTONE, 1 / k); } // (open where a tree stands)
       else if (i % 2 === 0) tree(sort, x, y, z, 0.85, undefined, 0.6);
