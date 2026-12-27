@@ -171,5 +171,9 @@ function buildWorld() {
   for (let j = 780; j < 925; j++) for (let i = 465; i < 620; i++) {
     const [u, w] = toolUW(i - 1023.5, j - 1023.5), s = hypot(max(0, -50 - u, u - 34), max(0, 1 - w, w - 61, w - 61 + (-u - 25) * 0.35)), o = (j * 2048 + i) * 4 + 3; if (s < 12) LANDMAP[o] = min(LANDMAP[o], mix(LANDMAP[o], 36, sstep(9, 1, s + 9 * (fbm(i / 7 + 5, j / 7, 3) - 0.35))));
   }
+  // sand about the textile artisan's house, its lines, vats and looms
+  for (let j = 326; j < 470; j++) for (let i = 1140; i < 1275; i++) {
+    const [u, w] = loomUW(i - 1023.5, j - 1023.5), s = min(hypot(max(0, -32 - u, u - 34), max(0, 15 - w, w - 62)), hypot(max(0, -15 - u, u - 22), max(0, 15 - w, w - 74))), o = (j * 2048 + i) * 4 + 3; if (s < 12) LANDMAP[o] = min(LANDMAP[o], mix(LANDMAP[o], 36, sstep(9, 1, s + 9 * (fbm(i / 7 + 5, j / 7, 3) - 0.35))));
+  }
   return { meshes, types, inst: IB.slice(0, nI * 48), nI, MAP, LANDMAP, ground: land.drawnAt, hard };
 }
