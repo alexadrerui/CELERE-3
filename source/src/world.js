@@ -193,6 +193,12 @@ function buildWorld() {
     const g = max(0, min(offPond(x, z) - 11, offRect(x, z, -343, -285, -786, -760) - 1) + 1.3 * r); LANDMAP[o] = max(LANDMAP[o], 215 * sstep(11, 0, g)) * sstep(0.2, 2.2, offPond(x, z) + 0.12 * r); // (its bed is sand)
     const e = min(hypot(x - OCAMP.x, z - OCAMP.z) - 24, offRect(x, z, -404, -378, -702, -686), offRect(x, z, -284, -242, -754, -716)); if (e < 12) LANDMAP[o] = min(LANDMAP[o], mix(LANDMAP[o], 26, sstep(9, 1, e + r)));
   }
+  // the irrigated fields by the outer canal: green between them, worn away at its edges; each field's own earth; trodden sand in the yard
+  { const C = { ...CROP, 4: [0.2, 0.22, 0.1, 0.45, 0], 7: [0.2, 0.25, 0.17, 0.4, 0], 8: [0.17, 0.16, 0.085, 0.75, 0] };
+    for (let j = 464; j < 790; j++) for (let i = 538; i < 915; i++) { const x = i - 1023.5, z = j - 1023.5; if (!nearCampo(x, z)) continue; const [a, d] = campoAD(x, z), m = (442 + d) * DEG, r = 9 * (fbm(i / 7 + 5, j / 7, 3) - 0.35), o = (j * 2048 + i) * 4;
+      LANDMAP[o + 3] = max(LANDMAP[o + 3], 212 * sstep(8, 0, hypot(max(0, 217.8 - a, a - 250.2) * m, max(0, d - 97)) + r));
+      { const [u, v] = campoYard(a, d), e = offRect(u, v, -17.5, 17.5, -14.6, 15); if (e < 5) LANDMAP[o + 3] = mix(LANDMAP[o + 3], 26, sstep(4, 0.5, e + 0.4 * r)); }
+      for (const [a0, a1, d0, d1, k] of CFIELDS) { const e = min((a - a0) * m, (a1 - a) * m, d - d0, d1 - d) + 0.7 * (fbm(i / 3, j / 3, 2) - 0.5); if (e < 0) continue; const q = sstep(0, 1.1, e), c = C[k]; MAP[o + 3] = 255 * q; MAP[o + 1] = 255 * c[4]; for (let n = 0; n < 3; n++) LANDMAP[o + n] = 255 * sqrt(c[n]); LANDMAP[o + 3] = mix(LANDMAP[o + 3], 255 * c[3], q); } } }
   // the fields' crops, on the ground as it is painted by now: tiles laid along each parcel, tilted with the land; where one would
   // run over the field's edge, a farm, a way or a bend of the land, whichever of its quarters fit
   { const tCrop = {}, S = CROP_TILE, g = land.drawnAt, at = (x, z) => ((clamp(floor(z + 1024), 0, 2047) * 2048 + clamp(floor(x + 1024), 0, 2047)) * 4), onField = (x, z) => { const o = at(x, z); return MAP[o + 3] > 120 && MAP[o] < 60; }, offWays = (x, z) => { const w = wayAt(x, z); return !(w && w[0] < 5) && !onPyrWay(x, z, 2.5) && onHallWay(x, z) > HALLW_HW + 1.4 && (hypot(x, z) > 700 || spokeLat(x, z) > 9); };

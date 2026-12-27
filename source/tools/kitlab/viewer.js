@@ -46,6 +46,7 @@ vec3 base() { int mt = int(vm.x + .5); float ea = vm.y, eb = vm.z;
   if (mt == ${M.SEA}) return vec3(.1, .34, .36);
   if (mt == ${M.ALLOY}) return vec3(.5, .38, .22);
   if (mt == ${M.BARK}) return vec3(.32, .24, .16);
+  if (mt == ${M.LEAF + LT.BLADE} && ea > 127.) return vec3(.36, .42, .74); /* (a modelled flower) */
   if (mt >= ${M.LEAF}) return vec3(.35, .48, .2);
   return vec3(.6); }
 void main() {
