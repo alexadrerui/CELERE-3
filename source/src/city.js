@@ -2,7 +2,7 @@
 // gH: land mesh height. hard (for collide.js): domes [x, z, R], halls [radius, mid angle, half angle, depth],
 // villas [x, y, z, cos, sin, scale, variant], and each variant's shape
 function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balRun, gH: gH0, gD, look, hard }) {
-  const gH = (x, z, nat) => gH0(x, z, nat || (inGorge(x, z, -1) ? 2 : offOracle(x, z) < 40 || offHall(x, z) < 2.5 || offFruit(x, z) < 2.5 || offSmith(x, z) < 2.5 ? 3 : false)); // (about the stream's gorge the land is the gorge's own rim)
+  const gH = (x, z, nat) => gH0(x, z, nat || (inGorge(x, z, -1) ? 2 : offOracle(x, z) < 40 || offHall(x, z) < 2.5 || offFruit(x, z) < 2.5 || offSmith(x, z) < 2.5 || offTool(x, z) < 2.5 ? 3 : false)); // (about the stream's gorge the land is the gorge's own rim)
   // farmland and wild land draw from their own stream, so changes there move nothing in the city
   const rngA = RNG(20261), rngB = RNG(90210); let rng = rngA; const rr = (a, b) => a + (b - a) * rng();
   // what decides whether something is placed at all looks at the land as it was before the way to the north avenue: a
@@ -14,7 +14,7 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
   let mute = false; // nothing is planted while set
   let onMoved = () => false;
   const leafy = new Set(), type = (lods, kind, ...a) => { const t = typeAny(lods, kind, ...a); if (kind === K.LEAF) leafy.add(t); return t; };
-  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute || (leafy.has(ty) && inStorm(x, z, 10))) return; if (offOracle(x, z) < 40) { y += gH0(x, z) - gH0(x, z, 3); if (y > 5 && inOracle(x, z)) return; } /* (planted by the land before the oracle's plot, then set on it; nothing in its yard) */ if (offHall(x, z) < 2.5 || offFruit(x, z) < 2.5 || offSmith(x, z) < 2.5) { y += gH0(x, z) - gH0(x, z, 3); if (inHall(x, z) || inFruit(x, z) || inSmith(x, z)) return; } /* (the drinking hall's, the fruit dealer's and the metal worker's too) */ if (loose.has(ty) && (onPyrWay(x, z, 0.8) || riseOut(x, z) < 2 || inGorge(x, z, 1) || inCave(riverCave(), x, z))) return; if (loose.has(ty) && inDam(x, z)) { const w = damAt(x, z); const c = damWorks().cave, s = (x - c.x) * c.tx + (z - c.z) * c.tz; if (min(w.d, w.p) < 18 || onDam(x, z) || w.f < RIV_SHELF || (s > -5 && s < 50 && abs((z - c.z) * c.tx - (x - c.x) * c.tz) < 25)) return; } if (loose.has(ty) && (y < 16 || (z < 420 && (x > -46 || z < -290) && y - gH(x, z) < 2))) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
+  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute || (leafy.has(ty) && inStorm(x, z, 10))) return; if (offOracle(x, z) < 40) { y += gH0(x, z) - gH0(x, z, 3); if (y > 5 && inOracle(x, z)) return; } /* (planted by the land before the oracle's plot, then set on it; nothing in its yard) */ if (offHall(x, z) < 2.5 || offFruit(x, z) < 2.5 || offSmith(x, z) < 2.5 || offTool(x, z) < 2.5) { y += gH0(x, z) - gH0(x, z, 3); if (inHall(x, z) || inFruit(x, z) || inSmith(x, z) || inTool(x, z)) return; } /* (the drinking hall's, the fruit dealer's, the metal worker's and the tool maker's too) */ if (loose.has(ty) && (onPyrWay(x, z, 0.8) || riseOut(x, z) < 2 || inGorge(x, z, 1) || inCave(riverCave(), x, z))) return; if (loose.has(ty) && inDam(x, z)) { const w = damAt(x, z); const c = damWorks().cave, s = (x - c.x) * c.tx + (z - c.z) * c.tz; if (min(w.d, w.p) < 18 || onDam(x, z) || w.f < RIV_SHELF || (s > -5 && s < 50 && abs((z - c.z) * c.tx - (x - c.x) * c.tz) < 25)) return; } if (loose.has(ty) && (y < 16 || (z < 420 && (x > -46 || z < -290) && y - gH(x, z) < 2))) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
   // plant types
   // leaf tints are square roots (the shader squares them); alpha seeds the flower colour
   // olive: tamarisk, plane: sycamore fig, pine: umbrella acacia, bloom: flowering acacia, cypress: date palm
@@ -392,8 +392,8 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
       if (w[6] >= 0 && eastWays()[w[6]].br && riverDist(i + 0.5 - 1024, j + 0.5 - 1024) < 22) { MAP[o] = MAP[o + 2] = MAP[o + 3] = 0; continue; } // (under the bridge)
       const k = clamp(0.775 + (WAY_HW + 0.15 - w[0]) * 0.4, 0, 1), v = w[0] < 7 ? 255 * k : 0; if (v > 0) { MAP[o] = max(MAP[o] * (1 - k), v); MAP[o + 2] = max(MAP[o + 2] * (1 - k), v); } else MAP[o] *= sstep(6, 8, w[0]);
       MAP[o + 3] *= sstep(5.5, 8, w[0]); }
-    // the drinking hall's walks, the fruit dealer's and the metal worker's
-    for (let j = 1140; j < 1335; j++) for (let i = 455; i < 690; i++) { const x = i + 0.5 - 1024, z = j + 0.5 - 1024, d = onHallWay(x, z), o = (j * 2048 + i) * 4; if (d > 5) continue; const k = clamp(0.775 + (HALLW_HW + 0.15 - d) * 0.4, 0, 1), v = d < HALLW_HW + 2 ? 255 * k : 0; if (v > 0) { MAP[o] = max(MAP[o], v); MAP[o + 2] = max(MAP[o + 2], v); } }
+    // the drinking hall's walks, the fruit dealer's, the metal worker's and the tool maker's
+    for (const [i0, i1, j0, j1] of [[455, 690, 1140, 1335], [460, 622, 774, 896]]) for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const x = i + 0.5 - 1024, z = j + 0.5 - 1024, d = onHallWay(x, z), o = (j * 2048 + i) * 4; if (d > 5) continue; const k = clamp(0.775 + (HALLW_HW + 0.15 - d) * 0.4, 0, 1), v = d < HALLW_HW + 2 ? 255 * k : 0; if (v > 0) { MAP[o] = max(MAP[o], v); MAP[o + 2] = max(MAP[o + 2], v); } }
     for (let j = 1024 - 1023; j < 1024 - 884; j++) for (let i = 1024 - 9; i < 1024 + 9; i++) { const o = (j * 2048 + i) * 4; MAP[o] = MAP[o + 2] = 0; } // (the north avenue's old end; it turns off there, on its own paving)
     rng = RNG(4711);
     for (let i = lane + 6; i < P.length - 16; i += 5) for (const sd of [-1, 1]) { const a = P[i], b = P[i + 1], l = b[2] - a[2], x = a[0] - (b[1] - a[1]) / l * 7.6 * sd, z = a[1] + (b[0] - a[0]) / l * 7.6 * sd; if (free(x, z, 1)) tree('cypress', x, gH(x, z), z, 0.9, undefined, 0.55); }
@@ -493,13 +493,13 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
       for (let i = 0; i + 1 < pts.length; i += 24) { const l = pts.slice(i, i + 25), m = l[l.length >> 1], k = floor(atan2(m[2], m[0]) / TAU * 12) + ',' + floor(hypot(m[0], m[2]) / 210); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(l); } }, add = addAll;
     const step = LV > 1 ? 7 : 3, G = (x, z) => [x, gD(x, z), z]; // (gD: the ground as drawn, coarser in Low)
     // a line [x, z] without what lies on other ways (or, for a way, on the avenues)
-    const ways = [way(), ...eastWays()], over = (x, z, W) => (W && spokeLat(x, z) < KERB.road + 0.1 && hypot(x, z) < (z > 0 || abs(x) > 100 ? 706 : 770)) || ways.some((V, i) => { if (V === W) return false; const w = wayNear(V, x, z); return w && w[0] < wayHw(V, w[1]) + (W && i < ways.indexOf(W) ? 0.1 : -0.1); }) || (hypot(x + 470, z - 215) < 192 && onHallWay(x, z, W) < HALLW_HW + 0.05); // (kerbs run a little into each other; where two run along together the first way's is kept)
+    const nearWalks = (x, z) => hypot(x + 470, z - 215) < 192 || hypot(x + 485, z + 190) < 95, ways = [way(), ...eastWays()], over = (x, z, W) => (W && spokeLat(x, z) < KERB.road + 0.1 && hypot(x, z) < (z > 0 || abs(x) > 100 ? 706 : 770)) || ways.some((V, i) => { if (V === W) return false; const w = wayNear(V, x, z); return w && w[0] < wayHw(V, w[1]) + (W && i < ways.indexOf(W) ? 0.1 : -0.1); }) || (nearWalks(x, z) && onHallWay(x, z, W) < HALLW_HW + 0.05); // (kerbs run a little into each other; where two run along together the first way's is kept)
     const clip = (p, W) => { let q = []; const add = (l) => { const a = l[0], b = l[l.length - 1]; if (l.length > 2 || hypot(a[0] - b[0], a[2] - b[2]) > 1) addAll(l); }; // (no crumbs)
       for (let i = 0; i < p.length; i++) {
       const c = p[i], o = over(c[0], c[1], W), b = p[i - 1];
       if (b && o !== over(b[0], b[1], W)) { let u = 0, v = 1; for (let n = 0; n < 12; n++) { const m = (u + v) / 2; if (over(mix(b[0], c[0], m), mix(b[1], c[1], m), W) === o) v = m; else u = m; } q.push(G(mix(b[0], c[0], v), mix(b[1], c[1], v))); if (o) { if (q.length > 1) add(q); q = []; } }
       if (!o) q.push(G(c[0], c[1])); } if (q.length > 1) add(q); };
-    const line = (p) => (p.some((q) => inRing(q[0], q[2]) || hypot(q[0] + 470, q[2] - 215) < 192) ? clip(p.map((q) => [q[0], q[2]]), null) : add(p));
+    const line = (p) => (p.some((q) => inRing(q[0], q[2]) || nearWalks(q[0], q[2])) ? clip(p.map((q) => [q[0], q[2]]), null) : add(p));
     for (let k = 0; k < 6; k++) {
       const s = SPOKES[k], s1 = s + PI / 3, at = (r, l) => [r * cos(s) - l * sin(s), LAND, r * sin(s) + l * cos(s)];
       // round each garden: along both banks, and up the avenues either side
@@ -767,6 +767,11 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
   { const keep = rng, { r: R0, p: P0, y, yaw } = SMITHP, q = qYaw(yaw), L = low ? [1, 2] : [0, 1, 2], [x, z] = hallXZ(R0, P0), solid = (m) => hard.banks.push([m, x, y, z, yaw]); rng = RNG(5381);
     putAny(type(L.map((l) => meshSmith(l)), K.SOLID, 260, 700, 1e9), x, y, z, 1, q); solid(meshSmith(1)); putAny(type(L.map((l) => meshSmithGoods(l)), K.SOLID, 100, 300, 1500), x, y, z, 1, q); solid(meshSmithGoods(2, true)); putAny(type(L.map((l) => meshSmithWorks(l)), K.SOLID, 100, 300, 1500), x, y, z, 1, q); solid(meshSmithWorks(2));
     for (const [r, p] of [[501, 155], [500.5, 136], [523, 160], [534, 104]]) { const [X, Z] = hallXZ(r, p), n = (rng() * 2) | 0; putAny(trees.cypress[n], X, gH0(X, Z), Z, 0.95 * rr(0.85, 1.15), qYaw(rng() * TAU), tintOf('cypress', n), rr(0.9, 1.12)); }
+    rng = keep; }
+  // the tool maker's workshop and its yard: the stand by the walk, flint, grindstones, timber, ploughs; palms round it
+  { const keep = rng, { u: U0, w: W0, y, yaw } = TOOLP, q = qYaw(yaw), L = low ? [1, 2] : [0, 1, 2], [x, z] = toolXZ(U0, W0), G = (a, b) => gD(...toolXZ(U0 - a, W0 - b)) - y, solid = (m) => hard.banks.push([m, x, y, z, yaw]); rng = RNG(5413);
+    putAny(type(L.map((l) => meshTool(l)), K.SOLID, 260, 700, 1e9), x, y, z, 1, q); solid(meshTool(1)); putAny(type(L.map((l) => meshToolGoods(l)), K.SOLID, 100, 300, 1500), x, y, z, 1, q); solid(meshToolGoods(2, true)); putAny(type(L.map((l) => meshToolWorks(l, G)), K.SOLID, 100, 300, 1500), x, y, z, 1, q); solid(meshToolWorks(2, G));
+    for (const [u, w] of [[26, 8], [30.5, 12.5], [33, 58], [-1.5, 59.5], [-40, 57], [-49, 14]]) { const [X, Z] = toolXZ(u, w), n = (rng() * 2) | 0; putAny(trees.cypress[n], X, gH0(X, Z), Z, 0.95 * rr(0.85, 1.15), qYaw(rng() * TAU), tintOf('cypress', n), rr(0.9, 1.12)); }
     rng = keep; }
   // the great sphinx: winged, 75 m long and 29 m high, lying on a granite slab on the level floor of its hollow; solid (its far mesh is close enough)
   { const [x, z] = SPHINX, y = gH(x, z), a = atan2(z, -x), L = [meshWingedSphinx(0), meshWingedSphinx(1)], S = meshSphinxSlab(); put(type(L, K.SOLID, 420, 1e9, 1e9), x, y + SLAB_H, z, 3.4, qYaw(a)); put(type([S], K.SOLID), x, y, z, 1, qYaw(a)); hard.sphinx = [[L[1], x, y + SLAB_H, z, a, 3.4], [S, x, y, z, a]]; occ.push([x, z, SPHINX[2] + 5]); }

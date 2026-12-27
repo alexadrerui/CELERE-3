@@ -25,10 +25,11 @@ vec3 pig(float k) { int i = int(k / 51. + .5);
 vec3 base() { int mt = int(vm.x + .5); float ea = vm.y, eb = vm.z;
   if (mt == ${M.MARBLE}) { if (eb > 90. && eb < 110. && ea > 128.) return vec3(.05, .05, .055); /* (the far pyramid: polished black granite) */ return vec3(.8, .66, .47) * (eb > 250. ? .93 : 1.); }
   ${KIT_PAL.length ? `if (mt == ${M.PLASTER} && eb > ${KITC - 5}. && eb < ${KITC + 5}.) return KP[int(ea + .5)]; /* (the kit's measured colours) */` : ''}
-  if (mt == ${M.PLASTER} && eb > 235. && ea > 30. && ea < 44.) return vm.w < 20. ? vec3(.36, .66, .68) : vm.w < 40. ? vec3(.74, .62, .52) : vm.w > 179. && vm.w < 189. ? vec3(.24, .28, .29) : vm.w > 238. ? vec3(.74, .67, .59) : vm.w > 77. && vm.w < 178. ? (vm.w < 104. ? vec3(.33, .52, .49) : vm.w < 128. ? vec3(.38, .32, .27) : vm.w < 158. ? vec3(.75, .47, .32) : vec3(.25, .4, .48)) : vm.w > 128. ? vec3(.8, .7, .52) : vec3(.72, .24, .16); /* (cloth) */
+  if (mt == ${M.PLASTER} && eb > 235. && ea > 30. && ea < 44.) return vm.w < 20. ? vec3(.36, .66, .68) : vm.w < 40. ? vec3(.74, .62, .52) : vm.w < 56. ? vec3(.6, .36, .28) : vm.w > 179. && vm.w < 189. ? vec3(.24, .28, .29) : vm.w > 238. ? vec3(.74, .67, .59) : vm.w > 77. && vm.w < 178. ? (vm.w < 104. ? vec3(.33, .52, .49) : vm.w < 128. ? vec3(.38, .32, .27) : vm.w < 158. ? vec3(.75, .47, .32) : vec3(.25, .4, .48)) : vm.w > 128. ? vec3(.8, .7, .52) : vec3(.72, .24, .16); /* (cloth) */
   if (mt == ${M.PLASTER} && eb > 235. && ea > 58. && ea < 70.) return vec3(.7, .56, .41) * (.55 + .6 * vm.w / 255.); /* (mud and clay) */
   if (mt == ${M.PLASTER} && eb > 235. && ea > 30. && ea < 70.) return vec3(.66, .57, .47) * (.62 + .5 * vm.w / 255.); /* (bare timber, its tone in ec) */
   if (mt == ${M.PLASTER} && eb > 235. && ea > 112. && ea < 128.) return mix(vec3(.13, .13, .145), vec3(.6, .6, .605), vm.w / 255.); /* (carved granite) */
+  if (mt == ${M.PLASTER} && eb > 235. && ea > 155. && ea < 159.) return vec3(.7, .47, .38); /* (red earth wash) */
   if (mt == ${M.PLASTER} && eb > 235. && ea > 155. && ea < 175.) return mix(vec3(.84, .8, .72), vec3(.72, .63, .51), vm.w / 255.); /* (old limewash; plaster) */
   if (mt == ${M.PLASTER} && eb > 235. && ea > 190. && ea < 200.) return vm.w < 50. ? vec3(.93, .72, .16) : vm.w < 110. ? vec3(.9, .5, .2) : vm.w < 180. ? vec3(.42, .45, .12) : vec3(.84, .2, .2); /* (fruit) */
   if (mt == ${M.PLASTER} && eb > 235. && ea > 170. && ea < 178.) return vec3(.42, .52, .56); /* (faded blue limewash) */

@@ -167,5 +167,9 @@ function buildWorld() {
   for (let j = 1115; j < 1225; j++) for (let i = 460; i < 565; i++) {
     const [r, p] = hallRP(i - 1023.5, j - 1023.5), s = hypot(max(0, 501 - r, r - 533), max(0, 104 - p, p - 158)), o = (j * 2048 + i) * 4 + 3; if (s < 12) LANDMAP[o] = min(LANDMAP[o], mix(LANDMAP[o], 36, sstep(9, 1, s + 9 * (fbm(i / 7 + 5, j / 7, 3) - 0.35))));
   }
+  // sand about the tool maker's workshop and yard, worn into the grass towards the canal
+  for (let j = 780; j < 925; j++) for (let i = 465; i < 620; i++) {
+    const [u, w] = toolUW(i - 1023.5, j - 1023.5), s = hypot(max(0, -50 - u, u - 34), max(0, 1 - w, w - 61, w - 61 + (-u - 25) * 0.35)), o = (j * 2048 + i) * 4 + 3; if (s < 12) LANDMAP[o] = min(LANDMAP[o], mix(LANDMAP[o], 36, sstep(9, 1, s + 9 * (fbm(i / 7 + 5, j / 7, 3) - 0.35))));
+  }
   return { meshes, types, inst: IB.slice(0, nI * 48), nI, MAP, LANDMAP, ground: land.drawnAt, hard };
 }
