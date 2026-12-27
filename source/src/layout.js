@@ -76,6 +76,18 @@ const offOracle = (x, z) => hypot(max(0, abs(x - ORACLE.x) - ORACLE.hx), max(0, 
 let plotted = true; // (false: the land before it)
 // (whether something planted would stand in its yard, the bastion's own garden and the way's border apart)
 const inOracle = (x, z) => z > 151 && (x - WQ[0]) ** 2 + (z - WQ[1]) ** 2 > 900 && ((abs(x - ORACLE.x) < 45 && abs(z - ORACLE.z + 7.25) < 44.25 /* (and the strip before it, the way's palms there too) */) || hypot(x + 814, z - 174) < 14);
+// the drinking hall north of the south-west avenue, west of the canal: placed by r, out along the avenue's middle line, and p, off it to the north
+// (its mesh's x and z from HALL.r, HALL.p; its front to the avenue); its level plot, eased into the land by so much on each side
+const HALLP = { r: 452.4, p: 46, y: 11, yaw: -PI * 5 / 6, plot: [414, 491, 13, 102], ease: [10, 43, 7, 14] };
+const hallXZ = (r, p) => [r * cos(PI * 5 / 6) - p * 0.5, r * 0.5 + p * cos(PI * 5 / 6)], hallRP = (x, z) => [x * cos(PI * 5 / 6) + z * 0.5, -x * 0.5 + z * cos(PI * 5 / 6)];
+const offHall = (x, z) => { const [r, p] = hallRP(x, z), [a, b, c, d] = HALLP.plot, e = HALLP.ease; return hypot(max(0, (a - r) / e[0], (r - b) / e[1]), max(0, (c - p) / e[2], (p - d) / e[3])); }; // (0 on it, 1 where the land is as it was)
+// its paved walks: from the avenue to the yard's steps and to the portal's landing; from the lane in the west past the tables to the first; through the arbour and behind the house to the well
+let HALLW = null;
+const HALLW_HW = 2.3, hallWays = () => (HALLW ||= [[[461.7, 3], [461.7, 27]], [[433.65, 3], [433.65, 37]], [[HALL_LANE(), 58], [509, 58], [509, 16.5], [461.7, 16.5]], [[509, 58], [509, 74.3], [438, 75.6], [427.6, 79]]].map((L) => { const P = [L[0]]; for (let i = 1; i + 1 < L.length; i++) { const b = L[i], t = [L[i - 1], L[i + 1]].map((q) => { const l = hypot(q[0] - b[0], q[1] - b[1]), k = min(6, l / 2.2) / l; return [mix(b[0], q[0], k), mix(b[1], q[1], k)]; }); for (let j = 0; j <= 6; j++) { const u = j / 6, v = 1 - u; P.push([0, 1].map((k) => v * v * t[0][k] + 2 * u * v * b[k] + u * u * t[1][k])); } } P.push(L[L.length - 1]); return wayOf(P.flatMap((a, i) => { const b = P[i + 1], n = b ? max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / 2)) : 1; return Array.from({ length: n }, (_, j) => (b ? hallXZ(mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)) : hallXZ(...a))); }), [0, 0], [0, 0]); }));
+const HALL_LANE = () => { let R = 540, D = 99; for (let q = 526; q < 560; q += 0.25) { const [x, z] = hallXZ(q, 58), w = wayNear(eastWays()[20], x, z); if (w && w[0] < D) { D = w[0]; R = q; } } return R; }; // (where the lane's middle passes)
+const onHallWay = (x, z, not) => hallWays().reduce((d, W) => { if (W === not) return d; const w = wayNear(W, x, z); return w ? min(d, w[0]) : d; }, 99);
+// whether something planted by the land would stand in its grounds, or on a walk of its
+const inHall = (x, z) => { const [r, p] = hallRP(x, z); return r > 405 && r < 556 && p > 4 && p < 108 && ((r > 409 && r < 527 && p > 12.2) || onHallWay(x, z) < HALLW_HW + 1.4); };
 const HARB_R = 452, WQ = [-852, 146]; // land's end at the harbour; centre of the west quay's bastion
 const coastR = (t) => {
   const c = 900 + 90 * sin(3 * t + 1.9) + 60 * sin(5 * t + 0.4) + 40 * sin(9 * t + 2.2) + 22 * sin(17 * t + 5.1);
@@ -467,6 +479,7 @@ const terrainH = (x, z) => {
   if (eased && h < 14) { const u = x - WQ[0] - 38, v = z - WQ[1] - 28, q = hypot(u * (u > 0 ? 0.85 : 1), v * (v > 0 ? 1.3 : 1)); if (q < 46) h = mix(14, h, sstep(10.5, 46, q)); }
   // and the level plot of the oracle's house on it, eased into the land round it
   { const e = offOracle(x, z); if (eased && plotted && e < 22) h = mix(ORACLE.y, h, sstep(1, 22, e)); }
+  { const e = eased && plotted ? offHall(x, z) : 1; if (e < 1) h = mix(HALLP.y, h, sstep(0, 1, e)); }
   if (eased) h = easeLand(x, z, h);
   // the eastern ways: the ground along them, evened out, with banks as wide as they are high; where ways meet, their
   // heights are weighed by nearness; they fade out only where they end on an avenue. (not in the river's valley: a bridge crosses it)

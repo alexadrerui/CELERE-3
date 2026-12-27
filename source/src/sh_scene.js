@@ -536,16 +536,17 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     // sun-faded and flaking where the noise wears through to the stone
     // the great sphinx (eb = SPHINX_STONE): grey stone; its dark polished gems (ea 255)
     if (i.uv.y > .93) { o.alb = select(vec3f(.525, .49, .45) * (.8 + .4 * A.r) * (.9 + .2 * B.a), select(vec3f(.036, .03, .027), vec3f(.05, .055, .08), i.uv.x > .7), i.uv.x > .5); o.rough = select(.8, .15, i.uv.x > .7); } // (ea 140: the dark within an opening)
+    if (i.uv.y > .93 && i.uv.x > .05 && i.uv.x < .1) { o.alb *= mix(vec3f(1.24, 1.13, 1.), vec3f(.98, .8, .7), i.uv.z); } // (ea = FLAGS: warm flagstone, ec from pale to rosy)
     if (i.uv.y > .93 && i.uv.x > .1 && i.uv.x < .3) {
       // bare timber bleached by the sun (ea = WOOD), each piece its own tone (ec)
       o.alb = vec3f(.235, .172, .118) * (.45 + 1.1 * i.uv.z) * (.88 + .24 * A.r) * (.82 + .36 * B.a); o.rough = .85; o.nb = triN(p, dx, dy, w, 3.3, false) * .3;
       if (i.uv.x > .22) { o.alb = vec3f(.6, .43, .285) * (.55 + .6 * i.uv.z) * (.9 + .2 * A.r) * (.88 + .24 * B.a); } // (ea = MUD: sun-dried mud and clay)
-      if (i.uv.x < .17) { var dye = select(vec3f(.43, .085, .05), vec3f(.6, .5, .35), i.uv.z > .5); if (i.uv.z > .3 && i.uv.z < .7) { dye = select(select(vec3f(.09, .235, .21), vec3f(.12, .085, .06), i.uv.z > .41), select(vec3f(.52, .19, .085), vec3f(.05, .135, .2), i.uv.z > .62), i.uv.z > .5); } o.alb = dye * (.86 + .2 * A.r) * (.9 + .2 * B.a); o.rough = .92; o.nb *= .4; } // (ea = CLOTH: woven, sun-faded; ec 60 red, 90 teal, 118 brown, 146 rust, 168 blue, from 190 undyed)
+      if (i.uv.x < .17) { var dye = select(vec3f(.43, .085, .05), vec3f(.6, .5, .35), i.uv.z > .5); if (i.uv.z > .3 && i.uv.z < .7) { dye = select(select(vec3f(.09, .235, .21), vec3f(.12, .085, .06), i.uv.z > .41), select(vec3f(.52, .19, .085), vec3f(.05, .135, .2), i.uv.z > .62), i.uv.z > .5); } if (i.uv.z > .7 && i.uv.z < .74) { dye = vec3f(.05, .066, .07); } if (i.uv.z > .93) { dye = vec3f(.57, .5, .42); } o.alb = dye * (.86 + .2 * A.r) * (.9 + .2 * B.a); o.rough = .92; o.nb *= .4; } // (ea = CLOTH: woven, sun-faded; ec 60 red, 90 teal, 118 brown, 146 rust, 168 blue, 184 charcoal, from 190 undyed, from 240 greyer linen)
     }
     if (i.uv.y > .93 && i.uv.x > .6 && i.uv.x < .7) {
-      // old limewash (ea = LIME): cloudy, streaked by the rain, worn through to the mud plaster here and there
+      // old limewash (ea = LIME; ec: from white to the cream of plaster): cloudy, streaked by the rain, worn through to the mud plaster here and there
       let L1 = tri(tNoiseA, p, dx, dy, w, .07); let sq = vec3f(1., .09, 1.); let st = tri(tNoiseA, p * sq, dx * sq, dy * sq, w, .3); let wl = 1. - abs(N.y);
-      let cl = (L1.r - .5) * .7 + (A.a - .5) * .5; var c = vec3f(.74, .69, .6) * (.93 + .3 * cl) * (.94 + .12 * B.a);
+      let cl = (L1.r - .5) * .7 + (A.a - .5) * .5; var c = mix(vec3f(.74, .69, .6), vec3f(.6, .515, .4), i.uv.z) * (.93 + .3 * cl) * (.94 + .12 * B.a);
       c *= 1. - .2 * ss(.56, .82, st.r + (st.a - .5) * .3) * wl;
       let wn = ss(.66, .74, L1.a * .55 + A.r * .35 + B.r * .16); o.alb = mix(c, vec3f(.55, .4, .27) * (.85 + .3 * B.a), wn * .6); o.rough = .92; o.nb = triN(p, dx, dy, w, 3.3, false) * .22 + triN(p, dx, dy, w, .5, false) * .1;
     }

@@ -153,5 +153,10 @@ function buildWorld() {
     const o = (j * 2048 + i) * 4 + 3, k = hypot(i - 1023.5 - ORACLE.x - 32.58, j - 1023.5 - ORACLE.z + 24.26) + 5 * (fbm(i / 4, j / 4, 2) - 0.5) - 7.6;
     LANDMAP[o] = min(LANDMAP[o], clamp(80 + 14 * k, 40, 255));
   }
+  // green about the drinking hall's garden, the arbour and the tables, worn away at its edges
+  for (let j = 1130; j < 1350; j++) for (let i = 460; i < 690; i++) {
+    const [r, p] = hallRP(i - 1023.5, j - 1023.5), k = min(...[[431, 494, 79, 106], [493, 527, 11, 95]].map(([a, b, c, d]) => hypot(max(0, a - r, r - b), max(0, c - p, p - d)))); if (k > 14) continue;
+    const o = (j * 2048 + i) * 4 + 3; LANDMAP[o] = max(LANDMAP[o], 200 * sstep(9, 0, k + 9 * (fbm(i / 7 + 5, j / 7, 3) - 0.35)));
+  }
   return { meshes, types, inst: IB.slice(0, nI * 48), nI, MAP, LANDMAP, ground: land.drawnAt, hard };
 }

@@ -25,11 +25,12 @@ vec3 pig(float k) { int i = int(k / 51. + .5);
 vec3 base() { int mt = int(vm.x + .5); float ea = vm.y, eb = vm.z;
   if (mt == ${M.MARBLE}) { if (eb > 90. && eb < 110. && ea > 128.) return vec3(.05, .05, .055); /* (the far pyramid: polished black granite) */ return vec3(.8, .66, .47) * (eb > 250. ? .93 : 1.); }
   ${KIT_PAL.length ? `if (mt == ${M.PLASTER} && eb > ${KITC - 5}. && eb < ${KITC + 5}.) return KP[int(ea + .5)]; /* (the kit's measured colours) */` : ''}
-  if (mt == ${M.PLASTER} && eb > 235. && ea > 30. && ea < 44.) return vm.w > 77. && vm.w < 178. ? (vm.w < 104. ? vec3(.33, .52, .49) : vm.w < 128. ? vec3(.38, .32, .27) : vm.w < 158. ? vec3(.75, .47, .32) : vec3(.25, .4, .48)) : vm.w > 128. ? vec3(.8, .7, .52) : vec3(.72, .24, .16); /* (cloth) */
+  if (mt == ${M.PLASTER} && eb > 235. && ea > 30. && ea < 44.) return vm.w > 179. && vm.w < 189. ? vec3(.24, .28, .29) : vm.w > 238. ? vec3(.74, .67, .59) : vm.w > 77. && vm.w < 178. ? (vm.w < 104. ? vec3(.33, .52, .49) : vm.w < 128. ? vec3(.38, .32, .27) : vm.w < 158. ? vec3(.75, .47, .32) : vec3(.25, .4, .48)) : vm.w > 128. ? vec3(.8, .7, .52) : vec3(.72, .24, .16); /* (cloth) */
   if (mt == ${M.PLASTER} && eb > 235. && ea > 58. && ea < 70.) return vec3(.7, .56, .41) * (.55 + .6 * vm.w / 255.); /* (mud and clay) */
   if (mt == ${M.PLASTER} && eb > 235. && ea > 30. && ea < 70.) return vec3(.66, .57, .47) * (.62 + .5 * vm.w / 255.); /* (bare timber, its tone in ec) */
   if (mt == ${M.PLASTER} && eb > 235. && ea > 112. && ea < 128.) return mix(vec3(.13, .13, .145), vec3(.6, .6, .605), vm.w / 255.); /* (carved granite) */
-  if (mt == ${M.PLASTER} && eb > 235. && ea > 155. && ea < 175.) return vec3(.84, .8, .72); /* (old limewash) */
+  if (mt == ${M.PLASTER} && eb > 235. && ea > 155. && ea < 175.) return mix(vec3(.84, .8, .72), vec3(.72, .63, .51), vm.w / 255.); /* (old limewash; plaster) */
+  if (mt == ${M.PLASTER} && eb > 235. && ea > 13. && ea < 25.) return mix(vec3(.66, .6, .52), vec3(.55, .44, .36), vm.w / 255.); /* (warm flagstone) */
   if (mt == ${M.PLASTER} && eb > 235.) return ea > 128. ? vec3(.05, .055, .08) : vec3(.525, .49, .45); /* (the winged sphinx: grey stone, dark gem) */
   if (mt == ${M.PLASTER}) { if (eb > 210. && eb < 230.) { int j = int(ea / 51. + .5); return j == 0 ? vec3(.3, .62, .55) : j == 1 ? vec3(.3, .38, .3) : j == 3 ? vec3(.52, .33, .18) : j == 4 ? vec3(.3, .2, .13) : j == 5 ? vec3(.72, .6, .38) : vec3(.55, .22, .17); } /* (PAINT2) */ return eb > 180. && eb < 230. ? pig(ea) : vec3(.8, .68, .52); }
   if (mt == 18) return vec3(.022, .021, .026); /* (slime) */
