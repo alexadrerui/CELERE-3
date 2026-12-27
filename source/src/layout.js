@@ -110,7 +110,7 @@ const museLand = (x, z, h) => { if (!nearMuse(x, z)) return h;
 // mesh's origin, turned half round), the six houses' (meshFisher; s, n of the middle, turn; the level of its yard), the round square with the well, the plots; its ways: to the city, to the pyramids' river harbour, to the dock's yard
 const VILA = { x: -895, z: -790, yaw: atan2(0.8, -0.6), well: [78, 42], R: 9.6 }, VDOCK = { x: -897, z: -788.5 }, vilaXZ = (s, n) => [VILA.x + 0.6 * s + 0.8 * n, VILA.z + 0.8 * s - 0.6 * n], vilaSN = (x, z) => [0.6 * (x - VILA.x) + 0.8 * (z - VILA.z), 0.8 * (x - VILA.x) - 0.6 * (z - VILA.z)];
 const VHOUSES = [[45, 74.5, 0.12, 4.95], [75, 75.5, -0.04, 5.55], [104, 65.5, -0.2], [107, 21.5, 0.15], [-69, 23.5, -0.1], [-93, 51.5, 0.1]], VPLOTS = [[148, 60, 6], [166, 60, 1], [-126, 60, 6], [-144, 60, 6]], VPLOT_Y = [9.2, 7.6]; // (plots: s, n, the crop)
-const nearVila = (x, z) => { if (x < -1060 || x > -650 || z < -960 || z > -590) return false; const [s, n] = vilaSN(x, z); return s > -185 && s < 215 && n > -45 && n < 128; };
+const nearVila = (x, z) => { if (x < -1060 || x > -650 || z < -1000 || z > -590) return false; const [s, n] = vilaSN(x, z); return s > -185 && s < 215 && n > -45 && n < 128; };
 // the rising ground of the village: level by the dock, then a gentle slope
 const vilaRise = (s, n) => 3.02 + 0.075 * max(0, n - mix(22, 54, sstep(105, 35, abs(s - 8)))), vilaYard = ([s, n, , y]) => y || vilaRise(s, n), offRect = (u, v, a, b, c, d) => hypot(max(0, a - u, u - b), max(0, c - v, v - d));
 const vilaIn = ([S, N, a], s, n) => { const u = s - S, v = n - N, c = cos(a), d = sin(a); return offRect(-(u * c + v * d), v * c - u * d, -16.2, 10.8, -11, 8); }; // metres out of a house's yard
@@ -119,7 +119,7 @@ const vilaLand = (x, z, h) => { if (!nearVila(x, z)) return h; const [s, n] = vi
   const w = sstep(18, 0, max(-32 - s, s - 44)); if (w && n < 60) h = mix(h, max(h, 3.02 - 0.5 * max(0, 0.5 - n)), w); // (the dock's yard, down to the river's edge)
   { let a = 0, sy = 0, sw = 0; for (const H of VHOUSES) { const e = vilaIn(H, s, n), q = sstep(14, 5.5, e), g = q * q / (e * e + 0.05); if (!q) continue; a = max(a, q); sy += g * vilaYard(H); sw += g; } if (a) h = mix(h, sy / sw, a); }
   { const e = hypot(s - VILA.well[0], n - VILA.well[1]) - VILA.R - 2; if (e < 9) h = mix(vilaYard(VILA.well), h, sstep(0, 9, e)); }
-  for (const [i, c] of [157, -135].entries()) { const e = offRect(s, n, c - 18.6, c + 18.6, 50, 71.4); if (e < 10 + low) h = mix(VPLOT_Y[i], h, sstep(low, 10 + low, e)); }
+  for (const [i, c] of [157, -135].entries()) { const o = 7 + 2 * low, e = offRect(s, n, c - 18.6 - (i ? o : 0), c + 18.6 + (i ? 0 : o), 50, 77 + low); if (e < 10 + low) h = mix(VPLOT_Y[i], h, sstep(low, 10 + low, e)); }
   return h; };
 // its way's last stretch up to the end of the river harbour's quay, level with the deck
 const vilaRamp = (x, z, h) => { if (x < -1010 || x > -925 || z < -970 || z > -880) return h; const [s, n] = vilaSN(x, z), u = s + 192.6, l = abs(n - 19.2 - u * 0.1); return u < -1 ? h : mix(h, HARB.ry - 0.16, sstep(36, 6, u) * sstep(3 + max(5, 3 * abs(h - HARB.ry)), LV > 1 ? 7 : 3.4, l)); };
