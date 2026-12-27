@@ -158,5 +158,10 @@ function buildWorld() {
     const [r, p] = hallRP(i - 1023.5, j - 1023.5), k = min(...[[431, 494, 79, 106], [493, 527, 11, 95]].map(([a, b, c, d]) => hypot(max(0, a - r, r - b), max(0, c - p, p - d)))); if (k > 14) continue;
     const o = (j * 2048 + i) * 4 + 3; LANDMAP[o] = max(LANDMAP[o], 200 * sstep(9, 0, k + 9 * (fbm(i / 7 + 5, j / 7, 3) - 0.35)));
   }
+  // sand about the fruit dealer's house, green under its orchard and round its beds
+  for (let j = 1200; j < 1370; j++) for (let i = 430; i < 560; i++) {
+    const [r, p] = hallRP(i - 1023.5, j - 1023.5), off = (a, b, c, d) => hypot(max(0, a - r, r - b), max(0, c - p, p - d)), n = 9 * (fbm(i / 7 + 5, j / 7, 3) - 0.35), o = (j * 2048 + i) * 4 + 3, s = off(553, 600, 12, 73), k = min(off(560, 594, 79, 97), off(603, 623, 14, 47), off(604, 608, 57, 97));
+    if (s < 12) LANDMAP[o] = min(LANDMAP[o], mix(LANDMAP[o], 36, sstep(9, 1, s + n))); if (k < 14) LANDMAP[o] = max(LANDMAP[o], 195 * sstep(7, 0, k + n));
+  }
   return { meshes, types, inst: IB.slice(0, nI * 48), nI, MAP, LANDMAP, ground: land.drawnAt, hard };
 }
