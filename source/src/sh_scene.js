@@ -592,6 +592,7 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     o.alb = vec3f(.9, .62, .17) * (.9 + .25 * G.r) * mix(vec3f(1.), vec3f(.8, .6, .42), ss(.6, .85, G2.a) * .4); o.metal = .3; o.rough = .24 + .3 * G2.r; // gilding: a saturated warm base (~#C9962E), little sky in it (sky x gold reads olive) // warmer, more diffuse: gold from afar, no glints // electrum, part burnished, part matte: it also takes the sun diffusely, never reads dark
  o.inlay = .14; // electrum: pale gold; // gold answers the pulse a little
     // (eb = DARKMETAL: burnished dark metal, near-black, a cool base against the warm sun, its sheen clouded by handling)
+    if (i.uv.y > .14 && i.uv.y < .175) { o.alb = vec3f(.66, .27, .125) * (.8 + .4 * G.r) * mix(vec3f(1.), vec3f(.5, .5, .5), ss(.6, .85, G2.a) * .6); o.metal = .35; o.rough = .3 + .3 * G2.r; o.inlay = 0.; } // (eb = COPPER: copper, darker where the hand has not rubbed it)
     if (i.uv.y > .5) { o.alb = vec3f(.05, .055, .065) * (.8 + .4 * G.r) * (1. - .25 * ss(.6, .85, G2.a)); o.metal = .8; o.rough = .24 + .22 * G2.r; o.inlay = 0.; }
   }
   else if (mat == 5u) {

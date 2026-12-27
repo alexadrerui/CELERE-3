@@ -83,12 +83,17 @@ const hallXZ = (r, p) => [r * cos(PI * 5 / 6) - p * 0.5, r * 0.5 + p * cos(PI * 
 const offPlot = (P, x, z) => { const [r, p] = hallRP(x, z), [a, b, c, d] = P.plot, e = P.ease; return hypot(max(0, (a - r) / e[0], (r - b) / e[1]), max(0, (c - p) / e[2], (p - d) / e[3])); }, offHall = (x, z) => offPlot(HALLP, x, z); // (0 on it, 1 where the land is as it was)
 // the fruit dealer's house over the lane from it (its mesh's x = p0 - p, z = r - r0)
 const FRUITP = { r: 579, p: 50, y: 13.6, yaw: -PI / 3, plot: [556, 606, 9, 99], ease: [4, 14, 3.5, 10] }, offFruit = (x, z) => offPlot(FRUITP, x, z);
+// the metal worker's house north of the hall, its street side to the lane (its mesh's x = p - p0, z = r0 - r)
+const SMITHP = { r: 517, p: 128, y: 13.1, yaw: PI * 2 / 3, plot: [501, 533.5, 104, 157.5], ease: [8, 5, 8, 8] }, offSmith = (x, z) => offPlot(SMITHP, x, z);
 // its paved walks: from the avenue to the yard's steps and to the portal's landing; from the lane in the west past the tables to the first; through the arbour and behind the house to the well
 let HALLW = null;
 const HALLW_HW = 2.3, hallWays = () => (HALLW ||= [[[461.7, 3], [461.7, 27]], [[433.65, 3], [433.65, 37]], [[HALL_LANE(), 58], [509, 58], [509, 16.5], [461.7, 16.5]], [[509, 58], [509, 74.3], [438, 75.6], [427.6, 79]],
   // the fruit dealer's: from the avenue to the great door; from the lane, across from the hall's, to the market; the loop round the house
-  [[577.1, 3], [577.1, 30.5]], [[545.5, 57], [559.5, 57]], [[545.5, 71], [594, 71], [599, 66], [599, 22], [594, 17], [547, 17]]].map((L) => { const P = [L[0]]; for (let i = 1; i + 1 < L.length; i++) { const b = L[i], t = [L[i - 1], L[i + 1]].map((q) => { const l = hypot(q[0] - b[0], q[1] - b[1]), k = min(6, l / 2.2) / l; return [mix(b[0], q[0], k), mix(b[1], q[1], k)]; }); for (let j = 0; j <= 6; j++) { const u = j / 6, v = 1 - u; P.push([0, 1].map((k) => v * v * t[0][k] + 2 * u * v * b[k] + u * u * t[1][k])); } } P.push(L[L.length - 1]); return wayOf(P.flatMap((a, i) => { const b = P[i + 1], n = b ? max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / 2)) : 1; return Array.from({ length: n }, (_, j) => (b ? hallXZ(mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)) : hallXZ(...a))); }), [0, 0], [0, 0]); }));
-const HALL_LANE = () => { let R = 540, D = 99; for (let q = 526; q < 560; q += 0.25) { const [x, z] = hallXZ(q, 58), w = wayNear(eastWays()[20], x, z); if (w && w[0] < D) { D = w[0]; R = q; } } return R; }; // (where the lane's middle passes)
+  [[577.1, 3], [577.1, 30.5]], [[545.5, 57], [559.5, 57]], [[545.5, 71], [594, 71], [599, 66], [599, 22], [594, 17], [547, 17]],
+  // the metal worker's: from the lane to the curtained door, and on to the furnaces; from the lane to the forge
+  [[HALL_LANE(139), 139], [525.5, 139]], [[529.5, 139], [529.5, 151], [523.5, 154.5]], [[HALL_LANE(117.5), 117.5], [529.6, 117.5]]].map((L) => { const P = [L[0]]; for (let i = 1; i + 1 < L.length; i++) { const b = L[i], t = [L[i - 1], L[i + 1]].map((q) => { const l = hypot(q[0] - b[0], q[1] - b[1]), k = min(6, l / 2.2) / l; return [mix(b[0], q[0], k), mix(b[1], q[1], k)]; }); for (let j = 0; j <= 6; j++) { const u = j / 6, v = 1 - u; P.push([0, 1].map((k) => v * v * t[0][k] + 2 * u * v * b[k] + u * u * t[1][k])); } } P.push(L[L.length - 1]); return wayOf(P.flatMap((a, i) => { const b = P[i + 1], n = b ? max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / 2)) : 1; return Array.from({ length: n }, (_, j) => (b ? hallXZ(mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)) : hallXZ(...a))); }), [0, 0], [0, 0]); }));
+const HALL_LANE = (p = 58) => { let R = 540, D = 99; for (let q = 526; q < 560; q += 0.25) { const [x, z] = hallXZ(q, p), w = wayNear(eastWays()[20], x, z); if (w && w[0] < D) { D = w[0]; R = q; } } return R; }; // (where the lane's middle passes)
+const inSmith = (x, z) => { const [r, p] = hallRP(x, z); return r > 497 && r < 546 && p > 102.5 && p < 160 && ((r > 500 && r < 532.5 && p > 103.5 && p < 158) || onHallWay(x, z) < HALLW_HW + 1.4); };
 const onHallWay = (x, z, not) => hallWays().reduce((d, W) => { if (W === not) return d; const w = wayNear(W, x, z); return w ? min(d, w[0]) : d; }, 99);
 const inFruit = (x, z) => { const [r, p] = hallRP(x, z); return r > 551.5 && r < 627 && p > 4 && p < 101 && ((p > 12.2 && r < (p < 47 ? 624 : p < 98 ? 609 : 604)) || onHallWay(x, z) < HALLW_HW + 1.4); };
 // whether something planted by the land would stand in its grounds, or on a walk of its
@@ -486,6 +491,7 @@ const terrainH = (x, z) => {
   { const e = offOracle(x, z); if (eased && plotted && e < 22) h = mix(ORACLE.y, h, sstep(1, 22, e)); }
   { const e = eased && plotted ? offHall(x, z) : 1; if (e < 1) h = mix(HALLP.y, h, sstep(0, 1, e)); }
   { const e = eased && plotted ? offFruit(x, z) : 1; if (e < 1) h = mix(FRUITP.y, h, sstep(0, 1, e)); }
+  { const e = eased && plotted ? offSmith(x, z) : 1; if (e < 1) h = mix(SMITHP.y, h, sstep(0, 1, e)); }
   if (eased) h = easeLand(x, z, h);
   // the eastern ways: the ground along them, evened out, with banks as wide as they are high; where ways meet, their
   // heights are weighed by nearness; they fade out only where they end on an avenue. (not in the river's valley: a bridge crosses it)

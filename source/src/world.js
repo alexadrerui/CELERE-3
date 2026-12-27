@@ -163,5 +163,9 @@ function buildWorld() {
     const [r, p] = hallRP(i - 1023.5, j - 1023.5), off = (a, b, c, d) => hypot(max(0, a - r, r - b), max(0, c - p, p - d)), n = 9 * (fbm(i / 7 + 5, j / 7, 3) - 0.35), o = (j * 2048 + i) * 4 + 3, s = off(553, 600, 12, 73), k = min(off(560, 594, 79, 97), off(603, 623, 14, 47), off(604, 608, 57, 97));
     if (s < 12) LANDMAP[o] = min(LANDMAP[o], mix(LANDMAP[o], 36, sstep(9, 1, s + n))); if (k < 14) LANDMAP[o] = max(LANDMAP[o], 195 * sstep(7, 0, k + n));
   }
+  // sand about the metal worker's house and yard
+  for (let j = 1115; j < 1225; j++) for (let i = 460; i < 565; i++) {
+    const [r, p] = hallRP(i - 1023.5, j - 1023.5), s = hypot(max(0, 501 - r, r - 533), max(0, 104 - p, p - 158)), o = (j * 2048 + i) * 4 + 3; if (s < 12) LANDMAP[o] = min(LANDMAP[o], mix(LANDMAP[o], 36, sstep(9, 1, s + 9 * (fbm(i / 7 + 5, j / 7, 3) - 0.35))));
+  }
   return { meshes, types, inst: IB.slice(0, nI * 48), nI, MAP, LANDMAP, ground: land.drawnAt, hard };
 }

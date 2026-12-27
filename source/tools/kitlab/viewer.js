@@ -36,7 +36,7 @@ vec3 base() { int mt = int(vm.x + .5); float ea = vm.y, eb = vm.z;
   if (mt == ${M.PLASTER} && eb > 235.) return ea > 128. ? vec3(.05, .055, .08) : vec3(.525, .49, .45); /* (the winged sphinx: grey stone, dark gem) */
   if (mt == ${M.PLASTER}) { if (eb > 210. && eb < 230.) { int j = int(ea / 51. + .5); return j == 0 ? vec3(.3, .62, .55) : j == 1 ? vec3(.3, .38, .3) : j == 3 ? vec3(.52, .33, .18) : j == 4 ? vec3(.3, .2, .13) : j == 5 ? vec3(.72, .6, .38) : vec3(.55, .22, .17); } /* (PAINT2) */ return eb > 180. && eb < 230. ? pig(ea) : vec3(.8, .68, .52); }
   if (mt == 18) return vec3(.022, .021, .026); /* (slime) */
-  if (mt == ${M.GOLD}) return eb > 128. ? vec3(.115, .108, .1) /* (dark metal) */ : vec3(.92, .68, .26);
+  if (mt == ${M.GOLD}) return eb > 35. && eb < 45. ? vec3(.7, .33, .17) /* (copper) */ : eb > 128. ? vec3(.115, .108, .1) /* (dark metal) */ : vec3(.92, .68, .26);
   if (mt == ${M.TRIM}) return vec3(.87, .79, .65);
   if (mt == ${M.PAVE} || mt == ${M.STEP}) return vec3(.78, .66, .5);
   if (mt == ${M.GROUND}) return vec3(.76, .62, .44);
