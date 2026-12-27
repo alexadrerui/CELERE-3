@@ -126,6 +126,24 @@ const vilaRamp = (x, z, h) => { if (x < -1010 || x > -925 || z < -970 || z > -88
 const vilaWays = () => [[[87.9, 42], [106, 42], [140, 37], [180, 36], [215, 42], [250, 54], [290, 67], [330, 80], [370, 95], [413, 113]], [[70.5, 48.4], [50, 56], [14, 60], [-30, 52], [-70, 38], [-112, 27], [-150, 24], [-175, 21], [-192.6, 19.2]], [[68.1, 41.2], [56, 40.6], [46, 40.4], [36, 39.4], [26.5, 36.4]]].map((L) => wayOf(curveOf(L.map((q) => vilaXZ(...q)), 12), [0, 0], [0, 0]));
 // (nothing planted by the land among the houses, in the plots, on the quays and the ways)
 const inVila = (x, z) => { if (x > -1100 && x < -540 && z > -1010 && z < -500 && onHallWay(x, z) < HALLW_HW + 1.6) return true; if (!nearVila(x, z)) return false; const [s, n] = vilaSN(x, z); return (s > -112 && s < 130 && n > -2 && n < 86) || (s > -60 && s < 60 && n > -45 && n < 60) || offRect(s, n, 137, 177, 49, 73) < 1 || offRect(s, n, -156, -114, 49, 73) < 1; };
+// the oasis of the caravans, on the desert plateau north of the lane to the pyramids: the spring's pond (its middle, the water's level), the lodging house (meshInn's origin), the well's square,
+// the camp round its fire, the terrace of plots with the shaduf at its foot; its ways: the lane to the well, the well to the camp and to the inn's gate, the camp to the lane
+const OASIS = { x: -322, z: -740, y: 34.35 }, OINN = { x: -262, z: -738, y: 35.6 }, OWELL = { x: -318, z: -709, y: 34.9, R: 8.4 }, OCAMP = { x: -380, z: -718, y: 35.05 }, OPLOT = { x: [-332.6, -314, -295.4], z: -776.5, y: 35.5 }, OSHAD = { x: -308, z: -753.3 };
+const nearOasis = (x, z) => x > -442 && x < -205 && z > -815 && z < -668;
+// metres out of the pond's edge (under 0: in it)
+const pondR = (a) => 1 / hypot(cos(a) / 27, sin(a) / 13.6) * (1 + 0.05 * sin(3 * a + 0.6) + 0.045 * sin(5 * a + 2.1)), offPond = (x, z) => hypot(x - OASIS.x, z - OASIS.z) - pondR(atan2(z - OASIS.z, x - OASIS.x));
+let oasisFine = false; const oasisLand = (x, z, h) => { if (!nearOasis(x, z)) return h; const w = wayNear(eastWays()[7], x, z), free = w ? sstep(9, 21, w[0]) : 1; if (!free) return h; const was = h, low = LV > 1 ? 5 : 0, d = offPond(x, z);
+  const flat = (y, e, m, k) => { if (e < k) h = mix(y, h, sstep(m + low, k + low, e)); };
+  flat(35, d, 7, 27); flat(OCAMP.y, hypot((x - OCAMP.x) / 1.04, z - OCAMP.z), 28, 46); flat(OPLOT.y, offRect(x, z, -342.5, -285.5, -786, -765), 5, 24); flat(OINN.y, offRect(x, z, -281, -244, -753, -719), 5, 21); flat(OWELL.y, hypot(x - OWELL.x, z - OWELL.z), OWELL.R + 4, OWELL.R + 14);
+  { const e = offRect(x, z, OSHAD.x - 7, OSHAD.x + 6, OSHAD.z - 14, OSHAD.z + 0.4); if (e < 7) h = mix(OPLOT.y, h, sstep(0.6, 7, e)); }
+  h = mix(was, h, free);
+  // (the pond's own fine bank, meshOasisBank, lies over the land's coarse squares: these only drop to the bed)
+  if (d < 6) { const y = OASIS.y; h = oasisFine ? (d > 0 ? mix(y, h, sstep(0, 1, d / 4.2)) : y - 0.16 * min(-d, 3) - 1.5 * sstep(1.5, 9, -d)) : d < 1.4 ? y - 3.6 : mix(y - 0.1, h, sstep(0, 1, d / 4.2)); }
+  return h; };
+const oasisY = (x, z) => { oasisFine = true; const h = terrainH(x, z); oasisFine = false; return h; };
+const oasisWays = () => [[[-318, -692.6], [-318, -696], [-318, -700.4]], [[-326.8, -709.2], [-338, -709.6], [-351, -712], [-363, -715.6]], [[-309.6, -711], [-301, -714], [-293, -722.5], [-287.5, -733], [-281, -738]], [[-380.6, -704], [-381.4, -694], [-383.2, -676.4]]].map((L) => wayOf(curveOf(L, 10), [0, 0], [0, 0]));
+// (nothing planted by the land in the pond, the plots, the houses' and the tents' yards, on its ways)
+const inOasis = (x, z) => nearOasis(x, z) && (offPond(x, z) < 3 || offRect(x, z, -282, -242, -755, -717) < 2 || hypot(x - OWELL.x, z - OWELL.z) < 11 || hypot(x - OCAMP.x, z - OCAMP.z) < 27 || offRect(x, z, -406, -384, -700, -684) < 1 || offRect(x, z, -343, -285, -787, -755) < 2 || onHallWay(x, z) < HALLW_HW + 1.6);
 // its paved walks: from the avenue to the yard's steps and to the portal's landing; from the lane in the west past the tables to the first; through the arbour and behind the house to the well
 let HALLW = null;
 const HALLW_HW = 2.3, hallWays = () => (HALLW ||= [[[461.7, 3], [461.7, 27]], [[433.65, 3], [433.65, 37]], [[HALL_LANE(), 58], [509, 58], [509, 16.5], [461.7, 16.5]], [[509, 58], [509, 74.3], [438, 75.6], [427.6, 79]],
@@ -138,7 +156,7 @@ const HALLW_HW = 2.3, hallWays = () => (HALLW ||= [[[461.7, 3], [461.7, 27]], [[
   // the textile artisan's: from the lane down past the front and the tower to the washing place; to the front door; round to the river side's door
   ...[[[-33, 1], [-25, 11], [-10, 16.5], [25, 16.5], [32, 24], [32, 60], [33, 90], [31.3, 106.2]], [[15.4, 16.5], [15.2, 24.5], [12.9, 28.5], [12.9, 33]], [[32, 60.5], [18, 60], [2.4, 57.6], [1.3, 52], [-1.2, 47.4]]].map((L) => L.map((q) => hallRP(...loomXZ(...q)))),
   // the musician's: from the avenue to the front; round the house, past the stairs, to the back doors; from the stage to the avenue and to the lane
-  ...[[[-4.5, -652], [-22, -652], [-32, -647], [-51, -647]], [[-32, -647], [-32, -634], [-37, -628], [-50, -628], [-78, -628], [-86.5, -630], [-86.5, -656.3], [-80, -656.3]], [[-86.5, -645.5], [-80, -645.5]], [[-39.8, -590.6], [-27, -592.6], [-14, -595.5], [-4.5, -595.5]], [[-53.7, -581.5], [-60, -573], [-66, -556]]].map((L) => L.map((q) => hallRP(...q)))].map((L) => { const P = [L[0]]; for (let i = 1; i + 1 < L.length; i++) { const b = L[i], t = [L[i - 1], L[i + 1]].map((q) => { const l = hypot(q[0] - b[0], q[1] - b[1]), k = min(6, l / 2.2) / l; return [mix(b[0], q[0], k), mix(b[1], q[1], k)]; }); for (let j = 0; j <= 6; j++) { const u = j / 6, v = 1 - u; P.push([0, 1].map((k) => v * v * t[0][k] + 2 * u * v * b[k] + u * u * t[1][k])); } } P.push(L[L.length - 1]); return wayOf(P.flatMap((a, i) => { const b = P[i + 1], n = b ? max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / 2)) : 1; return Array.from({ length: n }, (_, j) => (b ? hallXZ(mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)) : hallXZ(...a))); }), [0, 0], [0, 0]); }).concat(vilaWays()));
+  ...[[[-4.5, -652], [-22, -652], [-32, -647], [-51, -647]], [[-32, -647], [-32, -634], [-37, -628], [-50, -628], [-78, -628], [-86.5, -630], [-86.5, -656.3], [-80, -656.3]], [[-86.5, -645.5], [-80, -645.5]], [[-39.8, -590.6], [-27, -592.6], [-14, -595.5], [-4.5, -595.5]], [[-53.7, -581.5], [-60, -573], [-66, -556]]].map((L) => L.map((q) => hallRP(...q)))].map((L) => { const P = [L[0]]; for (let i = 1; i + 1 < L.length; i++) { const b = L[i], t = [L[i - 1], L[i + 1]].map((q) => { const l = hypot(q[0] - b[0], q[1] - b[1]), k = min(6, l / 2.2) / l; return [mix(b[0], q[0], k), mix(b[1], q[1], k)]; }); for (let j = 0; j <= 6; j++) { const u = j / 6, v = 1 - u; P.push([0, 1].map((k) => v * v * t[0][k] + 2 * u * v * b[k] + u * u * t[1][k])); } } P.push(L[L.length - 1]); return wayOf(P.flatMap((a, i) => { const b = P[i + 1], n = b ? max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / 2)) : 1; return Array.from({ length: n }, (_, j) => (b ? hallXZ(mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)) : hallXZ(...a))); }), [0, 0], [0, 0]); }).concat(vilaWays(), oasisWays()));
 const HALL_LANE = (p = 58) => { let R = 540, D = 99; for (let q = 526; q < 560; q += 0.25) { const [x, z] = hallXZ(q, p), w = wayNear(eastWays()[20], x, z); if (w && w[0] < D) { D = w[0]; R = q; } } return R; }; // (where the lane's middle passes)
 const inSmith = (x, z) => { const [r, p] = hallRP(x, z); return r > 497 && r < 546 && p > 102.5 && p < 160 && ((r > 500 && r < 532.5 && p > 103.5 && p < 158) || onHallWay(x, z) < HALLW_HW + 1.4); };
 const inTool = (x, z) => { const [u, w] = toolUW(x, z); return u > -58 && u < 72 && w > -57 && w < 74 && ((u > -54 && u < 36 && w > 0 && w < 66) || onHallWay(x, z) < HALLW_HW + 1.4); };
@@ -558,7 +576,7 @@ const terrainH = (x, z) => {
     if (a > 0) h = mix(h, sy / sw, a);
   }
   if (eased && plotted) h = museLand(x, z, loomLand(x, z, h));
-  if (eased && plotted) h = vilaLand(x, z, h);
+  if (eased && plotted) h = oasisLand(x, z, vilaLand(x, z, h));
   // the far bank, across the Nile to the south: a low sandy shore rising into dunes
   const fb = z - FAR_BANK(x);
   if (fb > -120) h = max(h, mix(-9, 3 + 0.004 * max(fb, 0), sstep(-120, 140, fb)) + dunes(x + 517, z - 233) * sstep(160, 700, fb));

@@ -187,6 +187,12 @@ function buildWorld() {
     const g = max(0, hypot(max(0, -150 - s, s - 185), max(0, 40 - n, n - (96 + 26 * (fbm(s / 40 + 3, 7, 2) - 0.5)))) + r); LANDMAP[o] = max(LANDMAP[o], 205 * sstep(12, 0, g));
     const e = min(offRect(s, n, -100, 118, -6, n < 30 ? 30 : 50), hypot((s - 72) / 1.15, n - 52) - 36, hypot(s + 88, n - 44) - 24); if (e < 14) LANDMAP[o] = min(LANDMAP[o], mix(LANDMAP[o], 30, sstep(12, 4, e + r)));
   }
+  // the oasis: green round the pond and the plots, thinning out raggedly; trodden sand about the fire, the inn and the loads
+  for (let j = 208; j < 358; j++) for (let i = 580; i < 822; i++) {
+    const x = i - 1023.5, z = j - 1023.5, r = 9 * (fbm(i / 7 + 5, j / 7, 3) - 0.35), o = (j * 2048 + i) * 4 + 3; if (!nearOasis(x, z)) continue; const w = wayNear(eastWays()[7], x, z); if (w && w[0] < 8) continue;
+    const g = max(0, min(offPond(x, z) - 11, offRect(x, z, -343, -285, -786, -760) - 1) + 1.3 * r); LANDMAP[o] = max(LANDMAP[o], 215 * sstep(11, 0, g)) * sstep(0.2, 2.2, offPond(x, z) + 0.12 * r); // (its bed is sand)
+    const e = min(hypot(x - OCAMP.x, z - OCAMP.z) - 24, offRect(x, z, -404, -378, -702, -686), offRect(x, z, -284, -242, -754, -716)); if (e < 12) LANDMAP[o] = min(LANDMAP[o], mix(LANDMAP[o], 26, sstep(9, 1, e + r)));
+  }
   // the fields' crops, on the ground as it is painted by now: tiles laid along each parcel, tilted with the land; where one would
   // run over the field's edge, a farm, a way or a bend of the land, whichever of its quarters fit
   { const tCrop = {}, S = CROP_TILE, g = land.drawnAt, at = (x, z) => ((clamp(floor(z + 1024), 0, 2047) * 2048 + clamp(floor(x + 1024), 0, 2047)) * 4), onField = (x, z) => { const o = at(x, z); return MAP[o + 3] > 120 && MAP[o] < 60; }, offWays = (x, z) => { const w = wayAt(x, z); return !(w && w[0] < 5) && !onPyrWay(x, z, 2.5) && onHallWay(x, z) > HALLW_HW + 1.4 && (hypot(x, z) > 700 || spokeLat(x, z) > 9); };
