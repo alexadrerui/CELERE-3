@@ -558,6 +558,11 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
       let G = tri(tNoiseA, p, dx, dy, w, 3.1); let G2 = tri(tNoiseA, p, dx, dy, w, .8); let k = i.uv.z; let near = sat(1. - fw / .03);
       var c = mix(vec3f(.008, .0085, .011), vec3f(.25, .26, .285), k * k * .9 + k * .1) * (.62 + .5 * G2.r + .34 * (G2.a - .5)) * (1. + (G.r - .5) * .9 * near);
       let ck = 1. - ss(.0, .035, abs(G2.a - .52 + (G.a - .5) * .12)); c *= 1. - .55 * ck * k * near; c = mix(c, vec3f(.5, .48, .44), ss(.66, .8, G2.r + (G.a - .5) * .35) * .4 * k);
+      if (i.uv.x < .46) {
+        // (ea = ROSE: rose granite: feldspar in the pink of the ground mass, black mica between; the dark skin of old rock where its ec is low)
+        let S1 = tri(tNoiseA, p.zxy, dx.zxy, dy.zxy, w.zxy, .173); let S2 = tri(tNoiseA, p, dx, dy, w, .047); let mid = sat(1.05 - fw / .05); let fr = ss(.3, .62, k); c = mix(mix(vec3f(.235, .125, .088), vec3f(.36, .2, .148), k * 2.), mix(vec3f(.43, .245, .19), vec3f(.6, .4, .325), k), fr) * (.93 + .3 * (G2.r - .5) * mid + .42 * (S1.r - .5) + .5 * (S2.a - .5)) * mix(.74, 1.16, k); /* (clouded at sizes that do not fall in step, or the grain shows as a grid from afar) */
+        c = mix(c, vec3f(.68, .46, .38), ss(.62, .78, G.r) * .45 * near * fr); c *= 1. - .72 * ss(.66, .8, G.a) * near * (.4 + .6 * fr); c *= 1. - .45 * ck * near; c = mix(c, vec3f(.16, .09, .066), ss(.55, .8, S1.a + (S2.r - .5) * .4) * .5 * (1. - fr)); c *= mix(.2, 1., ss(.1, .22, k)); /* (under that the dark within a crack) */
+      }
       o.alb = c; o.rough = .62 + .2 * k; o.nb = triN(p, dx, dy, w, 3.3, false) * .22 * k + triN(p, dx, dy, w, .9, false) * .1;
     }
     if (i.uv.y > .93 && i.uv.x > .3 && i.uv.x < .44) {

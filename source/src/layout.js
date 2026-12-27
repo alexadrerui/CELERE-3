@@ -162,6 +162,17 @@ const campoLand = (x, z, h) => { if (!nearCampo(x, z)) return h; const [a, d] = 
   return h; };
 // its walks: from the lane down to the quay; through the middle of the fields and back to the quay; to the yard's gate
 let CWAYS = null; const campoWays = () => (CWAYS ||= [[[222, 124.6], [222.6, 118.5], [224.4, 109.5], [226.6, 104.6], [228, 101], [228.4, 97], [228.4, 88], [228.4, 74], [228.4, 58], [228.4, 40], [228.4, 20], [228.4, 5.1]], [[228.4, 58], ...[229.4, 231, 233, 235, 237.2, 239.4, 241.4, 243.5, 245.6, 247.8, 249.8, 250.3].map((a) => [a, 58]), [250.85, 56.4], [251.05, 52.5], [251.05, 46], [251.05, 30], [251.05, 5.1]], [[234.25, 58], [234.25, 60], [234.25, 62.4]]].map((L) => wayOf(curveOf(L.map((q) => campoXZ(...q)), 8), [0, 0], [0, 0])));
+// the obelisk quarry in the eastern dunes: its frame (x along the rock's face, z out from it, downhill; y the floor's height), the road the stones are hauled down to the eastern lane
+const QUARRYP = { x: 925, z: -335, y: 33.5, yaw: 0.4667 }, QCOS = cos(QUARRYP.yaw), QSIN = sin(QUARRYP.yaw), quarryUV = (x, z) => { const a = x - QUARRYP.x, b = z - QUARRYP.z; return [a * QCOS - b * QSIN, a * QSIN + b * QCOS]; }, quarryXZ = (u, v) => [QUARRYP.x + u * QCOS + v * QSIN, QUARRYP.z - u * QSIN + v * QCOS];
+const HAUL_HW = 3.4; let HAULW = null; const haulWay = () => (HAULW ||= wayOf(curveOf([[760.6, -118.6], [768, -120.4], [779, -126.5], [806, -156], [832, -198], [856, -243], [875, -274], quarryXZ(-47.5, 25.4), quarryXZ(-40, 15.8)], 8), [0, 0], [0, 0]));
+const quarryBox = (x, z) => x > 740 && x < 1024 && z > -440 && z < -95, offHaul = (x, z) => { const w = quarryBox(x, z) && wayNear(haulWay(), x, z); return w ? w[0] : 99; }, nearQuarry = (x, z) => { if (!quarryBox(x, z)) return false; const [u, v] = quarryUV(x, z); return (u > -80 && u < 96 && v > -80 && v < 84) || offHaul(x, z) < 30; };
+const inQuarry = (x, z) => { if (!quarryBox(x, z)) return false; const [u, v] = quarryUV(x, z); return (u > -78 && u < 90 && v > -80 && v < 62) || offHaul(x, z) < HAUL_HW + 3; }; // (nothing planted there by the land)
+// the road's heights: the dunes' own, evened out over 50 m; the pit's floor carried under the rock on three sides, the huts' yard below it
+let haulY = null, quarryOn = true; const haulTop = (s) => { if (!haulY) { quarryOn = false; const W = haulWay(), n = 40, at = (l) => { let i = 0; while (i + 2 < W.P.length && W.P[i + 1][2] < l) i++; const a = W.P[i], b = W.P[i + 1], t = clamp((l - a[2]) / (b[2] - a[2] || 1), 0, 1); return terrainH(mix(a[0], b[0], t), mix(a[1], b[1], t)); }, Y = Array.from({ length: n + 1 }, (_, i) => at(W.len * i / n)); Y[n] = QUARRYP.y; quarryOn = true; haulY = Y.map((y, i) => { let s = 0, w = 0; const r = min(i, n - i, 4); for (let k = -r; k <= r; k++) { s += Y[i + k] * (5 - abs(k)); w += 5 - abs(k); } return s / w; }); } const u = clamp(s / haulWay().len * 40, 0, 39.999), i = floor(u); return mix(haulY[i], haulY[i + 1], u - i); };
+const quarryLand = (x, z, h) => { if (!quarryOn || !nearQuarry(x, z)) return h; const [u, v] = quarryUV(x, z), low = LV > 1 ? 5 : 0, y = QUARRYP.y;
+  { const w = wayNear(haulWay(), x, z); if (w && w[0] < 40) { const t = haulTop(w[1]), l = wayAt(x, z); h = mix(h, t, sstep(HAUL_HW + 6 + low + max(5, 3 * abs(t - h)), HAUL_HW + 1.8 + low, w[0]) * (l ? sstep(WAY_HW + 0.4, WAY_HW + 5, l[0]) : 1)); } }
+  { const e = offRect(u, v, -2, 55, 35, 56); h = mix(y - 3.52, h, sstep(1 + low, 14 + low, e)); }
+  const f = mix(sstep(50, 27 + low, v), sstep(37, 27 + low * 0.7, v), sstep(-16, -4, u)), k = sstep(-61, -37, v) * sstep(-68 - low, -55 - low, u) * sstep(61 + low, 50 + low, u) * f; return mix(h, y - 0.02, k); };
 const inCampo = (x, z) => { if (!nearCampo(x, z)) return false; const [a, d] = campoAD(x, z); return (a > 217.6 && a < 251.7 && d < 107) || campoWays().some((W) => { const w = wayNear(W, x, z); return w && w[0] < HALLW_HW + 1.6; }); }; // (nothing planted there by the land)
 // its paved walks: from the avenue to the yard's steps and to the portal's landing; from the lane in the west past the tables to the first; through the arbour and behind the house to the well
 let HALLW = null;
@@ -595,7 +606,7 @@ const terrainH = (x, z) => {
     if (a > 0) h = mix(h, sy / sw, a);
   }
   if (eased && plotted) h = museLand(x, z, loomLand(x, z, h));
-  if (eased && plotted) h = campoLand(x, z, oasisLand(x, z, vilaLand(x, z, h)));
+  if (eased && plotted) h = quarryLand(x, z, campoLand(x, z, oasisLand(x, z, vilaLand(x, z, h))));
   // the far bank, across the Nile to the south: a low sandy shore rising into dunes
   const fb = z - FAR_BANK(x);
   if (fb > -120) h = max(h, mix(-9, 3 + 0.004 * max(fb, 0), sstep(-120, 140, fb)) + dunes(x + 517, z - 233) * sstep(160, 700, fb));
