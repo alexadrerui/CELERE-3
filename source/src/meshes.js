@@ -2739,4 +2739,14 @@ let orcChipList = () => {
 function orcChips(mb, T, lod) { orcChipList().forEach(([x, z, s], i) => { if (lod && s < (lod > 1 ? 0.3 : 0.17)) return; orcLump(mb, T, x, z, s, i, 0.6); }); }
 function meshOracle(lod) { const mb = new MB(1 << 17), T = orcTools(mb, lod); orcRig(mb, T, lod); orcTower(mb, T, lod); orcWing(mb, T, lod); orcAwnings(mb, T, lod); orcShelter(mb, T, lod); orcPillars(mb, T, lod); orcFallen(mb, T, lod); orcFences(mb, T, lod); mb.ea = mb.eb = mb.ec = 0; return mb.build(); }
 // its yard but for the tree, in the house's own frame: small things, let go of sooner
+// the boards before the door carried on to the quay's walk, over the sand, each lying as the ground does (g: its height at x, z, all from the house's middle) and, nearer the walk, turned to its kerb
+function meshOracleBoards(lod, g) {
+  const mb = new MB(1 << 13), T = orcTools(mb, lod);
+  [31.55, 32.4, 34.1, 35.25, 36.5, 38.25, 39.1, 40.2, 41.95, 42.8, 44.45, 45.6, 46.7, 48.3, 49.15, 50.35, 51.45].forEach((v, i) => {
+    const x0 = 3.7 + 1.3 * h2(i, 41), x1 = x0 + 7.25 + 0.25 * h2(i, 42), k = 0.33 * sstep(36, 50, v) + 0.12 * (h2(i, 43) - 0.5) * sstep(51, 45, v), z0 = -v - k, z1 = -v + k, xm = (x0 + x1) / 2;
+    let y0 = max(g(x0, z0 - 0.24), g(x0, z0 + 0.24)), y1 = max(g(x1, z1 - 0.24), g(x1, z1 + 0.24)); const up = max(0, max(g(xm, -v - 0.24), g(xm, -v + 0.24)) - (y0 + y1) / 2); y0 += up; y1 += up;
+    const w = 0.24, q = (y) => [[x0, y0 + y, z0 - w], [x1, y1 + y, z1 - w], [x1, y1 + y, z1 + w], [x0, y0 + y, z0 + w]], h = 0.09 + 0.02 * h2(i, 44); T.wood(120 + 70 * h2(i, 45)); T.solid(q(-0.15), q(h), [0]);
+  });
+  mb.ea = mb.eb = mb.ec = 0; return mb.build();
+}
 function meshOracleYard(lod) { const mb = new MB(1 << 17), T = orcTools(mb, lod); orcRig(mb, T, lod); const F = orcWares(mb, T, lod); orcSlab(mb, T, lod); orcRocks(mb, T, lod); orcChips(mb, T, lod); orcRites(mb, T, F, lod); orcGoods(mb, T, F, lod); mb.ea = mb.eb = mb.ec = 0; return mb.build(); }

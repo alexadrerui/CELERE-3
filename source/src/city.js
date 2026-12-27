@@ -735,7 +735,7 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
     }
   }
   // the oracle's house behind the west quay, and its yard; solid (the yard's pebbles and chips are not)
-  { const { x, y, z } = ORACLE, L = low ? [1, 2] : [0, 1, 2], c = [meshOracle(1), meshOracleYard(2)]; putAny(type(L.map((l) => meshOracle(l)), K.SOLID, 260, 700, 1e9), x, y, z); putAny(type(L.map((l) => meshOracleYard(l)), K.SOLID, 110, 320, 1400), x, y, z); hard.banks.push([c[0], x, y, z, 0], [c[1], x, y, z, 0]);
+  { const { x, y, z } = ORACLE, L = low ? [1, 2] : [0, 1, 2], c = [meshOracle(1), meshOracleYard(2)]; putAny(type(L.map((l) => meshOracle(l)), K.SOLID, 260, 700, 1e9), x, y, z); putAny(type(L.map((l) => meshOracleYard(l)), K.SOLID, 110, 320, 1400), x, y, z); putAny(type([meshOracleBoards(0, (a, b) => gD(x + a, z + b) - y)], K.SOLID, 1e9, 1e9, 700), x, y, z); hard.banks.push([c[0], x, y, z, 0], [c[1], x, y, z, 0]);
     // its dead tree and what hangs there move in the wind (by their tints' alphas: sh_scene.js)
     const W = [0, 1, 2].map((l) => meshOracleTree(l)), X = x + ORC_TREE[0], Z = z + ORC_TREE[1]; putAny(type(L.map((l) => W[l].mesh), K.SOLID, 130, 340, 1400), X, y, Z, 1, Q0, 0xfcffffff); hard.banks.push([W[2].mesh, X, y, Z, 0]);
     W[low ? 1 : 0].hung.forEach((h, i) => { const [a, b, c] = h.at; putAny(type(low ? [h.mesh] : [h.mesh, W[1].hung[i].mesh], K.SOLID, low ? 1e9 : 130, 1e9, 340), X + a, y + b, Z + c, 1, Q0, 0xfbffffff); });

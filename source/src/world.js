@@ -143,5 +143,15 @@ function buildWorld() {
     const o = (j * 2048 + i) * 4, k = sstep(1, 4, hypot(max(0, abs(i - 1023.5 - ORACLE.x) - 45), max(0, abs(j - 1023.5 - ORACLE.z) - 36)) + 3 * (fbm(i / 6, j / 6, 2) - 0.5)); if (k >= 1 || !FARM[j * 2048 + i]) continue;
     LANDMAP[o + 3] = max(LANDMAP[o + 3], 215 * (1 - k)); MAP[o + 3] *= k; if (MAP[o] !== MAP[o + 2]) { MAP[o] *= k; MAP[o + 2] *= k; }
   }
+  // and a way of sand up to its door, from the quay's walk to the steps between the bowls, fading into the grass on either side
+  for (let j = 1176; j < 1220; j++) for (let i = 218; i < 266; i++) {
+    const o = (j * 2048 + i) * 4 + 3, z = j - 1023.5, d = abs(i - 1023.5 - ORACLE.x - 8.43 - 1.6 * (fbm(z / 11 + 3, 5, 2) - 0.5)), w = 2 + 2.5 * sstep(167, 157, z), k = d + 5 * (fbm(i / 4, j / 4, 2) - 0.5) - w; /* (the grass shows from .35 of full to .65: some 6 m of it) */
+    LANDMAP[o] = mix(min(LANDMAP[o], clamp(80 + 14 * k, 40, 255)), LANDMAP[o], sstep(193, 197, z));
+  }
+  // its ritual circle lies in sand too, fading out past the four lamps
+  for (let j = 1188; j < 1231; j++) for (let i = 245; i < 288; i++) {
+    const o = (j * 2048 + i) * 4 + 3, k = hypot(i - 1023.5 - ORACLE.x - 32.58, j - 1023.5 - ORACLE.z + 24.26) + 5 * (fbm(i / 4, j / 4, 2) - 0.5) - 7.6;
+    LANDMAP[o] = min(LANDMAP[o], clamp(80 + 14 * k, 40, 255));
+  }
   return { meshes, types, inst: IB.slice(0, nI * 48), nI, MAP, LANDMAP, ground: land.drawnAt, hard };
 }
