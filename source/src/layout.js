@@ -70,6 +70,12 @@ const FARPYR = (() => {
 })();
 // terrain beyond the outer canal
 // coast about 900 m out, with capes and coves; the harbour is a bay cut into the south side
+const ORACLE = { x: -790, y: 14, z: 210, hx: 45, hz: 36 }; // the oracle's house, behind the west quay: its middle, its floor, half its level plot; its front looks north, to the quay's way
+const ORC_TREE = [-32.6, -4]; // the foot of its dead tree, from the house's middle
+const offOracle = (x, z) => hypot(max(0, abs(x - ORACLE.x) - ORACLE.hx), max(0, abs(z - ORACLE.z) - ORACLE.hz)); // metres out from that plot
+let plotted = true; // (false: the land before it)
+// (whether something planted would stand in its yard, the bastion's own garden and the way's border apart)
+const inOracle = (x, z) => z > 151 && (x - WQ[0]) ** 2 + (z - WQ[1]) ** 2 > 900 && ((abs(x - ORACLE.x) < 45 && abs(z - ORACLE.z + 7.25) < 44.25 /* (and the strip before it, the way's palms there too) */) || hypot(x + 814, z - 174) < 14);
 const HARB_R = 452, WQ = [-852, 146]; // land's end at the harbour; centre of the west quay's bastion
 const coastR = (t) => {
   const c = 900 + 90 * sin(3 * t + 1.9) + 60 * sin(5 * t + 0.4) + 40 * sin(9 * t + 2.2) + 22 * sin(17 * t + 5.1);
@@ -459,6 +465,8 @@ const terrainH = (x, z) => {
   if (d > 0) h += dunes(x, z) * sstep(150, 480, d) * sstep(90, 260, rd) * sstep(40, 200, r - ro) * (1 - north * sstep(1300, 1900, r));
   // the headland's shoulder carried out under the villa behind the west quay, then down to the plain in a long slope
   if (eased && h < 14) { const u = x - WQ[0] - 38, v = z - WQ[1] - 28, q = hypot(u * (u > 0 ? 0.85 : 1), v * (v > 0 ? 1.3 : 1)); if (q < 46) h = mix(14, h, sstep(10.5, 46, q)); }
+  // and the level plot of the oracle's house on it, eased into the land round it
+  { const e = offOracle(x, z); if (eased && plotted && e < 22) h = mix(ORACLE.y, h, sstep(1, 22, e)); }
   if (eased) h = easeLand(x, z, h);
   // the eastern ways: the ground along them, evened out, with banks as wide as they are high; where ways meet, their
   // heights are weighed by nearness; they fade out only where they end on an avenue. (not in the river's valley: a bridge crosses it)
@@ -506,6 +514,7 @@ const terrainH = (x, z) => {
   return h;
 };
 // the same without the eastern ways after the first
+const landUnplotted = (x, z) => { plotted = false; const h = terrainH(x, z); plotted = true; return h; };
 const landWas = (x, z) => { const g = grading, e = eased; grading = 1; eased = false; const h = terrainH(x, z); grading = g; eased = e; return h; };
 // and before the stream's gorge
 const landUncut = (x, z) => { gorgeOn = false; const h = terrainH(x, z); gorgeOn = true; return h; };

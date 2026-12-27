@@ -78,6 +78,13 @@ fn seaWave(p: vec2f, fade: vec4f) -> vec3f {
   for (var k = 0; k < 4; k++) { let w = SEAW[k]; let ph = dot(w.xy, p) - w.w * t; let a = w.z * fade[k] * calm; o += vec3f(a * sin(ph), w.xy * (a * cos(ph))); }
   return o;
 }
+// the oracle's dead tree: its boughs give in the wind, the more the farther out; l: from its trunk's foot
+const DEADTREE = vec3f(${(ORACLE.x + ORC_TREE[0]).toFixed(2)}, ${ORACLE.y.toFixed(2)}, ${(ORACLE.z + ORC_TREE[1]).toFixed(2)});
+fn gust() -> f32 { let t = view.cam.w; return .65 + .25 * sin(t * .23) + .1 * sin(t * .61 + 2.); }
+fn deadSway(l: vec3f) -> vec3f {
+  let t = view.cam.w; let w = ss(1.6, 5., l.y) * sq(min(length(l - vec3f(0., 2., 0.)) / 11., 1.2)); let g = t * .95 - dot(l.xz, vec2f(.09, .04)); let b = gust() * (.1 + .24 * sin(g) + .06 * sin(g * 2.3 + 1.7));
+  return (vec3f(b * .94, -.12 * b, b * .34) + .05 * vec3f(sin(t * 2.1 + l.y * .6 + l.z * .5), sin(t * 1.7 + l.x * .55), sin(t * 1.9 + l.x * .5 - l.y * .4))) * w * view.misc.w;
+}
 // the bell over the far pyramid hangs by its ring and swings a little (still while baking shadows); the ring gives with it
 fn bellShift() -> vec3f { let t = view.cam.w; return vec3f(.15 * sin(t * .43 + 1.), .1 * sin(t * 1.02), .45 * sin(t * .51 - .5)) * view.misc.w; }
 // the words circling the bell (meshSigils): each on a ring of its own, tipped a little, its letters strung along the curve,
@@ -118,7 +125,15 @@ fn transform(v: VI) -> VO {
   }
   if (it.tint == 0xfdffffffu) { let t = view.cam.w; let ph = org.x + org.z; q = qmul(normalize(vec4f(.011 * sin(t * .8 + ph) * view.misc.w, 0., .005 * sin(t * .55 + ph * 1.7) * view.misc.w, 1.)), q); org.y += .06 * sin(t * .9 + ph) * view.misc.w;
     if (org.y < 1.) { let sw = seaWave(org.xz, vec4f(1., 1., .5, 0.)) * view.misc.w; org.y += sw.x; q = qmul(normalize(vec4f(-.4 * sw.z, 0., .4 * sw.y, 1.)), q); } } // (a boat, rocking; on the sea it rides the swell, or its low deck would be awash)
-  var wp = org + qrot(q, lp);
+  if (it.tint == 0xfbffffffu) { // a charm in that tree: its knot goes with the bough, it swings from there as slowly as its cord is long
+    let t = view.cam.w; let ph = org.x * 1.7 + org.z * 2.3; let k = sqrt(9.8 / max(it.rad, .6)); let a = gust() * vec2f(.05 * sin(t * k * .97 + ph * 1.3), .02 + .1 * sin(t * k + ph)); org += deadSway(org - DEADTREE);
+    q = normalize(vec4f(vec3f(a.x, .5 * sin(t * .43 + ph) + .2 * sin(t * 1.1 + ph * 2.), a.y) * .5 * view.misc.w, 1.));
+  }
+  if ((it.tint >> 24u) == 250u) { // the strings under its shelter swing from their hooks; the cord slung between the two only to and fro about them
+    let t = view.cam.w; let ph = org.x * 2.1 + it.rad * 3.; let k = sqrt(9.8 / max(it.rad, .6)); let a = gust() * (vec2f(.11, .08) * vec2f(sin(t * k * .96 + ph), sin(t * k + ph * 1.7)) + vec2f(.04, .03) * sin(t * .5 + ph));
+    q = normalize(vec4f(select(vec3f(a.x * 1.3, 0., 0.), vec3f(a.x, .35 * sin(t * .47 + ph) + .15 * sin(t * 1.2 + ph * 2.), a.y), (it.tint & 1u) == 1u) * .5 * view.misc.w, 1.));
+  }
+  var wp = org + qrot(q, lp); if (it.tint == 0xfcffffffu) { wp += deadSway(lp); }
   if (mat == 17u) {
     // the sea's rings follow the camera; each train fades where the rings get too coarse
     wp = vec3f(lp.x + view.lodc.x, 0., lp.z + view.lodc.z);
@@ -386,7 +401,7 @@ fn terrain(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f, tv: vec3f) -> Mt {
 const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(.42, .3, .66), vec3f(.26, .32, .66), vec3f(.7, .68, .62), vec3f(.6, .12, .34), vec3f(.52, .4, .72), vec3f(.84, .5, .58));
 @fragment fn fs(i: VO) -> GO {
   // all derivatives first, while control flow is uniform
-  let p = i.wp; let dx = dpdx(p); let dy = dpdy(p); let fw = max(length(dx), length(dy));
+  var p = i.wp; if (i.tint.a > .982 && i.tint.a < .99 && all(i.tint.rgb > vec3f(.999))) { p = i.lp + DEADTREE; } /* (the oracle's tree: its grain goes with it) */ let dx = dpdx(p); let dy = dpdy(p); let fw = max(length(dx), length(dy));
   var N = normalize(i.n); let mat = i.mi.x; let w = triW(N);
   let dnx = dpdx(N); let dny = dpdy(N);
   let tile = max(mat, 32u) - 32u; let luv = atlasUV(tile, i.uv.xy);
@@ -520,14 +535,28 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     // painted stone (eb = PAINT): a pigment picked by ea (red ochre, Egyptian blue, yellow ochre, white, black, green),
     // sun-faded and flaking where the noise wears through to the stone
     // the great sphinx (eb = SPHINX_STONE): grey stone; its dark polished gems (ea 255)
-    if (i.uv.y > .93) { o.alb = select(vec3f(.525, .49, .45) * (.8 + .4 * A.r) * (.9 + .2 * B.a), vec3f(.05, .055, .08), i.uv.x > .5); o.rough = select(.8, .15, i.uv.x > .5); }
+    if (i.uv.y > .93) { o.alb = select(vec3f(.525, .49, .45) * (.8 + .4 * A.r) * (.9 + .2 * B.a), select(vec3f(.036, .03, .027), vec3f(.05, .055, .08), i.uv.x > .7), i.uv.x > .5); o.rough = select(.8, .15, i.uv.x > .7); } // (ea 140: the dark within an opening)
     if (i.uv.y > .93 && i.uv.x > .1 && i.uv.x < .3) {
       // bare timber bleached by the sun (ea = WOOD), each piece its own tone (ec)
       o.alb = vec3f(.235, .172, .118) * (.45 + 1.1 * i.uv.z) * (.88 + .24 * A.r) * (.82 + .36 * B.a); o.rough = .85; o.nb = triN(p, dx, dy, w, 3.3, false) * .3;
       if (i.uv.x > .22) { o.alb = vec3f(.6, .43, .285) * (.55 + .6 * i.uv.z) * (.9 + .2 * A.r) * (.88 + .24 * B.a); } // (ea = MUD: sun-dried mud and clay)
-      if (i.uv.x < .17) { o.alb = select(vec3f(.43, .085, .05), vec3f(.6, .5, .35), i.uv.z > .5) * (.86 + .2 * A.r) * (.9 + .2 * B.a); o.rough = .92; o.nb *= .4; } // (ea = CLOTH: woven, sun-faded)
+      if (i.uv.x < .17) { var dye = select(vec3f(.43, .085, .05), vec3f(.6, .5, .35), i.uv.z > .5); if (i.uv.z > .3 && i.uv.z < .7) { dye = select(select(vec3f(.09, .235, .21), vec3f(.12, .085, .06), i.uv.z > .41), select(vec3f(.52, .19, .085), vec3f(.05, .135, .2), i.uv.z > .62), i.uv.z > .5); } o.alb = dye * (.86 + .2 * A.r) * (.9 + .2 * B.a); o.rough = .92; o.nb *= .4; } // (ea = CLOTH: woven, sun-faded; ec 60 red, 90 teal, 118 brown, 146 rust, 168 blue, from 190 undyed)
     }
-    if (i.uv.y > .93 && i.uv.x > .3 && i.uv.x < .5) {
+    if (i.uv.y > .93 && i.uv.x > .6 && i.uv.x < .7) {
+      // old limewash (ea = LIME): cloudy, streaked by the rain, worn through to the mud plaster here and there
+      let L1 = tri(tNoiseA, p, dx, dy, w, .07); let sq = vec3f(1., .09, 1.); let st = tri(tNoiseA, p * sq, dx * sq, dy * sq, w, .3); let wl = 1. - abs(N.y);
+      let cl = (L1.r - .5) * .7 + (A.a - .5) * .5; var c = vec3f(.74, .69, .6) * (.93 + .3 * cl) * (.94 + .12 * B.a);
+      c *= 1. - .2 * ss(.56, .82, st.r + (st.a - .5) * .3) * wl;
+      let wn = ss(.66, .74, L1.a * .55 + A.r * .35 + B.r * .16); o.alb = mix(c, vec3f(.55, .4, .27) * (.85 + .3 * B.a), wn * .6); o.rough = .92; o.nb = triN(p, dx, dy, w, 3.3, false) * .22 + triN(p, dx, dy, w, .5, false) * .1;
+    }
+    if (i.uv.y > .93 && i.uv.x > .44 && i.uv.x < .5) {
+      // carved granite (ea = GRANITE): ec its tone, from black to grey; grained, stained, flaked and cracked with age
+      let G = tri(tNoiseA, p, dx, dy, w, 3.1); let G2 = tri(tNoiseA, p, dx, dy, w, .8); let k = i.uv.z; let near = sat(1. - fw / .03);
+      var c = mix(vec3f(.008, .0085, .011), vec3f(.25, .26, .285), k * k * .9 + k * .1) * (.62 + .5 * G2.r + .34 * (G2.a - .5)) * (1. + (G.r - .5) * .9 * near);
+      let ck = 1. - ss(.0, .035, abs(G2.a - .52 + (G.a - .5) * .12)); c *= 1. - .55 * ck * k * near; c = mix(c, vec3f(.5, .48, .44), ss(.66, .8, G2.r + (G.a - .5) * .35) * .4 * k);
+      o.alb = c; o.rough = .62 + .2 * k; o.nb = triN(p, dx, dy, w, 3.3, false) * .22 * k + triN(p, dx, dy, w, .9, false) * .1;
+    }
+    if (i.uv.y > .93 && i.uv.x > .3 && i.uv.x < .44) {
       // its slab (ea 100): black granite as on the far pyramid, in blocks 5 x 4.8 m laid in running bond along the sphinx
       let ax = vec2f(${(-SPHINX[0] / hypot(SPHINX[0], SPHINX[1])).toFixed(5)}, ${(-SPHINX[1] / hypot(SPHINX[0], SPHINX[1])).toFixed(5)}); let e = p.xz - vec2f(${SPHINX[0]}., ${SPHINX[1]}.); let az = vec2f(-ax.y, ax.x);
       let v = dot(e, az) / 4.8 + .001; let u = dot(e, ax) / 5. + .5 * fract(floor(v) * .5) * 2. + .001; let bl = h21(vec2f(floor(u), floor(v)) + 3.);
@@ -650,7 +679,7 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     let bank = ss(1.4 + .8 * S.g, 0., p.y - gy + (S2.r - .5) * .6) * ss(gy - .4, gy - .1, p.y) * (1. - ss(.6, .9, N.y));
     // (the polished granite of the far pyramid sheds the sand: its own dust is laid at its foot, above)
     let polished = mat == 0u && i.uv.y > .3 && i.uv.y < .5 && i.uv.x > .5;
-    let dr = select(1., 0., mat == 2u && i.uv.y > .93 && i.uv.x > .5) * sat(max(lie * select(select(1., .05, polished), .14, mat == 2u && i.uv.y > .93 && i.uv.x > .1), bank * ss(.3, .55, S.r + .15))) * (1. - o.inlay); // the swept inlay stays clear
+    let dr = select(1., 0., mat == 2u && i.uv.y > .93 && i.uv.x > .44) * sat(max(lie * select(select(1., .05, polished), .14, mat == 2u && i.uv.y > .93 && i.uv.x > .1), bank * ss(.3, .55, S.r + .15))) * (1. - o.inlay); // the swept inlay stays clear
     o.alb = mix(o.alb, mix(vec3f(.67, .52, .35), vec3f(.74, .6, .42), S2.r) * (.9 + .2 * S2.a), dr);
     o.rough = mix(o.rough, .93, dr); o.inlay *= 1. - dr; o.metal *= 1. - dr; o.nb = mix(o.nb, o.nb * .2, dr);
   }

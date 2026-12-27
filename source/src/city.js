@@ -2,7 +2,7 @@
 // gH: land mesh height. hard (for collide.js): domes [x, z, R], halls [radius, mid angle, half angle, depth],
 // villas [x, y, z, cos, sin, scale, variant], and each variant's shape
 function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balRun, gH: gH0, gD, look, hard }) {
-  const gH = (x, z, nat) => gH0(x, z, nat || (inGorge(x, z, -1) ? 2 : false)); // (about the stream's gorge the land is the gorge's own rim)
+  const gH = (x, z, nat) => gH0(x, z, nat || (inGorge(x, z, -1) ? 2 : offOracle(x, z) < 40 ? 3 : false)); // (about the stream's gorge the land is the gorge's own rim)
   // farmland and wild land draw from their own stream, so changes there move nothing in the city
   const rngA = RNG(20261), rngB = RNG(90210); let rng = rngA; const rr = (a, b) => a + (b - a) * rng();
   // what decides whether something is placed at all looks at the land as it was before the way to the north avenue: a
@@ -14,7 +14,7 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
   let mute = false; // nothing is planted while set
   let onMoved = () => false;
   const leafy = new Set(), type = (lods, kind, ...a) => { const t = typeAny(lods, kind, ...a); if (kind === K.LEAF) leafy.add(t); return t; };
-  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute || (leafy.has(ty) && inStorm(x, z, 10))) return; if (loose.has(ty) && (onPyrWay(x, z, 0.8) || riseOut(x, z) < 2 || inGorge(x, z, 1) || inCave(riverCave(), x, z))) return; if (loose.has(ty) && inDam(x, z)) { const w = damAt(x, z); const c = damWorks().cave, s = (x - c.x) * c.tx + (z - c.z) * c.tz; if (min(w.d, w.p) < 18 || onDam(x, z) || w.f < RIV_SHELF || (s > -5 && s < 50 && abs((z - c.z) * c.tx - (x - c.x) * c.tz) < 25)) return; } if (loose.has(ty) && (y < 16 || (z < 420 && (x > -46 || z < -290) && y - gH(x, z) < 2))) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
+  const loose = new Set(), put = (ty, x, y, z, ...a) => { if (mute || (leafy.has(ty) && inStorm(x, z, 10))) return; if (offOracle(x, z) < 40) { y += gH0(x, z) - gH0(x, z, 3); if (y > 5 && inOracle(x, z)) return; } /* (planted by the land before the oracle's plot, then set on it; nothing in its yard) */ if (loose.has(ty) && (onPyrWay(x, z, 0.8) || riseOut(x, z) < 2 || inGorge(x, z, 1) || inCave(riverCave(), x, z))) return; if (loose.has(ty) && inDam(x, z)) { const w = damAt(x, z); const c = damWorks().cave, s = (x - c.x) * c.tx + (z - c.z) * c.tz; if (min(w.d, w.p) < 18 || onDam(x, z) || w.f < RIV_SHELF || (s > -5 && s < 50 && abs((z - c.z) * c.tx - (x - c.x) * c.tz) < 25)) return; } if (loose.has(ty) && (y < 16 || (z < 420 && (x > -46 || z < -290) && y - gH(x, z) < 2))) { const w = wayAt(x, z); if ((w && w[0] < 6) || onWalk(x, z, 0.7) || (y < 10.1 && onMoved(x, z))) return; } putAny(ty, x, y, z, ...a); };
   // plant types
   // leaf tints are square roots (the shader squares them); alpha seeds the flower colour
   // olive: tamarisk, plane: sycamore fig, pine: umbrella acacia, bloom: flowering acacia, cypress: date palm
@@ -554,7 +554,7 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
     for (let i = 0; i < 5; i++) { const a = a0 + 0.12 + i * 0.13, r = 20.8; planter(cx + r * cos(a), top, cz + r * sin(a), -a + PI / 2); }
     treeB('cypress', 17, a0 + 0.3, 1.1); treeB('bloom', 15, a0 + 0.75);
     for (let i = 0; i < 40; i++) { const a = a1 + 0.3 + rng() * 2.2, r = rr(13, 19.5); const f = shrubAt((rng() * 5) | 0, cx + r * cos(a), top, cz + r * sin(a)); if (!nearBed(f[1], f[3], 2.1) && !(abs((f[3] - cz) * cos(WGATE) - (f[1] - cx) * sin(WGATE)) < 6.6 && f[1] > cx)) put(...f); }
-    treeB('olive', 15, atan2(-12, 9)); treeB('pine', hypot(15, 3), atan2(3, 15)); villa(cx + 38, gH(cx + 38, cz + 28) - 0.2, cz + 28, 2.9); // (clear of the way)
+    treeB('olive', 15, atan2(-12, 9)); treeB('pine', hypot(15, 3), atan2(3, 15)); villa(cx + 38, gH(cx + 38, cz + 28) - 0.2, cz + 28, 2.9); hard.villas.length -= 7; // (that villa and its garden gave way to the oracle's house, inOracle; its random numbers are still drawn)
     for (let i = 0; i < 110; i++) { const a = rng() * TAU, r = rr(30, 95), x = cx + 14 + r * cos(a), z = cz + 14 + r * sin(a), h = gH(x, z); if (h < 5 && h > -3.5 && hypot(x - cx, z - cz) > re + 2) put(rocks[(rng() * 3) | 0], x, h - 0.3, z, rr(1, 4.5), qMul(qYaw(rng() * 6), qAxis(1, 0, 0.3, rr(-0.5, 0.5))), 0xffffffff, rr(0.6, 1.1)); }
   }
   // the walk at the foot of the west quay, on to the beach either side; the planted bank behind it (no random number drawn)
@@ -734,6 +734,12 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
       for (let z = F.aveA + 12; z < F.aveB; z += 11) tree('cypress', sd * rr(27, 31), F.y, z + rr(-2, 2), rr(0.95, 1.15), undefined, 0.6);
     }
   }
+  // the oracle's house behind the west quay, and its yard; solid (the yard's pebbles and chips are not)
+  { const { x, y, z } = ORACLE, L = low ? [1, 2] : [0, 1, 2], c = [meshOracle(1), meshOracleYard(2)]; putAny(type(L.map((l) => meshOracle(l)), K.SOLID, 260, 700, 1e9), x, y, z); putAny(type(L.map((l) => meshOracleYard(l)), K.SOLID, 110, 320, 1400), x, y, z); hard.banks.push([c[0], x, y, z, 0], [c[1], x, y, z, 0]);
+    // its dead tree and what hangs there move in the wind (by their tints' alphas: sh_scene.js)
+    const W = [0, 1, 2].map((l) => meshOracleTree(l)), X = x + ORC_TREE[0], Z = z + ORC_TREE[1]; putAny(type(L.map((l) => W[l].mesh), K.SOLID, 130, 340, 1400), X, y, Z, 1, Q0, 0xfcffffff); hard.banks.push([W[2].mesh, X, y, Z, 0]);
+    W[low ? 1 : 0].hung.forEach((h, i) => { const [a, b, c] = h.at; putAny(type(low ? [h.mesh] : [h.mesh, W[1].hung[i].mesh], K.SOLID, low ? 1e9 : 130, 1e9, 340), X + a, y + b, Z + c, 1, Q0, 0xfbffffff); });
+    const G = [0, 1].map((l) => meshOracleStrings(l)); G[low ? 1 : 0].forEach((h, i) => { const [a, b, c] = h.at; putAny(type(low ? [h.mesh] : [h.mesh, G[1][i].mesh], K.SOLID, low ? 1e9 : 110, 1e9, 320), x + a, y + b, z + c, 1, Q0, h.tint); }); }
   // the great sphinx: winged, 75 m long and 29 m high, lying on a granite slab on the level floor of its hollow; solid (its far mesh is close enough)
   { const [x, z] = SPHINX, y = gH(x, z), a = atan2(z, -x), L = [meshWingedSphinx(0), meshWingedSphinx(1)], S = meshSphinxSlab(); put(type(L, K.SOLID, 420, 1e9, 1e9), x, y + SLAB_H, z, 3.4, qYaw(a)); put(type([S], K.SOLID), x, y, z, 1, qYaw(a)); hard.sphinx = [[L[1], x, y + SLAB_H, z, a, 3.4], [S, x, y, z, a]]; occ.push([x, z, SPHINX[2] + 5]); }
   // fishing boats under sail on the Nile (open water, clear of the shore) and a few in the canals, all on the same tack

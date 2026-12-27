@@ -138,5 +138,10 @@ function buildWorld() {
   }
   // and at the painted map's northern end, where the plain and two fields were cut off along a ruler: worn away in lobes
   for (let j = 0; j < 90; j++) for (let i = 480; i < 2048; i++) { const o = (j * 2048 + i) * 4 + 3; /* (not the inlet's bank) */ if (!LANDMAP[o] && !MAP[o]) continue; const x = i - 1023.5, k = sstep(0, 7, j - 4 - 150 * max(0, fbm(x / 38 + 3, j / 38 + 8, 3) - 0.28)); LANDMAP[o] *= k; if (MAP[o - 3] !== MAP[o - 1] || !MAP[o - 3]) { MAP[o] *= k; MAP[o - 1] *= k; } }
+  // no crop in the oracle's yard: the field beside it stops short of its fence, the ground within is grass
+  for (let j = floor(ORACLE.z - 48 + 1024); j < ORACLE.z + 48 + 1024; j++) for (let i = floor(ORACLE.x - 56 + 1024); i < ORACLE.x + 56 + 1024; i++) {
+    const o = (j * 2048 + i) * 4, k = sstep(1, 4, hypot(max(0, abs(i - 1023.5 - ORACLE.x) - 45), max(0, abs(j - 1023.5 - ORACLE.z) - 36)) + 3 * (fbm(i / 6, j / 6, 2) - 0.5)); if (k >= 1 || !FARM[j * 2048 + i]) continue;
+    LANDMAP[o + 3] = max(LANDMAP[o + 3], 215 * (1 - k)); MAP[o + 3] *= k; if (MAP[o] !== MAP[o + 2]) { MAP[o] *= k; MAP[o + 2] *= k; }
+  }
   return { meshes, types, inst: IB.slice(0, nI * 48), nI, MAP, LANDMAP, ground: land.drawnAt, hard };
 }
