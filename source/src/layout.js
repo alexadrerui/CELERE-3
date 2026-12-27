@@ -106,6 +106,26 @@ const museLand = (x, z, h) => { if (!nearMuse(x, z)) return h;
   if (r < 21) h = mix(MUSES.y, h, max(sstep(11.5, 21, r), z < MUSES.z - 4 ? sstep(10.2, 13, r) : 0));
   if (w < 21) h = mix(MUSEW.y, h, sstep(12, 21, w));
   if (e < 1) h = mix(MUSEP.y, h, sstep(0, 1, e)); const k = abs(x - MUSES.x); if (k < 9 && z > -623.1 && z < -600) h = min(h, mix(MUSEP.y - 0.05 - (z + 623.1) * 0.602, h, sstep(4.5, 9, k)) + 9 * sstep(-616, -608, z)); if (LV > 1 && z > -616 && z < -606) h -= 2.4 * sstep(17, 11, k); return h; }; // (last: under the stairs; Low, its cells twice as long, dips under the rows)
+// the fishing village on the Nile's north bank, between the city and the pyramids: placed by s, along the shore (to the south-east), and n, inland. Its dock's yard (VDOCK: that
+// mesh's origin, turned half round), the six houses' (meshFisher; s, n of the middle, turn; the level of its yard), the round square with the well, the plots; its ways: to the city, to the pyramids' river harbour, to the dock's yard
+const VILA = { x: -895, z: -790, yaw: atan2(0.8, -0.6), well: [78, 42], R: 9.6 }, VDOCK = { x: -897, z: -788.5 }, vilaXZ = (s, n) => [VILA.x + 0.6 * s + 0.8 * n, VILA.z + 0.8 * s - 0.6 * n], vilaSN = (x, z) => [0.6 * (x - VILA.x) + 0.8 * (z - VILA.z), 0.8 * (x - VILA.x) - 0.6 * (z - VILA.z)];
+const VHOUSES = [[45, 74.5, 0.12, 4.95], [75, 75.5, -0.04, 5.55], [104, 65.5, -0.2], [107, 21.5, 0.15], [-69, 23.5, -0.1], [-93, 51.5, 0.1]], VPLOTS = [[148, 60, 6], [166, 60, 1], [-126, 60, 6], [-144, 60, 6]], VPLOT_Y = [9.2, 7.6]; // (plots: s, n, the crop)
+const nearVila = (x, z) => { if (x < -1060 || x > -650 || z < -960 || z > -590) return false; const [s, n] = vilaSN(x, z); return s > -185 && s < 215 && n > -45 && n < 128; };
+// the rising ground of the village: level by the dock, then a gentle slope
+const vilaRise = (s, n) => 3.02 + 0.075 * max(0, n - mix(22, 54, sstep(105, 35, abs(s - 8)))), vilaYard = ([s, n, , y]) => y || vilaRise(s, n), offRect = (u, v, a, b, c, d) => hypot(max(0, a - u, u - b), max(0, c - v, v - d));
+const vilaIn = ([S, N, a], s, n) => { const u = s - S, v = n - N, c = cos(a), d = sin(a); return offRect(-(u * c + v * d), v * c - u * d, -16.2, 10.8, -11, 8); }; // metres out of a house's yard
+const vilaLand = (x, z, h) => { if (!nearVila(x, z)) return h; const [s, n] = vilaSN(x, z), low = LV > 1 ? 3 : 0;
+  const B = vilaRise(s, n), e = hypot(max(0, -106 - s, s - 126) / 28, max(0, n - 86) / 34), d = abs(h - B), m = min(h, B) - max(0, 0.6 - d) ** 2 / 2.4; if (e < 1) h = mix(m, h, sstep(0, 1, e));
+  const w = sstep(18, 0, max(-32 - s, s - 44)); if (w && n < 60) h = mix(h, max(h, 3.02 - 0.5 * max(0, 0.5 - n)), w); // (the dock's yard, down to the river's edge)
+  { let a = 0, sy = 0, sw = 0; for (const H of VHOUSES) { const e = vilaIn(H, s, n), q = sstep(14, 5.5, e), g = q * q / (e * e + 0.05); if (!q) continue; a = max(a, q); sy += g * vilaYard(H); sw += g; } if (a) h = mix(h, sy / sw, a); }
+  { const e = hypot(s - VILA.well[0], n - VILA.well[1]) - VILA.R - 2; if (e < 9) h = mix(vilaYard(VILA.well), h, sstep(0, 9, e)); }
+  for (const [i, c] of [157, -135].entries()) { const e = offRect(s, n, c - 18.6, c + 18.6, 50, 71.4); if (e < 10 + low) h = mix(VPLOT_Y[i], h, sstep(low, 10 + low, e)); }
+  return h; };
+// its way's last stretch up to the end of the river harbour's quay, level with the deck
+const vilaRamp = (x, z, h) => { if (x < -1010 || x > -925 || z < -970 || z > -880) return h; const [s, n] = vilaSN(x, z), u = s + 192.6, l = abs(n - 19.2 - u * 0.1); return u < -1 ? h : mix(h, HARB.ry - 0.16, sstep(36, 6, u) * sstep(3 + max(5, 3 * abs(h - HARB.ry)), LV > 1 ? 7 : 3.4, l)); };
+const vilaWays = () => [[[87.9, 42], [106, 42], [140, 37], [180, 36], [215, 42], [250, 54], [290, 67], [330, 80], [370, 95], [413, 113]], [[70.5, 48.4], [50, 56], [14, 60], [-30, 52], [-70, 38], [-112, 27], [-150, 24], [-175, 21], [-192.6, 19.2]], [[68.1, 41.2], [56, 40.6], [46, 40.4], [36, 39.4], [26.5, 36.4]]].map((L) => wayOf(curveOf(L.map((q) => vilaXZ(...q)), 12), [0, 0], [0, 0]));
+// (nothing planted by the land among the houses, in the plots, on the quays and the ways)
+const inVila = (x, z) => { if (x > -1100 && x < -540 && z > -1010 && z < -500 && onHallWay(x, z) < HALLW_HW + 1.6) return true; if (!nearVila(x, z)) return false; const [s, n] = vilaSN(x, z); return (s > -112 && s < 130 && n > -2 && n < 86) || (s > -60 && s < 60 && n > -45 && n < 60) || offRect(s, n, 137, 177, 49, 73) < 1 || offRect(s, n, -156, -114, 49, 73) < 1; };
 // its paved walks: from the avenue to the yard's steps and to the portal's landing; from the lane in the west past the tables to the first; through the arbour and behind the house to the well
 let HALLW = null;
 const HALLW_HW = 2.3, hallWays = () => (HALLW ||= [[[461.7, 3], [461.7, 27]], [[433.65, 3], [433.65, 37]], [[HALL_LANE(), 58], [509, 58], [509, 16.5], [461.7, 16.5]], [[509, 58], [509, 74.3], [438, 75.6], [427.6, 79]],
@@ -118,7 +138,7 @@ const HALLW_HW = 2.3, hallWays = () => (HALLW ||= [[[461.7, 3], [461.7, 27]], [[
   // the textile artisan's: from the lane down past the front and the tower to the washing place; to the front door; round to the river side's door
   ...[[[-33, 1], [-25, 11], [-10, 16.5], [25, 16.5], [32, 24], [32, 60], [33, 90], [31.3, 106.2]], [[15.4, 16.5], [15.2, 24.5], [12.9, 28.5], [12.9, 33]], [[32, 60.5], [18, 60], [2.4, 57.6], [1.3, 52], [-1.2, 47.4]]].map((L) => L.map((q) => hallRP(...loomXZ(...q)))),
   // the musician's: from the avenue to the front; round the house, past the stairs, to the back doors; from the stage to the avenue and to the lane
-  ...[[[-4.5, -652], [-22, -652], [-32, -647], [-51, -647]], [[-32, -647], [-32, -634], [-37, -628], [-50, -628], [-78, -628], [-86.5, -630], [-86.5, -656.3], [-80, -656.3]], [[-86.5, -645.5], [-80, -645.5]], [[-39.8, -590.6], [-27, -592.6], [-14, -595.5], [-4.5, -595.5]], [[-53.7, -581.5], [-60, -573], [-66, -556]]].map((L) => L.map((q) => hallRP(...q)))].map((L) => { const P = [L[0]]; for (let i = 1; i + 1 < L.length; i++) { const b = L[i], t = [L[i - 1], L[i + 1]].map((q) => { const l = hypot(q[0] - b[0], q[1] - b[1]), k = min(6, l / 2.2) / l; return [mix(b[0], q[0], k), mix(b[1], q[1], k)]; }); for (let j = 0; j <= 6; j++) { const u = j / 6, v = 1 - u; P.push([0, 1].map((k) => v * v * t[0][k] + 2 * u * v * b[k] + u * u * t[1][k])); } } P.push(L[L.length - 1]); return wayOf(P.flatMap((a, i) => { const b = P[i + 1], n = b ? max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / 2)) : 1; return Array.from({ length: n }, (_, j) => (b ? hallXZ(mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)) : hallXZ(...a))); }), [0, 0], [0, 0]); }));
+  ...[[[-4.5, -652], [-22, -652], [-32, -647], [-51, -647]], [[-32, -647], [-32, -634], [-37, -628], [-50, -628], [-78, -628], [-86.5, -630], [-86.5, -656.3], [-80, -656.3]], [[-86.5, -645.5], [-80, -645.5]], [[-39.8, -590.6], [-27, -592.6], [-14, -595.5], [-4.5, -595.5]], [[-53.7, -581.5], [-60, -573], [-66, -556]]].map((L) => L.map((q) => hallRP(...q)))].map((L) => { const P = [L[0]]; for (let i = 1; i + 1 < L.length; i++) { const b = L[i], t = [L[i - 1], L[i + 1]].map((q) => { const l = hypot(q[0] - b[0], q[1] - b[1]), k = min(6, l / 2.2) / l; return [mix(b[0], q[0], k), mix(b[1], q[1], k)]; }); for (let j = 0; j <= 6; j++) { const u = j / 6, v = 1 - u; P.push([0, 1].map((k) => v * v * t[0][k] + 2 * u * v * b[k] + u * u * t[1][k])); } } P.push(L[L.length - 1]); return wayOf(P.flatMap((a, i) => { const b = P[i + 1], n = b ? max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / 2)) : 1; return Array.from({ length: n }, (_, j) => (b ? hallXZ(mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)) : hallXZ(...a))); }), [0, 0], [0, 0]); }).concat(vilaWays()));
 const HALL_LANE = (p = 58) => { let R = 540, D = 99; for (let q = 526; q < 560; q += 0.25) { const [x, z] = hallXZ(q, p), w = wayNear(eastWays()[20], x, z); if (w && w[0] < D) { D = w[0]; R = q; } } return R; }; // (where the lane's middle passes)
 const inSmith = (x, z) => { const [r, p] = hallRP(x, z); return r > 497 && r < 546 && p > 102.5 && p < 160 && ((r > 500 && r < 532.5 && p > 103.5 && p < 158) || onHallWay(x, z) < HALLW_HW + 1.4); };
 const inTool = (x, z) => { const [u, w] = toolUW(x, z); return u > -58 && u < 72 && w > -57 && w < 74 && ((u > -54 && u < 36 && w > 0 && w < 66) || onHallWay(x, z) < HALLW_HW + 1.4); };
@@ -538,6 +558,7 @@ const terrainH = (x, z) => {
     if (a > 0) h = mix(h, sy / sw, a);
   }
   if (eased && plotted) h = museLand(x, z, loomLand(x, z, h));
+  if (eased && plotted) h = vilaLand(x, z, h);
   // the far bank, across the Nile to the south: a low sandy shore rising into dunes
   const fb = z - FAR_BANK(x);
   if (fb > -120) h = max(h, mix(-9, 3 + 0.004 * max(fb, 0), sstep(-120, 140, fb)) + dunes(x + 517, z - 233) * sstep(160, 700, fb));
@@ -568,6 +589,7 @@ const terrainH = (x, z) => {
     const t = clamp((z + 951) / 85, 0, 1), t2 = t * t, t3 = t2 * t, X = (2 * t3 - 3 * t2 + 1) * -999 + (t3 - 2 * t2 + t) * 85 * 0.3 + (3 * t2 - 2 * t3) * -956 + (t3 - t2) * 85 * 0.8, d = (x - X) * 0.88;
     h = mix(h, d < 0 ? max(-6, d * 0.17) : d * 0.128, sstep(-952, -936, z) * sstep(-860, -882, z) * sstep(-40, -20, d) * sstep(38, 12, d));
   }
+  if (eased && plotted) h = vilaRamp(x, z, h);
   if (r > 4800) h = max(h, sstep(4800, 6000, r) * (1 - sstep(6300, 7100, r)) * (82 + 90 * fbm(x / 1400 + 3, z / 1400 + 6, 3) + dunes(x, z) * 0.6) - 12);
   return h;
 };

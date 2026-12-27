@@ -181,6 +181,12 @@ function buildWorld() {
   for (let j = 330; j < 472; j++) for (let i = 905; i < 1018; i++) {
     const x = i - 1023.5, z = j - 1023.5, s = min(hypot(max(0, -101 - x, x + 19), max(0, -676 - z, z + 622)), hypot(x - MUSES.x, z - MUSES.z) - 26), o = (j * 2048 + i) * 4 + 3; if (s < 12) LANDMAP[o] = min(LANDMAP[o], mix(LANDMAP[o], 36, sstep(9, 1, s + 9 * (fbm(i / 7 + 5, j / 7, 3) - 0.35))));
   }
+  // the fishing village: trodden sand among its houses, green behind them for the palms, dark wet soil in its plots
+  for (let j = 60; j < 440; j++) for (let i = 0; i < 380; i++) {
+    const x = i - 1023.5, z = j - 1023.5; if (!nearVila(x, z)) continue; const [s, n] = vilaSN(x, z), r = 9 * (fbm(i / 7 + 5, j / 7, 3) - 0.35), o = (j * 2048 + i) * 4 + 3;
+    const g = max(0, hypot(max(0, -150 - s, s - 185), max(0, 40 - n, n - (96 + 26 * (fbm(s / 40 + 3, 7, 2) - 0.5)))) + r); LANDMAP[o] = max(LANDMAP[o], 205 * sstep(12, 0, g));
+    const e = min(offRect(s, n, -100, 118, -6, n < 30 ? 30 : 50), hypot((s - 72) / 1.15, n - 52) - 36, hypot(s + 88, n - 44) - 24); if (e < 14) LANDMAP[o] = min(LANDMAP[o], mix(LANDMAP[o], 30, sstep(12, 4, e + r)));
+  }
   // the fields' crops, on the ground as it is painted by now: tiles laid along each parcel, tilted with the land; where one would
   // run over the field's edge, a farm, a way or a bend of the land, whichever of its quarters fit
   { const tCrop = {}, S = CROP_TILE, g = land.drawnAt, at = (x, z) => ((clamp(floor(z + 1024), 0, 2047) * 2048 + clamp(floor(x + 1024), 0, 2047)) * 4), onField = (x, z) => { const o = at(x, z); return MAP[o + 3] > 120 && MAP[o] < 60; }, offWays = (x, z) => { const w = wayAt(x, z); return !(w && w[0] < 5) && !onPyrWay(x, z, 2.5) && onHallWay(x, z) > HALLW_HW + 1.4 && (hypot(x, z) > 700 || spokeLat(x, z) > 9); };
