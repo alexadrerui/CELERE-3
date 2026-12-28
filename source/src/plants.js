@@ -200,6 +200,8 @@ function meshLanding(lod) {
       mb.quad(mb.v(xi, ya, za, -sd * 0.3, 1, 0.3), mb.v(xi, yb, zb, -sd * 0.3, 1, 0.3), mb.v(xo, yb, zb, sd * 0.3, 1, 0.3), mb.v(xo, ya, za, sd * 0.3, 1, 0.3));
     }
   }
+  // each begins in a like post, bonded into the quay's wall: it closes the corner between that, the coping and the stair
+  for (const sd of [-1, 1]) { const x = sd * (w + 0.2); mb.mat = M.QUAY; mb.box(x - 0.46, -7.4, -0.5, x + 0.46, 0.52, 0.46, 0.02); mb.mat = M.TRIM; mb.box(x - 0.56, 0.52, -0.6, x + 0.56, 0.74, 0.56, 0.04); if (!lod) mb.box(x - 0.52, -0.3, -0.45, x + 0.52, -0.12, 0.52, 0.03); }
   // each wall ends in a square post standing in the water, a flat stone on it
   for (const sd of [-1, 1]) { const x = sd * (w + 0.2), z = ze - 0.75; mb.mat = M.QUAY; mb.box(x - 0.46, -7.4, z - 0.46, x + 0.46, -2.42, z + 0.46, 0.02); mb.mat = M.TRIM; mb.box(x - 0.56, -2.42, z - 0.56, x + 0.56, -2.2, z + 0.56, 0.04); if (!lod) mb.box(x - 0.52, -3.2, z - 0.52, x + 0.52, -3.02, z + 0.52, 0.03); }
   return mb.build();
