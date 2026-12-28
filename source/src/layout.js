@@ -142,6 +142,8 @@ let oasisFine = false; const oasisLand = (x, z, h) => { if (!nearOasis(x, z)) re
   // (the pond's own fine bank, meshOasisBank, lies over the land's coarse squares: these only drop to the bed)
   if (d < 6) { const y = OASIS.y; h = oasisFine ? (d > 0 ? mix(y, h, sstep(0, 1, d / 4.2)) : y - 0.16 * min(-d, 3) - 1.5 * sstep(1.5, 9, -d)) : d < 1.4 ? y - 3.6 : mix(y - 0.1, h, sstep(0, 1, d / 4.2)); }
   return h; };
+// the pond's fish, in sevens: how big (0 the biggest), where from its middle, how far they swim each way, how deep, their turn
+const OASIS_FISH = [[0, -6, -1, 8, 5, 0.9, 0], [0, 9, 1, 8, 5, 1.2, PI], [1, 2, 3.6, 7, 4.5, 0.5, 0], [1, -14, 1, 6, 6, 0.45, PI], [1, 15.5, -1, 5.5, 5, 0.42, 0], [1, 0, -4.4, 7, 4, 0.6, PI], [2, 5, 8.6, 5, 1.8, 0.24, 0], [2, -9, 8, 5, 1.8, 0.24, PI], [2, -18.5, -1, 3, 4, 0.26, 0]];
 const oasisY = (x, z) => { oasisFine = true; const h = terrainH(x, z); oasisFine = false; return h; };
 const oasisWays = () => [[[-318, -692.6], [-318, -696], [-318, -700.4]], [[-326.8, -709.2], [-338, -709.6], [-351, -712], [-363, -715.6]], [[-309.6, -711], [-301, -714], [-293, -722.5], [-287.5, -733], [-281, -738]], [[-380.6, -704], [-381.4, -694], [-383.2, -676.4]]].map((L) => wayOf(curveOf(L, 10), [0, 0], [0, 0]));
 // (nothing planted by the land in the pond, the plots, the houses' and the tents' yards, on its ways)
