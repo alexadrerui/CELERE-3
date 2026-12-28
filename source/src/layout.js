@@ -189,6 +189,23 @@ const caisLand = (x, z, h) => { if (!nearCais(x, z)) return h; const [u, v] = ca
 // (nothing planted there by the land; in the ditch's part of the field, its wheat only)
 const inCaisField = (u, v) => offRect(u, v, 7, 53, -65, -42) <= 0;
 const inCais = (x, z) => { if (!nearCais(x, z)) return false; const [u, v] = caisUV(x, z), C = CAISP; return offRect(u, v, -34, 50, -26.5, 6) <= 0 || offRect(u, v, -47, -30, -18, 0) <= 0 || offRect(u, v, -14, 47, 0, 50) <= 0 || offRect(u, v, C.house[0] - 11.8, C.house[0] + 11.8, C.house[1] - 8, C.house[1] + 11.8) <= 0 || offRect(u, v, 49.6, 60.4, -49, 16) <= 0 || inCaisField(u, v) || offRect(u, v, -32, -6, -36, -26) <= 0 || caisWays().some((W) => { const w = wayNear(W, x, z); return w && w[0] < HALLW_HW + 1.4; }); };
+// the House of the Bee by the north-west avenue: its frame (u out along the avenue, v away from it; the meshes' x and z), the levels of its garden, of the walk through its gate and of the work yard, where its ditch goes out under the quay (its angle)
+const BEESP = { x: -428.682, z: -247.5, yaw: 150 * DEG, g: 10.14, m: 10.52, y: 11.45, out: 212.955 }, BCOS = cos(BEESP.yaw), BSIN = sin(BEESP.yaw), beesUV = (x, z) => { const a = x - BEESP.x, b = z - BEESP.z; return [a * BCOS - b * BSIN, a * BSIN + b * BCOS]; }, beesXZ = (u, v) => [BEESP.x + u * BCOS + v * BSIN, BEESP.z - u * BSIN + v * BCOS];
+const beesBox = (x, z) => x > -490 && x < -350 && z > -345 && z < -212, nearBees = (x, z) => { if (!beesBox(x, z)) return false; const [u, v] = beesUV(x, z); return u > -53 && u < 35 && v > 4 && v < 67; };
+// (metres off its ground, whose land is cut finer)
+const offBees = (x, z) => { if (!beesBox(x, z)) return 99; const [u, v] = beesUV(x, z); return offRect(u, v, -47, 27, 13, 60); };
+// its walks: from the avenue through the gate to the chapel's step; west past the flowers and the hives to the quay; east up to the work yard
+let BWAYS = null; const beesWays = () => (BWAYS ||= [[[-10, 5.1], [-10, 34.85]], [[-10, 31.6], [-17.4, 31.6], [-17.4, 42.6], [-50.5, 42.6]], [[-10, 31.6], [-0.6, 31.6], [-0.6, 42.6], [22, 42.6]]].map((L) => { const P = [L[0]]; for (let i = 1; i + 1 < L.length; i++) { const b = L[i], t = [L[i - 1], L[i + 1]].map((q) => { const l = hypot(q[0] - b[0], q[1] - b[1]), k = min(5, l / 2.2) / l; return [mix(b[0], q[0], k), mix(b[1], q[1], k)]; }); for (let j = 0; j <= 6; j++) { const s = j / 6, r = 1 - s; P.push([0, 1].map((k) => r * r * t[0][k] + 2 * s * r * b[k] + s * s * t[1][k])); } } P.push(L[L.length - 1]); return wayOf(P.flatMap((a, i) => { const b = P[i + 1], n = b ? max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / 2)) : 1; return Array.from({ length: n }, (_, j) => (b ? beesXZ(mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)) : beesXZ(...a))); }), [0, 0], [0, 0]); }));
+const beesLand = (x, z, h) => { if (!nearBees(x, z)) return h; const [u, v] = beesUV(x, z), low = LV > 1 ? 1 : 0, { g, m, y } = BEESP, k = max((u - 26.4) / 7, (14.2 - v) / 5.6, (v - 60.6) / 4, (-46.8 - u) / 2.2);
+  // the garden, the strip of the walk and the chapel, the yard; the pool's bed
+  if (k < 1) { let t = mix(mix(g, m, sstep(-20.2, -14.6, u)), y, v < 30 ? sstep(-5.7, -4.1, u) : sstep(mix(-6.3, -11, sstep(44, 48, v)), -3.4, u)); const e = hypot((u + 31) / 4.2, (v - 27.5) / 1.8); if (e < 1.15) t -= 0.42 * sstep(1.1, 0.8, e); h = mix(h, t, 1 - sstep(0, 1, k)); }
+  const [A, B, C] = beesWays(), a = wayNear(A, x, z), b = wayNear(B, x, z), c = wayNear(C, x, z), w = (q, e) => sstep(HALLW_HW + 2.1 + low, HALLW_HW + 0.55 + low * 0.5, q[0]) * e;
+  if (c && c[0] < 6) h = mix(h, mix(m, y, clamp((c[1] - 2.9) / 6.9, 0, 1)), w(c, 1));
+  if (b && b[0] < 6) h = mix(h, mix(m, g, clamp((b[1] - 5) / 19, 0, 1)), w(b, sstep(-49.6, -46.5, u)));
+  if (a && a[0] < 6) h = mix(h, m, w(a, sstep(5.2, 9, v)));
+  return h; };
+// (nothing planted there by the land)
+const inBees = (x, z) => { if (!nearBees(x, z)) return false; const [u, v] = beesUV(x, z); return offRect(u, v, -47.5, 27.6, 13, 61.5) <= 0 || offRect(u, v, -46, -35, 60, 65.6) <= 0 || beesWays().some((W) => { const w = wayNear(W, x, z); return w && w[0] < HALLW_HW + 1.4; }); };
 const inCampo = (x, z) => { if (!nearCampo(x, z)) return false; const [a, d] = campoAD(x, z); return (a > 217.6 && a < 251.7 && d < 107) || campoWays().some((W) => { const w = wayNear(W, x, z); return w && w[0] < HALLW_HW + 1.6; }); }; // (nothing planted there by the land)
 // its paved walks: from the avenue to the yard's steps and to the portal's landing; from the lane in the west past the tables to the first; through the arbour and behind the house to the well
 let HALLW = null;
@@ -202,7 +219,7 @@ const HALLW_HW = 2.3, hallWays = () => (HALLW ||= [[[461.7, 3], [461.7, 27]], [[
   // the textile artisan's: from the lane down past the front and the tower to the washing place; to the front door; round to the river side's door
   ...[[[-33, 1], [-25, 11], [-10, 16.5], [25, 16.5], [32, 24], [32, 60], [33, 90], [31.3, 106.2]], [[15.4, 16.5], [15.2, 24.5], [12.9, 28.5], [12.9, 33]], [[32, 60.5], [18, 60], [2.4, 57.6], [1.3, 52], [-1.2, 47.4]]].map((L) => L.map((q) => hallRP(...loomXZ(...q)))),
   // the musician's: from the avenue to the front; round the house, past the stairs, to the back doors; from the stage to the avenue and to the lane
-  ...[[[-4.5, -652], [-22, -652], [-32, -647], [-51, -647]], [[-32, -647], [-32, -634], [-37, -628], [-50, -628], [-78, -628], [-86.5, -630], [-86.5, -656.3], [-80, -656.3]], [[-86.5, -645.5], [-80, -645.5]], [[-39.8, -590.6], [-27, -592.6], [-14, -595.5], [-4.5, -595.5]], [[-53.7, -581.5], [-60, -573], [-66, -556]]].map((L) => L.map((q) => hallRP(...q)))].map((L) => { const P = [L[0]]; for (let i = 1; i + 1 < L.length; i++) { const b = L[i], t = [L[i - 1], L[i + 1]].map((q) => { const l = hypot(q[0] - b[0], q[1] - b[1]), k = min(6, l / 2.2) / l; return [mix(b[0], q[0], k), mix(b[1], q[1], k)]; }); for (let j = 0; j <= 6; j++) { const u = j / 6, v = 1 - u; P.push([0, 1].map((k) => v * v * t[0][k] + 2 * u * v * b[k] + u * u * t[1][k])); } } P.push(L[L.length - 1]); return wayOf(P.flatMap((a, i) => { const b = P[i + 1], n = b ? max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / 2)) : 1; return Array.from({ length: n }, (_, j) => (b ? hallXZ(mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)) : hallXZ(...a))); }), [0, 0], [0, 0]); }).concat(vilaWays(), oasisWays(), campoWays(), caisWays()));
+  ...[[[-4.5, -652], [-22, -652], [-32, -647], [-51, -647]], [[-32, -647], [-32, -634], [-37, -628], [-50, -628], [-78, -628], [-86.5, -630], [-86.5, -656.3], [-80, -656.3]], [[-86.5, -645.5], [-80, -645.5]], [[-39.8, -590.6], [-27, -592.6], [-14, -595.5], [-4.5, -595.5]], [[-53.7, -581.5], [-60, -573], [-66, -556]]].map((L) => L.map((q) => hallRP(...q)))].map((L) => { const P = [L[0]]; for (let i = 1; i + 1 < L.length; i++) { const b = L[i], t = [L[i - 1], L[i + 1]].map((q) => { const l = hypot(q[0] - b[0], q[1] - b[1]), k = min(6, l / 2.2) / l; return [mix(b[0], q[0], k), mix(b[1], q[1], k)]; }); for (let j = 0; j <= 6; j++) { const u = j / 6, v = 1 - u; P.push([0, 1].map((k) => v * v * t[0][k] + 2 * u * v * b[k] + u * u * t[1][k])); } } P.push(L[L.length - 1]); return wayOf(P.flatMap((a, i) => { const b = P[i + 1], n = b ? max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / 2)) : 1; return Array.from({ length: n }, (_, j) => (b ? hallXZ(mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)) : hallXZ(...a))); }), [0, 0], [0, 0]); }).concat(vilaWays(), oasisWays(), campoWays(), caisWays(), beesWays()));
 const HALL_LANE = (p = 58) => { let R = 540, D = 99; for (let q = 526; q < 560; q += 0.25) { const [x, z] = hallXZ(q, p), w = wayNear(eastWays()[20], x, z); if (w && w[0] < D) { D = w[0]; R = q; } } return R; }; // (where the lane's middle passes)
 const inSmith = (x, z) => { const [r, p] = hallRP(x, z); return r > 497 && r < 546 && p > 102.5 && p < 160 && ((r > 500 && r < 532.5 && p > 103.5 && p < 158) || onHallWay(x, z) < HALLW_HW + 1.4); };
 const inTool = (x, z) => { const [u, w] = toolUW(x, z); return u > -58 && u < 72 && w > -57 && w < 74 && ((u > -54 && u < 36 && w > 0 && w < 66) || onHallWay(x, z) < HALLW_HW + 1.4); };
@@ -622,7 +639,7 @@ const terrainH = (x, z) => {
     if (a > 0) h = mix(h, sy / sw, a);
   }
   if (eased && plotted) h = museLand(x, z, loomLand(x, z, h));
-  if (eased && plotted) h = caisLand(x, z, quarryLand(x, z, campoLand(x, z, oasisLand(x, z, vilaLand(x, z, h)))));
+  if (eased && plotted) h = caisLand(x, z, quarryLand(x, z, beesLand(x, z, campoLand(x, z, oasisLand(x, z, vilaLand(x, z, h))))));
   // the far bank, across the Nile to the south: a low sandy shore rising into dunes
   const fb = z - FAR_BANK(x);
   if (fb > -120) h = max(h, mix(-9, 3 + 0.004 * max(fb, 0), sstep(-120, 140, fb)) + dunes(x + 517, z - 233) * sstep(160, 700, fb));
@@ -700,7 +717,7 @@ const walkLand = (x, z, h) => {
 const onWalkSheet = (x, z) => x < 740 && z < 480 && z > -1030 && x > -1070 && walkLines().some((K) => { const w = wayNear(K.W, x, z); if (!w) return false; const f = w[0] - walkEdge(K); return f > WLK_T && f < WLK_G * 2.3 + WLK_T && walkAt(K.V[w[2] * -w[5] + w[3] * w[4] > 0 ? 0 : 1], clamp(w[1] / K.W.len * K.n, 0, K.n)) > 0.01; });
 const walkBehind = (x, z) => { walkOut = true; const h = terrainH(x, z); walkOut = false; return h; };
 // metres off the walks laid so (the land's squares are cut finer along them)
-const offWalkLines = (x, z) => (x > 740 || z > 480 || z < -1030 || x < -1070 ? 99 : walkLines().reduce((d, K) => { const w = wayNear(K.W, x, z); return w ? min(d, w[0] - K.hw) : d; }, 99));
+const offWalkLines = (x, z) => (offBees(x, z) <= 0 ? 0 : x > 740 || z > 480 || z < -1030 || x < -1070 ? 99 : walkLines().reduce((d, K) => { const w = wayNear(K.W, x, z); return w ? min(d, w[0] - K.hw) : d; }, offBees(x, z)));
 // the same without the eastern ways after the first
 const landUnplotted = (x, z) => { plotted = false; const h = terrainH(x, z); plotted = true; return h; };
 const landWas = (x, z) => { const g = grading, e = eased; grading = 1; eased = false; const h = terrainH(x, z); grading = g; eased = e; return h; };

@@ -112,7 +112,7 @@ fn transform(v: VI) -> VO {
   let e = vis[v.ii]; let it = inst[e & 0xffffffu];
   let mat = u32(v.ext.x * 255. + .5);
   let s = vec3f(it.p.w, it.p.w * it.sy, it.p.w);
-  let lp = v.pos * s;
+  var lp = v.pos * s; var vn = v.nrm.xyz;
   var q = it.q; var org = it.p.xyz;
   if (mat == 0u && v.ext.w > .99) {
     // podium crystals hover and turn on their own slow clocks (misc.w = 0 while baking shadows: middle height)
@@ -133,6 +133,12 @@ fn transform(v: VI) -> VO {
     let t = view.cam.w; let ph = org.x * 2.1 + it.rad * 3.; let k = sqrt(9.8 / max(it.rad, .6)); let a = gust() * (vec2f(.11, .08) * vec2f(sin(t * k * .96 + ph), sin(t * k + ph * 1.7)) + vec2f(.04, .03) * sin(t * .5 + ph));
     q = normalize(vec4f(select(vec3f(a.x * 1.3, 0., 0.), vec3f(a.x, .35 * sin(t * .47 + ph) + .15 * sin(t * 1.2 + ph * 2.), a.y), (it.tint & 1u) == 1u) * .5 * view.misc.w, 1.));
   }
+  if (mat == 2u && (it.tint >> 24u) == 249u) { // bees (meshBees): each about its own point, flown round the middle of them all, its head the way it goes
+    let c = round(lp / 4.); let l = lp - c * 4.; let ph = vec3f(fract(sin(dot(c, vec3f(12.9, 78.2, 37.7)) + org.x) * 437.585), fract(sin(dot(c, vec3f(39.3, 11.1, 83.1)) + org.z) * 268.31), fract(sin(dot(c, vec3f(73.1, 52.2, 9.7)) + org.x * .7) * 193.17)) * 6.2832;
+    let t = view.cam.w * view.misc.w * (.8 + .06 * ph.x); let far = vec3f(vec3u(it.tint, it.tint >> 8u, it.tint >> 16u) & vec3u(255u)) / 16.; let a0 = t * vec3f(.31, .83, .37) + ph; let a1 = t * vec3f(.87, 1.9, 1.03) + ph.yzx; let a2 = t * vec3f(4.1, 5.3, 4.7) + ph.zxy;
+    let go = far * (cos(a0) * vec3f(.31, .83, .37) * .7 + cos(a1) * vec3f(.87, 1.9, 1.03) * .3) + .05 * cos(a2) * vec3f(4.1, 5.3, 4.7); let d = normalize(vec2f(go.x, go.z) + vec2f(1e-4, 0.)); let wing = max(abs(l.z) - .03, 0.) * sin(view.cam.w * 61. + ph.x * 9.);
+    lp = far * (sin(a0) * .7 + sin(a1) * .3) + .05 * sin(a2) + vec3f(l.x * d.x - l.z * d.y, l.y + wing, l.x * d.y + l.z * d.x); vn = vec3f(vn.x * d.x - vn.z * d.y, vn.y, vn.x * d.y + vn.z * d.x);
+  }
   var wp = org + qrot(q, lp); if (it.tint == 0xfcffffffu) { wp += deadSway(lp); }
   if (mat == 17u) {
     // the sea's rings follow the camera; each train fades where the rings get too coarse
@@ -148,7 +154,7 @@ fn transform(v: VI) -> VO {
   }
   if (mat == 19u) { let g = sigilAt(org, v.pos.xy, v.pos.z, floor(v.ext.y * 255. + .5), floor(v.ext.z * 255. + .5), v.ext.w > .99); wp = g.xyz; sgA = g.w; }
   if (mat == 7u || mat == 11u || mat >= 32u) { wp += sway(wp, lp.y, v.ext.w, mat >= 32u); }
-  var n = qrot(q, v.nrm.xyz / s);
+  var n = qrot(q, vn / s);
   if (mat == 8u) {
     // hovering craft loop around the rings; moored ones only bob
     let sd = f32(it.tint >> 24u) / 255.; let r = length(it.p.xz); let t = view.cam.w;
@@ -397,6 +403,8 @@ fn terrain(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f, tv: vec3f) -> Mt {
   if (h < .3) { let dk = ss(.3, -.4, h); o.alb *= mix(1., .62, dk); o.rough = mix(o.rough, .3, dk * ss(-.5, .3, h)); o.alb = mix(o.alb, vec3f(.05, .09, .05), ss(.5, .75, L.g * .5 + A.r) * ss(-.5, -3., h) * .8); }
   return o;
 }
+// (240 and 241, with a blue of 77: the yellow and the red of the bees' garden)
+fn petalOf(t: vec4f) -> vec3f { let k = u32(t.a * 255. + .5); if (k > 239u && k < 242u && abs(t.b - .302) < .001) { return select(vec3f(.86, .52, .05), vec3f(.74, .075, .03), k == 241u); } return FLOWERS[k & 7u]; }
 const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(.42, .3, .66), vec3f(.26, .32, .66), vec3f(.7, .68, .62), vec3f(.6, .12, .34), vec3f(.52, .4, .72), vec3f(.84, .5, .58));
 @fragment fn fs(i: VO) -> GO {
   // all derivatives first, while control flow is uniform
@@ -424,7 +432,7 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
       if (c.a * cardRim(i.uv.xy, tile) < .5 - .05 * min(lod, 4.)) { discard; }
       // tone and tilt per leaf (atlas b), not per card, or dense cards show as flat plates
       o.alb = tn * (.4 + .9 * c.r) * mix(vec3f(1.16, 1.05, .78), vec3f(.8, .94, 1.03), c.b) * (.92 + .16 * fract(v * 7.31));
-      petal = FLOWERS[u32(i.tint.a * 255. + .5) & 7u] * (.75 + .6 * c.r) * (.82 + .36 * c.b); o.rough = .42;
+      petal = petalOf(i.tint) * (.75 + .6 * c.r) * (.82 + .36 * c.b); o.rough = .42;
       // the plant's normal gives volume; each leaf tips out of the card plane its own way, so sun and sheen pick out leaves
       let gl = cross(dx, dy); var gn = gl * inverseSqrt(max(dot(gl, gl), 1e-24)); if (dot(gn, N) < 0.) { gn = -gn; }
       let t1 = normalize(cross(gn, vec3f(.31, .9, .29)) + vec3f(1e-4, 0., 0.)); let t2 = cross(gn, t1); let la = c.b * 25.;
@@ -434,7 +442,7 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
       let lod = max(0., .5 * log2(max(dot(lux * lq, lux * lq), dot(luy * lq, luy * lq)) * 4194304.));
       if (c.a * cardRim(i.uv.xy, tile) < .5 - .05 * min(lod, 4.) - ${LEAFT}) { discard; }
       o.alb = tn * (.55 + .75 * c.r) * mix(vec3f(1.12, 1.03, .85), vec3f(.85, .97, 1.02), v);
-      petal = FLOWERS[u32(i.tint.a * 255. + .5) & 7u] * (.75 + .6 * c.r) * (.85 + .3 * v); o.rough = .5;
+      petal = petalOf(i.tint) * (.75 + .6 * c.r) * (.85 + .3 * v); o.rough = .5;
     }
     if (c.g > .5) { o.alb = petal; o.trans = .4; } else { o.trans = .75; }
   } else if (mat == 0u || mat == 4u || mat == 9u) {
@@ -540,7 +548,7 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
       // bare timber bleached by the sun (ea = WOOD), each piece its own tone (ec)
       o.alb = vec3f(.235, .172, .118) * (.45 + 1.1 * i.uv.z) * (.88 + .24 * A.r) * (.82 + .36 * B.a); o.rough = .85; o.nb = triN(p, dx, dy, w, 3.3, false) * .3;
       if (i.uv.x > .22) { o.alb = vec3f(.6, .43, .285) * (.55 + .6 * i.uv.z) * (.9 + .2 * A.r) * (.88 + .24 * B.a); } // (ea = MUD: sun-dried mud and clay)
-      if (i.uv.x < .17) { var dye = select(vec3f(.43, .085, .05), vec3f(.6, .5, .35), i.uv.z > .5); if (i.uv.z > .3 && i.uv.z < .7) { dye = select(select(vec3f(.09, .235, .21), vec3f(.12, .085, .06), i.uv.z > .41), select(vec3f(.52, .19, .085), vec3f(.05, .135, .2), i.uv.z > .62), i.uv.z > .5); } if (i.uv.z > .7 && i.uv.z < .74) { dye = vec3f(.05, .066, .07); } if (i.uv.z > .93) { dye = vec3f(.57, .5, .42); } if (i.uv.z < .08) { dye = vec3f(.13, .4, .42); } if (i.uv.z > .08 && i.uv.z < .16) { dye = vec3f(.56, .44, .34); } if (i.uv.z > .17 && i.uv.z < .22) { dye = vec3f(.34, .125, .08); } o.alb = dye * (.86 + .2 * A.r) * (.9 + .2 * B.a); o.rough = .92; o.nb *= .4; } // (ea = CLOTH: woven, sun-faded; ec 8 turquoise, 30 old canvas, 50 red gone dull, 60 red, 90 teal, 118 brown, 146 rust, 168 blue, 184 charcoal, from 190 undyed, from 240 greyer linen)
+      if (i.uv.x < .17) { var dye = select(vec3f(.43, .085, .05), vec3f(.6, .5, .35), i.uv.z > .5); if (i.uv.z > .3 && i.uv.z < .7) { dye = select(select(vec3f(.09, .235, .21), vec3f(.12, .085, .06), i.uv.z > .41), select(vec3f(.52, .19, .085), vec3f(.05, .135, .2), i.uv.z > .62), i.uv.z > .5); } if (i.uv.z > .7 && i.uv.z < .74) { dye = vec3f(.05, .066, .07); } if (i.uv.z > .93) { dye = vec3f(.57, .5, .42); } if (i.uv.z < .08) { dye = vec3f(.13, .4, .42); } if (i.uv.z > .08 && i.uv.z < .16) { dye = vec3f(.56, .44, .34); } if (i.uv.z > .17 && i.uv.z < .22) { dye = vec3f(.34, .125, .08); } if (i.uv.z > .3035 && i.uv.z < .3155) { dye = select(vec3f(.62, .34, .045), select(vec3f(.4, .16, .022), vec3f(.72, .47, .17), i.uv.z > .3117), i.uv.z > .3078); } /* (78, 79, 80: honey, darker honey, wax) */ o.alb = dye * (.86 + .2 * A.r) * (.9 + .2 * B.a); o.rough = .92; o.nb *= .4; } // (ea = CLOTH: woven, sun-faded; ec 8 turquoise, 30 old canvas, 50 red gone dull, 60 red, 90 teal, 118 brown, 146 rust, 168 blue, 184 charcoal, from 190 undyed, from 240 greyer linen)
     }
     // fresh fruit (ea = FRUIT_SKIN), by ec: yellow, orange, dark green, red
     if (i.uv.y > .93 && i.uv.x > .74 && i.uv.x < .79) { let k = i.uv.z * 255.; o.alb = select(select(select(vec3f(.62, .075, .06), vec3f(.15, .175, .035), k < 180.), vec3f(.72, .27, .05), k < 110.), vec3f(.8, .53, .06), k < 50.) * (.72 + .5 * fract(k * .037)) * (.9 + .2 * B.a); o.rough = .5; o.nb *= .4; }
@@ -742,8 +750,8 @@ const W_GBUF_LOW = W_GBUF.replace(/discard;/g, '') + /*wgsl*/`
   if (mat == 7u) { alb = vec3f(.19, .16, .125) * (.5 + .5 * i.tint.g); trans = 0.; }
   else if (mat >= 32u) {
     var petal: vec3f; trans = .75;
-    if (onWall(tile)) { alb = tn * (.4 + .9 * c.r) * mix(vec3f(1.16, 1.05, .78), vec3f(.8, .94, 1.03), c.b) * (.92 + .16 * fract(v * 7.31)); petal = FLOWERS[u32(i.tint.a * 255. + .5) & 7u] * (.75 + .6 * c.r) * (.82 + .36 * c.b); rough = .42; }
-    else { alb = tn * (.55 + .75 * c.r) * mix(vec3f(1.12, 1.03, .85), vec3f(.85, .97, 1.02), v); petal = FLOWERS[u32(i.tint.a * 255. + .5) & 7u] * (.75 + .6 * c.r) * (.85 + .3 * v); rough = .5; }
+    if (onWall(tile)) { alb = tn * (.4 + .9 * c.r) * mix(vec3f(1.16, 1.05, .78), vec3f(.8, .94, 1.03), c.b) * (.92 + .16 * fract(v * 7.31)); petal = petalOf(i.tint) * (.75 + .6 * c.r) * (.82 + .36 * c.b); rough = .42; }
+    else { alb = tn * (.55 + .75 * c.r) * mix(vec3f(1.12, 1.03, .85), vec3f(.85, .97, 1.02), v); petal = petalOf(i.tint) * (.75 + .6 * c.r) * (.85 + .3 * v); rough = .5; }
     if (c.g > .5) { alb = petal; trans = .4; }
   }
   var g: GO; g.a = vec4f(sqrt(sat3(alb)), 0.); g.n = vec4f(normalize(i.n), rough); g.m = vec4f(i.ao, 0., trans, 0.);
