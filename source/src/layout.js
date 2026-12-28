@@ -306,6 +306,28 @@ const vinhaLand = (x, z, h) => { if (!VLAND || !vinhaBox(x, z)) return h; const 
   return h; };
 const inVinha = (x, z) => vinhaBox(x, z) && (vinhaWays().some((W) => { const w = wayNear(W, x, z); return w && w[0] < W.hw + 1.3; }) || vinhaPieces().some((p) => vinhaIn(p.slice(0, 5), x, z) < 1) || (x < -124 && vinhaYard().some((p) => vinhaIn(p.toSpliced(3, 1), x, z) < 1.4)));
 const offVinha = (x, z) => (!vinhaBox(x, z) ? 99 : vinhaWays().reduce((d, W) => { const w = wayNear(W, x, z); return w ? min(d, w[0] - W.hw) : d; }, x < -124 && z < -442 ? min(...vinhaYard().map((p) => vinhaIn(p.toSpliced(3, 1), x, z))) + 4 : 99));
+// ---- the harbour of the far bank: everything in the quay's frame (x as the world's, z from FARPYR.quay; the river toward -z). gy: the level shore it stands on
+const PORT = { z: FARPYR.quay, gy: 1.4, wharf: [84, 40], store: [84, 93], slip: [-81, 40], shop: [-70, 93.5], timber: [-93, 91.5], houses: [[-121, 103], [-137.5, 103], [-156, 103]], doors: [[-119.8, 95], [-136.5, 98.7], [-156.8, 96]], groves: [[147, 102, 32, 14], [-185, 102, 19, 14]] };
+const inPort = (x, z) => x > -236 && x < 236 && z > PORT.z + 24 && z < PORT.z + 132;
+// its paved walks (P, hw, y: level at each end): from the quay's side stairs to the moles' roots; to the wharf's ramp; to each storehouse's door; to the shipwrights' shed; before the boatmen's houses, and to each door
+let PORTWY = null; const portWays = () => { if (PORTWY) return PORTWY; const t = PORT.gy + 0.1, way = (P, hw, y = [t, t], cap = false) => Object.assign(wayOf(curveOf(P, P.length > 2 ? 6 : 4), [0, 0], [0, 0]), { hw, y, cap }), M = [[55.7, 79], [64, 79], [84, 79], [110, 79.3], [128, 81], [139, 82.8], [146, 82.4], [150, 80], [151, 75.9]];
+  const main = [1, -1].map((s) => way(M.map(([x, z]) => [s * x, z]), 1.9)), edge = (W, x, d) => { let i = 0; while (i < W.P.length - 2 && abs(W.P[i + 1][0]) < abs(x)) i++; const a = W.P[i], b = W.P[i + 1]; return mix(a[1], b[1], (x - a[0]) / (b[0] - a[0])) + d; }, H = way([[-110, edge(main[1], -110, 1.9)], [-110.4, 85], [-113, 89.6], [-119, 91.5], [-137, 91.5], [-150, 91.5], [-158.6, 91.5]], 1.6, undefined, true);
+  return (PORTWY = [...main, way([[84, 71.02], [84, 74], [84, edge(main[0], 84, -1.9)]], 1.9, [0.91, t]), ...[-15.6, -5.2, 5.2, 15.6].map((d) => way([[84 + d, edge(main[0], 84 + d, 1.9)], [84 + d, 84.7]], 1.3)), way([[-70, edge(main[1], -70, 1.9)], [-70, 88.6]], 1.5), H, ...PORT.doors.map(([x, z]) => way([[x, 91.5 + 1.6], [x, z]], 1)), ...[1, -1].map((s) => Object.assign(way([[s * 52.35, 79], [s * 55.7, 79]], 5.4, undefined, true), { door: 1.9 }))]); }; // (and the last two: a landing as wide as the stairs at their foot)
+const offPortWalk = (x, z) => portWays().reduce((d, W) => { const w = wayNear(W, x, z - PORT.z); return w ? min(d, w[0] - W.hw) : d; }, 99);
+// its water: on each side an inlet from the river, a shaduf, and the ditches between the palms
+const PORT_R = { E: [170, PORT.z + 64, 0, 1], W: [-185, PORT.z + 64, 0, 1] };
+const PORT_D = Object.fromEntries(Object.entries({ I: { after: 0, P: [[170, 64]], to: 'E' }, J: { after: 1, P: [[-185, 64]], to: 'W' }, U: { after: 'E', P: [[170, 83], [165, 90.5], [123, 90.5]] }, Ua: { off: 'U', at: [160, 90.5], P: [[160, 114]], sp: 1 }, Ub: { off: 'U', at: [145.5, 90.5], P: [[145.5, 114]], sp: 1 }, Uc: { off: 'U', at: [131, 90.5], P: [[131, 114]], sp: 1 },
+  V: { after: 'W', P: [[-185, 114]], sp: 1 }, Va: { off: 'V', at: [-185, 88], P: [[-173.5, 88], [-173.5, 114]], sp: 1 }, Vb: { off: 'V', at: [-185, 88], P: [[-196.5, 88], [-196.5, 114]], sp: 1 } }).map(([k, D]) => { const w = ([x, z]) => [x, z + PORT.z]; return [k, { ...D, P: D.P.map(w), ...(D.at ? { at: w(D.at) } : {}) }]; }));
+const PORTN = ditchNet({ T: PORT_D, R: PORT_R, start: (i) => (typeof i === 'number' ? [i ? -185 : 170, PORT.z + 56] : boostAt(PORT_R[i]).out), source: () => 0.05, box: [-216, 216, PORT.z + 24, PORT.z + 132] });
+// the shore made over: a beach shelving up to one level from the quay's sides to the palms, the bed deeper before the wharf and the slip, the inlets; a bank against the quay's back, and inland the land as it was
+const PORT_SHORE = [[24, -3.6], [40, -2.5], [52, -1.15], [60, -0.25], [64, 0.35], [70, 1.08], [75.5, 1.4], [400, 1.4]];
+const portShore = (x, z, h) => { if (!inPort(x, z)) return h; const w = z - PORT.z, ax = abs(x), low = LV > 1 ? 1 : 0, off = (a, b, c, d) => offRect(x, w, a, b, c, d); let v = w + (2.2 * sin(x / 19 + 1) + 1.4 * sin(x / 8.3)) * sstep(50, 60, w) * sstep(74, 66, w), i = 0; while (i < PORT_SHORE.length - 2 && v > PORT_SHORE[i + 1][0]) i++;
+  const a = PORT_SHORE[i], b = PORT_SHORE[i + 1]; let g = mix(a[1], b[1], clamp((v - a[0]) / (b[0] - a[0]), 0, 1)) + 0.5 * (fbm(x / 21 + 3, z / 21 + 8, 3) - 0.35) * sstep(116, 126, w);
+  { const e = off(81, 87, 60, 78), y = mix(0.62, 1.4, clamp((w - 71.6) / 5.6, 0, 1)); g = mix(min(g, y), g, sstep(0.5 + low, 3.5 + low, e)); } // (under the wharf's ramp)
+  g = mix(min(g, -3.6), g, sstep(1, 9, off(54, 114, 0, 39))); g = mix(min(g, -2.7), g, sstep(1, 8, off(-93, -69, 0, 40))); g = mix(min(g, -2.6 + 3.4 * clamp((w - 40) / 32, 0, 1)), g, sstep(-0.3, 0.9 + low, off(-92.4, -69.6, 40, 71.5))); // (before the wharf; before the slip and under it)
+  { const k = min(abs(x - 170), abs(x + 185)); if (w < 71 && w > 48) g = mix(mix(g, 0.27, sstep(54.6, 56.2, w)), g, max(mix(sstep(1.5 + low, 2.6 + low, k), sstep(1.7 + low, 4.6 + low, k), sstep(60, 64, w)), sstep(67.4, 69.5, w))); }
+  if (ax < 62) { const t = sstep(86.8, 101, w), u = ax < 46 ? 1 : mix(sstep(46 + 1.5 + 11 * t, 46, ax), 0, 0); g = mix(g, mix(1.4, FARPYR.y - 0.08, ax < 46 ? sstep(84, 86, w) : t), u); }
+  return mix(h, g, sstep(234, 206, ax) * sstep(24, 34, w) * sstep(132, 114, w)); };
 // its paved walks: from the avenue to the yard's steps and to the portal's landing; from the lane in the west past the tables to the first; through the arbour and behind the house to the well
 let HALLW = null;
 const HALLW_HW = 2.3, hallWays = () => (HALLW ||= [[[461.7, 3], [461.7, 27]], [[433.65, 3], [433.65, 37]], [[HALL_LANE(), 58], [509, 58], [509, 16.5], [461.7, 16.5]], [[509, 58], [509, 74.3], [438, 75.6], [427.6, 79]],
@@ -741,12 +763,14 @@ const terrainH = (x, z) => {
   if (eased && plotted) h = caisLand(x, z, quarryLand(x, z, beesLand(x, z, campoLand(x, z, oasisLand(x, z, vilaLand(x, z, h))))));
   // the far bank, across the Nile to the south: a low sandy shore rising into dunes
   const fb = z - FAR_BANK(x);
+  if (fb > -430 && fb <= -120) h = max(h, mix(-60, -9, sstep(-430, -120, fb))); // (its bed goes down to the river's by one long slope)
   if (fb > -120) h = max(h, mix(-9, 3 + 0.004 * max(fb, 0), sstep(-120, 140, fb)) + dunes(x + 517, z - 233) * sstep(160, 700, fb));
   // the far-bank pyramid complex stands on a levelled terrace
   { // the far complex's terrace: down to the water only under the quay and the promenade; the precinct's wide level
     // starts well inland, so the bank keeps its natural curve either side
     const F = FARPYR, near = sstep(F.zb + 48, F.zb + 70, z) * sstep(110, 50, abs(x)), far = sstep(F.zb + 140, F.zb + 230, z) * sstep(F.wallX + 140, F.wallX + 100, abs(x));
     const w = max(near, far) * sstep(F.wallS + 60, F.wallS + 20, z); if (w > 0) h = mix(h, F.y - 0.3, w); }
+  h = portShore(x, z, h);
   // the near (northern) bank, running on east and west of the city's shore, so the water reads as a river
   const nb = NEAR_BANK(x) - z, nw = sstep(700, 1250, abs(x)) * sstep(70, 0, d);
   if (nw > 0 && nb > -120) h = max(h, mix(-60, mix(-9, 3 + 0.004 * max(nb, 0), sstep(-120, 140, nb)) + dunes(x - 311, z + 97) * sstep(180, 700, nb), nw));
@@ -817,7 +841,7 @@ const walkLand = (x, z, h) => {
 const onWalkSheet = (x, z) => x < 740 && z < 480 && z > -1030 && x > -1070 && walkLines().some((K) => { const w = wayNear(K.W, x, z); if (!w) return false; const f = w[0] - walkEdge(K); return f > WLK_T && f < WLK_G * 2.3 + WLK_T && walkAt(K.V[w[2] * -w[5] + w[3] * w[4] > 0 ? 0 : 1], clamp(w[1] / K.W.len * K.n, 0, K.n)) > 0.01; });
 const walkBehind = (x, z) => { walkOut = true; const h = terrainH(x, z); walkOut = false; return h; };
 // metres off the walks laid so (the land's squares are cut finer along them)
-const offWalkLines = (x, z) => (vinhaBox(x, z) ? min(offVinha(x, z), offBees(x, z)) : offBees(x, z) <= 0 ? 0 : x > 755 && z > -90 && z < 180 ? offCosta(x, z) : x > 740 || z > 480 || z < -1030 || x < -1070 ? 99 : walkLines().reduce((d, K) => { const w = wayNear(K.W, x, z); return w ? min(d, w[0] - K.hw) : d; }, offBees(x, z)));
+const offWalkLines = (x, z) => (inPort(x, z) ? 0 : vinhaBox(x, z) ? min(offVinha(x, z), offBees(x, z)) : offBees(x, z) <= 0 ? 0 : x > 755 && z > -90 && z < 180 ? offCosta(x, z) : x > 740 || z > 480 || z < -1030 || x < -1070 ? 99 : walkLines().reduce((d, K) => { const w = wayNear(K.W, x, z); return w ? min(d, w[0] - K.hw) : d; }, offBees(x, z)));
 // the same without the eastern ways after the first
 const landUnplotted = (x, z) => { plotted = false; const h = terrainH(x, z); plotted = true; return h; };
 const landWas = (x, z) => { const g = grading, e = eased; grading = 1; eased = false; const h = terrainH(x, z); grading = g; eased = e; return h; };

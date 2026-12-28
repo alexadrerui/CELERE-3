@@ -361,7 +361,10 @@ fn terrain(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f, tv: vec3f) -> Mt {
   // the promenade, never in a straight line; patchy fields and fallow inside it)
   let fEdge = 70. + 150. * ss(.2, .8, R.r) + (L.r - .5) * 60.;
   let fGap = ss(55., 150., abs(p.x) + (R.g - .5) * 140. + (L.g - .5) * 40.);
-  let farLush = ss(-6., 6., fbz) * ss(fEdge + 40., fEdge - 40., fbz) * fGap * (.95 + .35 * ss(.3, .62, L.b + (M.r - .5) * .3));
+  // (none of it about the harbour, but for its watered palm groves, whose green thins out into the sand)
+  let ap = abs(p.x); let gv = min(max(abs(p.x - 147.) - 30., abs(p.z - ${(PORT.z + 102).toFixed(1)}) - 15.), max(abs(p.x + 185.) - 18., abs(p.z - ${(PORT.z + 101).toFixed(1)}) - 16.));
+  let grove = .92 * ss(9., -3., gv + (L.r - .5) * 9. + (M.r - .5) * 9. + (A.r - .5) * 3.) * step(1500., p.z);
+  let farLush0 = ss(-6., 6., fbz) * ss(fEdge + 40., fEdge - 40., fbz) * fGap * (.95 + .35 * ss(.3, .62, L.b + (M.r - .5) * .3)); let farLush = max(grove, farLush0 * ss(214., 300., ap + (R.g - .5) * 60. + (L.r - .5) * 40.));
   let lush = ss(.35, .65, max(max(max(crop.a, ss(.02, .2, mp.a)), ss(.05, .5, wet)), farLush) + (L.r - .5) * .45 + (A.r - .5) * .2);
   var sand = mix(vec3f(.64, .49, .32), vec3f(.74, .6, .42), sat(.5 - hollow * .7 + (L.g - .5) * .6)); // (per-vertex hollows only lightly: strongly they draw the mesh grid)
   sand = mix(sand, vec3f(.56, .37, .22), ss(.45, .8, R.r + (L.r - .5) * .5) * .45);
