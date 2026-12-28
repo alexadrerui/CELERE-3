@@ -294,6 +294,7 @@ function meshTerrain() {
       P[o + 1] = i === 0 && rd > RIV_GAP - 0.4 ? LAND : terrainH(x, z); E[o + 1] = 255 * (inDam(x, z) ? damWet(x, z) : 1 - sstep(RIV_SHELF - 5, RIV_SHELF + 6, rd));
     }
   }
+  const PB = new Map(); for (let i = 1; i < NR - 1 && radii[i] < 1100; i++) for (let j = 0; j <= NA; j++) { const o = (i * W1 + j) * 3; if (offWalkLines(P[o], P[o + 2]) < 6) { PB.set(o, P[o + 1]); P[o + 1] = walkBehind(P[o], P[o + 2]); } } // (its look: without the trenches behind the walks' walls)
   const S = new Float32Array(NR * W1), S2 = new Float32Array(NR * W1), at = (i, j) => clamp(i, 0, NR - 1) * W1 + (j + NA) % NA;
   for (let i = 0; i < NR; i++) for (let j = 0; j <= NA; j++) {
     const o = (i * W1 + j) * 3, a = (min(i + 1, NR - 1) * W1 + j) * 3, b = (max(i - 1, 0) * W1 + j) * 3, c = (i * W1 + (j + 1) % NA) * 3, d = (i * W1 + (j + NA - 1) % NA) * 3;
@@ -306,6 +307,7 @@ function meshTerrain() {
   // steepness, blurred (two passes of a 3x3 box)
   for (const [A, B] of [[S, S2], [S2, S]]) for (let i = 0; i < NR; i++) for (let j = 0; j <= NA; j++) { let s = 0; for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) s += A[at(i + di, j + dj)]; B[i * W1 + j] = s / 9; }
   for (let i = 0; i < NR * W1; i++) E[i * 3] = clamp(S[i] * 400, 0, 255);
+  for (const [o, y] of PB) P[o + 1] = y;
   // Medium/Low: chunks from every k-th vertex (Medium 1, 2, 4; Low 2, 4, 8). Things stand at full-mesh heights (trunks
   // start 0.4 m under). By the river a kept vertex takes the lowest height around, so the water is never buried; a skirt
   // runs down and outwards from each edge to hide cracks between levels (outwards so it faces up).
@@ -313,6 +315,28 @@ function meshTerrain() {
     let y = P[(i * W1 + j % NA) * 3 + 1];
     if (k > 1 && i > 0 && radii[i] < 3600) { let wet = false, lo = y; for (let a = -k + 1; a < k; a++) for (let b = -k + 1; b < k; b++) { const q = at(i + a, j + b) * 3; if (E[q + 1] > 12) wet = true; if (P[q + 1] < lo) lo = P[q + 1]; } if (wet) y = lo; }
     return y;
+  };
+  // along the level walks each square of the finest land is cut into cells of about a metre (two on Low), so that the ground
+  // is as flat under them as it is meant to be; its rim stays straight where the next square is whole. FK: the squares' size
+  const FK = LV > 1 ? 2 : 1, FA = 6, FN = new Map(), CA = 16, SJ = NA / CA, cuts = [0, 150, 420, 900, 1700, 3200, 1e9].map((d) => { let i = 0; while (i < NR - 1 && radii[i] < d) i++; return i; });
+  const cellAt = (lo, j) => { let b = 0; while (b < cuts.length - 2 && cuts[b + 1] <= lo) b++; const i0 = cuts[b], ia = i0 + floor((lo - i0) / FK) * FK, j0 = floor(j / SJ) * SJ, ja = j0 + floor((j - j0) / FK) * FK; return [ia, min(ia + FK, cuts[b + 1]), ja, min(ja + FK, j0 + SJ)]; };
+  const fineKey = (i, j) => i * W1 + (j + NA) % NA;
+  { const T = [], seen = new Set();
+    for (let i = 0; i < NR - 1 && radii[i] < 1100; i++) for (let j = 0; j < NA; j++) { const [ia, ib, ja, jb] = cellAt(i, j), key = fineKey(ia, ja); if (seen.has(key)) continue; seen.add(key); const p = (ia * W1 + ja) * 3, q = (ib * W1 + jb) * 3, x = (P[p] + P[q]) / 2, z = (P[p + 2] + P[q + 2]) / 2; if (ia > 0 && offWalkLines(x, z) < 11 + 2 * FK) { T.push([ia, ib, ja, jb]); FN.set(key, null); } }
+    // (a corner keeps the plain land's own height unless all four squares round it are cut: hk lowers it by the river)
+    const has = (i, j) => { const c = cellAt(i, (j + NA) % NA); return FN.has(fineKey(c[0], c[2])); }, corner = (i, j) => (i > 0 && has(i, j) && has(i - 1, j) && has(i, j - 1) && has(i - 1, j - 1) ? P[(i * W1 + j % NA) * 3 + 1] : hk(i, j, FK));
+    for (const [ia, ib, ja, jb] of T) {
+      const o = [(ia * W1 + ja) * 3, (ia * W1 + jb) * 3, (ib * W1 + ja) * 3, (ib * W1 + jb) * 3], hc = [corner(ia, ja), corner(ia, jb), corner(ib, ja), corner(ib, jb)], m = max(1, ceil((radii[ib] - radii[ia]) / FK)), Y = new Float32Array((m + 1) * (FA + 1));
+      const lone = [!FN.has(fineKey(cellAt(max(ia - 1, 0), ja)[0], ja)), !FN.has(fineKey(ib, cellAt(ib, ja)[2])) || cellAt(ib, ja)[2] !== ja, !FN.has(fineKey(ia, cellAt(ia, (ja - 1 + NA) % NA)[2])), !FN.has(fineKey(ia, cellAt(ia, jb % NA)[2]))];
+      for (let a = 0; a <= m; a++) for (let b = 0; b <= FA; b++) { const u = a / m, v = b / FA, L = (f) => mix(mix(f(0), f(1), v), mix(f(2), f(3), v), u); Y[a * (FA + 1) + b] = ((!a || a === m) && (!b || b === FA)) || (!a && lone[0]) || (a === m && lone[1]) || (!b && lone[2]) || (b === FA && lone[3]) ? L((q) => hc[q]) : terrainH(L((q) => P[o[q]]), L((q) => P[o[q] + 2])); }
+      FN.set(fineKey(ia, ja), { o, m, Y });
+    } }
+  const fineAt = (c, u, v) => { const { m, Y } = c, fu = clamp(u, 0, 1) * m, fv = clamp(v, 0, 1) * FA, i = min(floor(fu), m - 1), j = min(floor(fv), FA - 1), b = fu - i, a = fv - j, k = i * (FA + 1) + j, h00 = Y[k], h01 = Y[k + 1], h10 = Y[k + FA + 1], h11 = Y[k + FA + 2]; return a >= b ? h00 + a * (h01 - h00) + b * (h11 - h01) : h00 + b * (h10 - h00) + a * (h11 - h10); };
+  const fineQuads = (mb, { o, m, Y }, c) => {
+    const id = [];
+    for (let a = 0; a <= m; a++) for (let b = 0; b <= FA; b++) { const u = a / m, v = b / FA, L = (f) => mix(mix(f(0), f(1), v), mix(f(2), f(3), v), u), x = L((q) => P[o[q]]), z = L((q) => P[o[q] + 2]), d = FK * 0.8, rim = !a || a === m || !b || b === FA, n0 = [0, 1, 2].map((r) => L((q) => N[o[q] + r])), n1 = [terrainH(x - d, z) - terrainH(x + d, z), 2 * d, terrainH(x, z - d) - terrainH(x, z + d)], n = rim && offWalkLines(x, z) > 9 ? n0 : n1, e = L((q) => E[o[q] + 2]);
+      mb.ea = round(clamp(L((q) => E[o[q]]), 0, 255)); mb.eb = round(L((q) => E[o[q] + 1])); mb.ec = round(e); id.push(mb.v(x - c[0], Y[a * (FA + 1) + b] - c[1], z - c[2], ...n, 1 - 0.3 * clamp((e - 128) / 90, 0, 1))); }
+    for (let a = 0; a < m; a++) for (let b = 0; b < FA; b++) { const k = a * (FA + 1) + b; mb.quad(id[k], id[k + 1], id[k + FA + 2], id[k + FA + 1]); }
   };
   const coarse = (i0, i1, j0, j1, c, k) => {
     const is = [], js = []; for (let i = i0; i < i1; i += k) is.push(i); is.push(i1); for (let j = j0; j < j1; j += k) js.push(j); js.push(j1);
@@ -325,12 +349,12 @@ function meshTerrain() {
       return mb.v(x - c[0], y - c[1], z - c[2], N[o], N[o + 1], N[o + 2], 1 - 0.3 * clamp((E[o + 2] - 128) / 90, 0, 1));
     };
     const g = is.map((i) => js.map((j) => V(i, j))), ni = is.length, nj = js.length;
-    for (let a = 0; a < ni - 1; a++) for (let b = 0; b < nj - 1; b++) mb.quad(g[a][b], g[a][b + 1], g[a + 1][b + 1], g[a + 1][b]);
+    for (let a = 0; a < ni - 1; a++) for (let b = 0; b < nj - 1; b++) { const f = k === FK && FN.get(fineKey(is[a], js[b])); if (f) fineQuads(mb, f, c); else mb.quad(g[a][b], g[a][b + 1], g[a + 1][b + 1], g[a + 1][b]); }
     for (const [a, di] of [[0, -1], [ni - 1, 1]]) { if (is[a] === 0) continue; let p = V(is[a], js[0], di, 0); for (let b = 1; b < nj; b++) { const q = V(is[a], js[b], di, 0); mb.quad(g[a][b - 1], g[a][b], q, p); p = q; } }
     for (const [b, dj] of [[0, -1], [nj - 1, 1]]) { let p = V(is[0], js[b], 0, dj); for (let a = 1; a < ni; a++) { const q = V(is[a], js[b], 0, dj); mb.quad(g[a - 1][b], g[a][b], q, p); p = q; } }
     return mb.build();
   };
-  const out = [], CA = 16, cuts = [0, 150, 420, 900, 1700, 3200, 1e9].map((d) => { let i = 0; while (i < NR - 1 && radii[i] < d) i++; return i; });
+  const out = [];
   for (let b = 0; b < cuts.length - 1; b++) for (let k = 0; k < CA; k++) {
     const i0 = cuts[b], i1 = cuts[b + 1], j0 = k * NA / CA, j1 = (k + 1) * NA / CA, nj = j1 - j0 + 1; if (i1 <= i0) continue;
     const co = (((i0 + i1) >> 1) * W1 + ((j0 + j1) >> 1)) * 3, c = [P[co], P[co + 1], P[co + 2]];
@@ -338,7 +362,7 @@ function meshTerrain() {
     const mb = new MB((i1 - i0 + 1) * nj + 4);
     mb.mat = M.TERRAIN;
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const o = (i * W1 + j) * 3; mb.ea = E[o]; mb.eb = E[o + 1]; mb.ec = E[o + 2]; mb.v(P[o] - c[0], P[o + 1] - c[1], P[o + 2] - c[2], N[o], N[o + 1], N[o + 2], 1 - 0.3 * clamp((E[o + 2] - 128) / 90, 0, 1)); }
-    for (let i = 0; i < i1 - i0; i++) for (let j = 0; j < nj - 1; j++) { const a = i * nj + j; mb.quad(a, a + 1, a + nj + 1, a + nj); }
+    for (let i = 0; i < i1 - i0; i++) for (let j = 0; j < nj - 1; j++) { const a = i * nj + j, f = FN.get(fineKey(i0 + i, j0 + j)); if (f) fineQuads(mb, f, c); else mb.quad(a, a + 1, a + nj + 1, a + nj); }
     out.push({ lods: [mb.build()], c });
   }
   // quads split from the inner lower-angle corner to the outer higher one; no allocation (collision runs it every frame)
@@ -348,18 +372,18 @@ function meshTerrain() {
     let t = atan2(z, x); if (t < 0) t += TAU;
     const fj = t / TAU * NA, j = min(floor(fj), NA - 1), a = fj - j, rel = hypot(x, z) - RB.out(t) - 0.66; if (rel <= 0) return LAND;
     let lo = 0, hi = NR - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (radii[m] <= rel) lo = m; else hi = m; }
-    const b = clamp((rel - radii[lo]) / (radii[hi] - radii[lo]), 0, 1), o0 = (lo * W1 + j) * 3 + 1, o1 = (hi * W1 + j) * 3 + 1, h00 = V(o0, nat), h01 = V(o0 + 3, nat), h10 = V(o1, nat), h11 = V(o1 + 3, nat);
+    const b = clamp((rel - radii[lo]) / (radii[hi] - radii[lo]), 0, 1), o0 = (lo * W1 + j) * 3 + 1, o1 = (hi * W1 + j) * 3 + 1, h00 = V(o0, nat), h01 = V(o0 + 3, nat), h10 = V(o1, nat), h11 = V(o1 + 3, nat), f = !nat && FK < 2 && FN.get(fineKey(lo, j)); if (f) return fineAt(f, b, a);
     return a >= b ? h00 + a * (h01 - h00) + b * (h11 - h01) : h00 + b * (h10 - h00) + a * (h11 - h10);
   };
   // the land as drawn, for collision: the mesh on High/Medium; on Low the finest level (every 2nd vertex, up to a metre or
   // two off), followed triangle by triangle as `coarse` cuts it
-  const SJ = NA / CA, drawnK = (x, z, k) => {
+  const drawnK = (x, z, k) => {
     let t = atan2(z, x); if (t < 0) t += TAU;
     const fj = t / TAU * NA, j = min(floor(fj), NA - 1), rel = hypot(x, z) - RB.out(t) - 0.66; if (rel <= 0) return LAND;
     let lo = 0, hi = NR - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (radii[m] <= rel) lo = m; else hi = m; }
     let b = 0; while (b < cuts.length - 2 && cuts[b + 1] <= lo) b++;
     const i0 = cuts[b], i1 = cuts[b + 1], ia = i0 + floor((lo - i0) / k) * k, ib = min(ia + k, i1), j0 = floor(j / SJ) * SJ, ja = j0 + floor((j - j0) / k) * k, jb = min(ja + k, j0 + SJ);
-    const a = (fj - ja) / (jb - ja), q = clamp((rel - radii[ia]) / (radii[ib] - radii[ia]), 0, 1), h00 = hk(ia, ja, k), h01 = hk(ia, jb, k), h10 = hk(ib, ja, k), h11 = hk(ib, jb, k);
+    const a = (fj - ja) / (jb - ja), q = clamp((rel - radii[ia]) / (radii[ib] - radii[ia]), 0, 1), h00 = hk(ia, ja, k), h01 = hk(ia, jb, k), h10 = hk(ib, ja, k), h11 = hk(ib, jb, k), f = k === FK && FN.get(fineKey(ia, ja)); if (f) return fineAt(f, q, a);
     return a >= q ? h00 + a * (h01 - h00) + q * (h11 - h01) : h00 + q * (h10 - h00) + a * (h11 - h10);
   };
   // its look at x, z: normal, steepness, wetness, hollow (what is laid on it takes them at its edge: meshQuayBank)
@@ -1584,6 +1608,41 @@ function meshLakeQuay(lod) {
   return mb.build();
 }
 // (Low only) the village walk's last stretch up to that quay as a slab of its own, with its kerbs: the land's squares there are too long to rise to the deck. x, z from its end; `land`: the ground as drawn
+// the walls that hold the hill where a stone walk is cut into it (walkLines, src/layout.js): blocks in courses up to the height of the cut, a coping, and
+// behind them the ground's own fine sheet over the trench of the coarse land; one mesh for each stretch: { m, bare (for collision), c }
+function meshWalkWalls(land, look) {
+  const out = [], low = LV > 1, G = WLK_G * 2.3 + WLK_T;
+  for (const K of walkLines()) for (const sd of [1, -1]) {
+    const F = K.V[sd > 0 ? 0 : 1], st = low ? 1.5 : 0.75, n = ceil(K.W.len / st), e = walkEdge(K), R = []; let run = [];
+    const flush = () => { if (run.length > 5) R.push(run); run = []; };
+    for (let i = 0; i <= n; i++) { const s = i / n * K.W.len, u = s / K.W.len * K.n, v = walkAt(F, u); if (v < 0.01) { flush(); continue; } const p = [0, 1, 2, 3].map((q) => walkAt(K.A.map((a) => a[q]), u)), l = hypot(p[2], p[3]), nx = p[2] / l * sd, nz = p[3] / l * sd, at = (d) => [p[0] + nx * (e + d), p[1] + nz * (e + d)]; run.push({ s, at, nx, nz, y: walkAt(K.Y, u), top: walkBehind(...at(WLK_T + 0.05)) }); }
+    flush();
+    for (const r of R) {
+      const mid = r[r.length >> 1], c = [mid.at(0)[0], mid.y, mid.at(0)[1]], N = r.length; let T = r.map((q, i) => max(q.top, q.y + 0.02) + 0.2 * sstep(0, low ? 2 : 4, min(i, N - 1 - i))); for (let q = 0; q < 3; q++) T = T.map((t, i) => (i && i < N - 1 ? (T[i - 1] + 2 * t + T[i + 1]) / 4 : t));
+      const build = (bare) => {
+        const mb = new MB(1 << 12), pt = (q, d, y) => [q.at(d)[0] - c[0], y - c[1], q.at(d)[1] - c[2]], strip = (a, b, nv, ao = [1, 1]) => { let p = null; r.forEach((q, i) => { const A = a(q, i), B = b(q, i), m = nv(q), t = [mb.v(...A, ...m, ao[0]), mb.v(...B, ...m, ao[1])]; if (p) { const V = (k) => [mb.f[k * 5], mb.f[k * 5 + 1], mb.f[k * 5 + 2]], X = vcross(V(p[1]).map((v, k) => v - V(p[0])[k]), V(t[0]).map((v, k) => v - V(p[0])[k])); if (X[0] * m[0] + X[1] * m[1] + X[2] * m[2] > 0) mb.quad(p[0], p[1], t[1], t[0]); else mb.quad(p[0], t[0], t[1], p[1]); } p = t; }); };
+        const out1 = (q) => [-q.nx, 0, -q.nz], back = (q) => [q.nx, 0, q.nz], up = () => [0, 1, 0], k = 0.2, foot = (q) => q.y - 0.7;
+        const grey = pierTools(mb, 0).T.grey, plain = bare || low; grey(plain ? 120 : 30); strip((q) => pt(q, plain ? 0 : 0.05, foot(q)), (q, i) => pt(q, plain ? 0 : 0.05, T[i] - k + 0.02), out1, plain ? [0.6, 1] : [0.5, 0.6]);
+        // (its blocks: courses running with the walk, the joints of each over the middles of the one below)
+        if (!plain) for (let n = 0, h = 0.4; n < 9; n++) for (let i = (n & 1) - 1; i < N - 1; i += 2) {
+          const a = max(i, 0), b = min(i + 2, N - 1); if (a >= b) continue; const q0 = r[a], q1 = r[b], g = 0.018; // (each a little proud of its joints)
+          const lo = (q) => q.y - 0.3 + n * h + g, hi = (q, j) => min(q.y - 0.3 + (n + 1) * h - g, T[j] - k), y = [lo(q0), lo(q1), hi(q1, b), hi(q0, a)]; if (y[2] - y[1] < 0.03 && y[3] - y[0] < 0.03) continue; y[2] = max(y[2], y[1]); y[3] = max(y[3], y[0]);
+          const tx = q1.at(0)[0] - q0.at(0)[0], tz = q1.at(0)[1] - q0.at(0)[1], l = hypot(tx, tz), G2 = [tx / l * g, tz / l * g], A = q0.at(-0.02 * h2(i + 7, n * 5 + 3)), B = q1.at(-0.02 * h2(i + 7, n * 5 + 3)), F = [[A[0] + G2[0], y[0], A[1] + G2[1]], [B[0] - G2[0], y[1], B[1] - G2[1]], [B[0] - G2[0], y[2], B[1] - G2[1]], [A[0] + G2[0], y[3], A[1] + G2[1]]].map((p) => [p[0] - c[0], p[1] - c[1], p[2] - c[2]]);
+          grey(120 + 70 * (h2(i * 3 + 1, n + 5) - 0.5)); const m = [-(q0.nx + q1.nx) / 2, 0, -(q0.nz + q1.nz) / 2]; mb.poly(F, m); const D = F.map((p) => [p[0] - m[0] * 0.07, p[1], p[2] - m[2] * 0.07]); for (const [e, f, w] of [[0, 1, [0, -1, 0]], [2, 3, [0, 1, 0]], [1, 2, [tx / l, 0, tz / l]], [3, 0, [-tx / l, 0, -tz / l]]]) mb.poly([F[e], F[f], D[f], D[e]], w);
+        }
+        // the coping, a little proud of the wall on both sides
+        grey(175); strip((q, i) => pt(q, -0.06, T[i] - k), (q, i) => pt(q, -0.06, T[i] - 0.03), out1); strip((q, i) => pt(q, -0.06, T[i] - 0.03), (q, i) => pt(q, -0.03, T[i]), (q) => [-q.nx, 1, -q.nz]); strip((q, i) => pt(q, -0.03, T[i]), (q, i) => pt(q, WLK_T + 0.03, T[i]), up); strip((q, i) => pt(q, WLK_T + 0.03, T[i]), (q, i) => pt(q, WLK_T + 0.03, T[i] - 0.9), back, [1, 0.7]); if (!bare) strip((q, i) => pt(q, -0.06, T[i] - k), (q, i) => pt(q, 0.06, T[i] - k), () => [0, -1, 0], [0.6, 0.5]);
+        for (const [q, i, w] of [[r[0], 0, -1], [r[N - 1], N - 1, 1]]) { const t = [-q.nz * w * sd, 0, q.nx * w * sd], a = [pt(q, -0.06, foot(q)), pt(q, WLK_T + 0.03, foot(q)), pt(q, WLK_T + 0.03, T[i]), pt(q, -0.06, T[i])], X = vcross(a[1].map((v, k) => v - a[0][k]), a[2].map((v, k) => v - a[0][k])), o = q.at(0), m = r[i ? N - 2 : 1].at(0), d = [o[0] - m[0], 0, o[1] - m[1]]; if (X[0] * d[0] + X[2] * d[2] < 0) a.reverse(); mb.poly(a, vnorm(d)); }
+        // the ground behind
+        mb.mat = M.TERRAIN; const D = low ? 4 : 7, id = r.map((q) => Array.from({ length: D + 1 }, (_, j) => { const d = mix(WLK_T - 0.1, G, j / D), [x, z] = q.at(d), h = walkBehind(x, z), y = j === D ? min(h, land(x, z)) - 0.05 : max(h, j > D - 2 ? land(x, z) : -99) + 0.03, L = look(x, z), s = 0.7; mb.ea = round(clamp(L[1], 0, 255)); mb.eb = round(L[2]); mb.ec = round(L[3]); return mb.v(x - c[0], y - c[1], z - c[2], walkBehind(x - s, z) - walkBehind(x + s, z), 2 * s, walkBehind(x, z - s) - walkBehind(x, z + s)); })); mb.ea = mb.eb = mb.ec = 0;
+        for (let i = 0; i + 1 < N; i++) for (let j = 0; j < D; j++) { const q = [id[i][j], id[i][j + 1], id[i + 1][j + 1], id[i + 1][j]]; if (sd < 0) mb.quad(...q); else mb.quad(q[3], q[2], q[1], q[0]); }
+        return mb.build();
+      };
+      out.push({ m: build(false), bare: build(true), c });
+    }
+  }
+  return out;
+}
 function meshVilaLanding(land) {
   const mb = new MB(1 << 11), W = vilaWays()[1].P, n = W.length - 1, E = W[n], w = HALLW_HW, S = [[-w - 0.4, -2, M.TRIM], [-w - 0.4, 0.13, M.TRIM], [-w, 0.13, M.TRIM], [-w, 0, M.PAVE], [w, 0, M.TRIM], [w, 0.13, M.TRIM], [w + 0.4, 0.13, M.TRIM], [w + 0.4, -2]], R = [];
   for (let i = n; i >= 0 && E[2] - W[i][2] < 40; i--) { const [x, z, l] = W[i], a = W[max(i - 1, 0)], b = W[min(i + 1, n)], d = hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / d, nz = (b[0] - a[0]) / d, g = max(...[-w, 0, w].map((e) => land(x + nx * e, z + nz * e))) + 0.03, u = E[2] - l, y = u < 14 ? HARB.ry - 0.015 : mix(HARB.ry - 0.015, g - 0.1 * sstep(34, 40, u), sstep(14, 34, u)); R.push([x - E[0], max(y, g - 0.1 * sstep(34, 40, u)), z - E[1], nx, nz]); }
@@ -4097,8 +4156,8 @@ function meshToolWorks(lod, G = () => 0) {
     T.sheet((s, t) => { const z = zf - 0.8, l = lod ? 0.3 : 0.24 + 0.12 * abs(cos(s * 9 * PI)); return [mix(-3.05, 3.05, s), Y(z) - 0.8 * s * (1 - s) * 0.6 - 0.02 - l * t, z - 0.03 - 0.04 * t * (1 + sin(s * 27))]; }, low ? 4 : lod ? 9 : 36, low ? 1 : 2, [[1, pale]], [0, 0, -1]);
     if (low) box(0, 0.85, -1.3, 2.5, 0.05, 0.6, 108); else for (let i = 0; i < 3; i++) box(0.03 * (i % 2), 0.87 + 0.004 * i, -1.7 + i * 0.4, 2.5, 0.035, 0.196, 84 + 46 * h(i, 21)); for (const x of [-2.25, 2.25]) for (const s of [-0.42, 0.42]) box(x, 0.2, -1.3 + s, 0.06, 0.65, 0.06, 74, [0, 1]);
     if (low) return; [hoe, sickle, axe, adze, sickle, axe, hoe, sickle].forEach((f, i) => put(-2.1 + i * 0.6, 0.918, -1.28 + 0.06 * (i % 2), 90 + 8 * (h(i, 3) - 0.5), f));
-    for (let i = 0; i < 6; i++) { const x = -2.2 + i * 0.88; T.rope([[x, yb, zb], [x, yb - 0.32, zb]], 0.012); put(x, yb - 0.95, zb, 0, i % 3 === 1 ? axe : hoe, [1, 0, 0.001]); }
-    for (let i = 0; i < 4; i++) P([-2.5 + i * 0.16, 0, 1.2], [-2.62 + i * 0.12, 2.35, 1.72], 0.035, 80 + 30 * h(i, 9)); put(1.3, 0, 0.8, 5, () => X.crate(1.24, 0.82, 0.36, 2, 81)); put(-0.6, 0, 0.9, 0, () => X.crate(1.24, 0.82, 0.36, 2, 84)); put(2.1, 0, 0.75, 60, () => X.sack(6)); });
+    for (let i = 0; i < 6; i++) { const x = -2.2 + i * 0.88; T.rope([[x, yb, zb], [x, yb - 0.32, zb]], 0.012); const a = i % 3 === 1; put(x, yb - (a ? 0.84 : 0.99), zb - 0.05, 0, () => put(0, 0, 0, 90, a ? axe : hoe), [0, 0, 1]); if (!lod) T.rope([[x - 0.045, yb - 0.3, zb - 0.045], [x, yb - 0.33, zb + 0.05], [x + 0.045, yb - 0.3, zb - 0.045]], 0.014); }
+    for (let i = 0; i < 4; i++) P([-2.5 + i * 0.16, 0, 1.2], [-2.62 + i * 0.12, 2.35, 1.72], 0.035, 80 + 30 * h(i, 9)); put(0.62, 0, 0.8, 5, () => X.crate(1.24, 0.82, 0.36, 2, 81)); put(-0.9, 0, 0.9, 0, () => X.crate(1.24, 0.82, 0.36, 2, 84)); put(2.1, 0, 0.5, 60, () => X.sack(6)); });
   // ---- where flint is knapped: three log seats round a hide, blocks to work, hammer stones, chips everywhere
   { const cx = 19, cz = -28.5, flint = (i) => (h(i, 71) < 0.55 ? T.dark() : T.grey(h(i, 72) < 0.5 ? 60 : 190));
     on(cx, cz, 20, () => T.sheet((s, t) => { const a = 2 * s - 1, b = 2 * t - 1; return [1.35 * a * (1 - 0.22 * b * b + 0.06 * sin(t * 13)), 0.03 + (lod ? 0 : 0.015 * sin(s * 7 + t * 9)), 1.05 * b * (1 - 0.18 * a * a + 0.05 * sin(s * 15))]; }, low ? 2 : lod ? 5 : 12, low ? 2 : lod ? 5 : 12, [[1, T.dye(118)]], [0, 1, 0]));
@@ -5345,9 +5404,9 @@ const fisherTools = (mb, lod) => {
     holes.forEach((h, i) => { const f = F(h.k), n = N(h.k), P = (u, y, d) => { if (d) return f(u, y, -th); if (!V.H[i] || (u !== h.u0 && u !== h.u1)) return f(u, y, out(y)); const p = V.at(V.H[i].a, y, 0), q = V.at(V.H[i].b, y, 0), c = f(u, y, 0), e = (p) => hypot(p[0] - c[0], p[2] - c[2]); return e(p) < e(q) ? p : q; }, { u0, u1, y0: a, y1: b, kind } = h, m = (u0 + u1) / 2, dye = T.dye(h.c ?? 50), slab = (p, q, r, s, d0, d1) => solid([f(p, r, d0), f(q, r, d0), f(q, r, out(r) + d1), f(p, r, out(r) + d1)], [f(p, s, d0), f(q, s, d0), f(q, s, out(s) + d1), f(p, s, out(s) + d1)], []);
       if (low) { if (kind === 'veil') dye(); else if (kind === 'plank') T.wood(88); else T.dark(); face([f(u0, a, out(a) + 0.03), f(u1, a, out(a) + 0.03), f(u1, b, out(b) + 0.03), f(u0, b, out(b) + 0.03)], n); return; }
       if (kind === 'lat') { T.lattice((u, y, d) => f(u, y, out(y) - d), n, u0, u1, a, b, lod ? 0.6 : 0.36, seed + i); return; }
-      coat(); if (kind === 'none') { for (const [u, s] of [[u0, 1], [u1, -1]]) { const p = f(u, 1, 0), q = f(u + s, 1, 0); face([f(u, a - 0.3, out(a)), f(u, H, out(H)), f(u, H, -th * 0.72), f(u, a - 0.3, -th * 0.72)], q.map((v, k) => v - p[k])); } } else T.reveal([[u0, a], [u0, b], [u1, b], [u1, a]], P, 0, 1); const wood = o.wood ?? 58; if (kind === 'open') { T.wood(wood + 20); slab(u0 - 0.22, u1 + 0.22, a - 0.2, a, -th * 0.6, 0.16); T.wood(wood); slab(u0 - 0.32, u1 + 0.32, b, b + 0.3, -th * 0.6, 0.1); for (const u of [0.3, 0.7]) K(f(mix(u0, u1, u), a, -0.2), f(mix(u0, u1, u), b, -0.2), 0.1, 0.1, 78); if (h.c) { const w = (u1 - u0) * 0.42; T.sheet((s, t) => f(u0 + 0.04 + w * s * (1 - 0.35 * sin(t * PI) * s), mix(b - 0.05, a + 0.15, t), -0.33 + 0.05 * sin(s * 19)), lod ? 5 : 16, lod ? 2 : 6, [[1, dye]], n); } return; }
+      coat(); if (kind === 'none') { for (const [u, s] of [[u0, 1], [u1, -1]]) { const p = f(u, 1, 0), q = f(u + s, 1, 0); face([f(u, a - 0.3, out(a)), f(u, H, out(H)), f(u, H, -th * 0.72), f(u, a - 0.3, -th * 0.72)], q.map((v, k) => v - p[k])); } } else T.reveal([[u0, a], [u0, b], [u1, b], [u1, a]], P, 0, 1); const wood = o.wood ?? 58; if (kind === 'open') { T.wood(wood + 20); slab(u0 - 0.22, u1 + 0.22, a - 0.2, a + 0.03, -th * 0.6, 0.16); T.wood(wood); slab(u0 - 0.32, u1 + 0.32, b - 0.03, b + 0.3, -th * 0.6, 0.1); for (const u of [0.3, 0.7]) K(f(mix(u0, u1, u), a, -0.2), f(mix(u0, u1, u), b, -0.2), 0.1, 0.1, 78); if (h.c) { const w = (u1 - u0) * 0.42; T.sheet((s, t) => f(u0 + 0.04 + w * s * (1 - 0.35 * sin(t * PI) * s), mix(b - 0.05, a + 0.15, t), -0.33 + 0.05 * sin(s * 19)), lod ? 5 : 16, lod ? 2 : 6, [[1, dye]], n); } return; }
       // a door's frame: two posts and a lintel, or a raised band of plaster
-      if (o.band) { T.limed(o.band); slab(u0 - 0.62, u0 - 1e-3, a - 0.4, b + 0.62, -0.1, 0.13); slab(u1 + 1e-3, u1 + 0.62, a - 0.4, b + 0.62, -0.1, 0.13); slab(u0 - 0.62, u1 + 0.62, b, b + 0.62, -0.1, 0.129); } else { T.wood(wood); slab(u0 - 0.3, u0 + 0.02, a - 0.3, b, -0.2, 0.1); slab(u1 - 0.02, u1 + 0.3, a - 0.3, b, -0.2, 0.1); T.wood(wood + 12); slab(u0 - 0.6, u1 + 0.6, b - 0.02, b + 0.4, -0.25, 0.17); }
+      if (o.band) { T.limed(o.band); slab(u0 - 0.62, u0 + 0.02, a - 0.4, b + 0.62, -0.1, 0.13); slab(u1 - 0.02, u1 + 0.62, a - 0.4, b + 0.62, -0.1, 0.13); slab(u0 - 0.62, u1 + 0.62, b - 0.02, b + 0.62, -0.11, 0.129); } else { T.wood(wood); slab(u0 - 0.3, u0 + 0.02, a - 0.3, b, -0.2, 0.1); slab(u1 - 0.02, u1 + 0.3, a - 0.3, b, -0.2, 0.1); T.wood(wood + 12); slab(u0 - 0.6, u1 + 0.6, b - 0.02, b + 0.4, -0.25, 0.17); }
       T.grey(120); solid([f(u0 - 0.5, y0 - 0.7, -th), f(u1 + 0.5, y0 - 0.7, -th), f(u1 + 0.5, y0 - 0.7, 0.95), f(u0 - 0.5, y0 - 0.7, 0.95)], [f(u0 - 0.4, y0 + 0.13, -th), f(u1 + 0.4, y0 + 0.13, -th), f(u1 + 0.4, y0 + 0.13, 0.85), f(u0 - 0.4, y0 + 0.13, 0.85)], [0]);
       if (kind === 'plank') { const ph = 34 * DEG, t = [S[h.k][2], S[h.k][3]], d = [t[0] * cos(ph) - n[0] * sin(ph), t[1] * cos(ph) - n[2] * sin(ph)], q = f(u0 + 0.06, 0, -th * 0.8), w = (u1 - u0 - 0.12) / 2.06, sy = (b - a - 0.2) / 4.5; put(q[0] + d[0] * 1.03 * w, a + 0.15, q[2] + d[1] * 1.03 * w, atan2(-d[1], d[0]) / DEG, () => { const v = mb.v; mb.v = (p, r, e, ...z) => v.call(mb, p * w, r * sy, e, ...z); plank(1); mb.v = v; }); }
       else if (kind === 'veil') { const tie = h.k === 3, S1 = (s, t) => { const g = tie ? mix(1, 0.42, sstep(0, 0.5, t)) + 0.14 * sstep(0.55, 1, t) : 0.97; return f(u0 + 0.05 + (u1 - u0 - 0.1) * s * g, mix(b - 0.12, a + 0.26 + (lod ? 0 : 0.05 * sin(s * 30)), t), -0.28 + 0.08 * sin(s * 7 * TAU + 0.6 * sin(t * 5 + seed)) * (0.6 + 0.4 * t)); }; T.sheet(S1, lod ? 14 : 48, tie ? 8 : 3, [[1, dye]], n); K(f(u0, b - 0.1, -0.28), f(u1, b - 0.1, -0.28), 0.07, 0.07, 70); } });
@@ -6171,7 +6230,7 @@ function meshQuarrySand(c, R, gD, look) {
 // and on its road: long tongues of it across the paving, their edges ragged
 const haulSand = (x, z) => { const w = wayNear(haulWay(), x, z); if (!w || w[0] > 12) return 0; const l = wayAt(x, z); return sstep(6, 16, l ? l[0] : 99) * sstep(6, 24, haulWay().len - w[1]) * (1 - sstep(5, 11, w[0] + 2.4 * (fbm(x / 6 + 9, z / 6, 2) - 0.44))) * clamp((fbm(x / 14 + 8, z / 14, 3) - 0.4) * 4, -0.2, 1.1); };
 // ======== the fishing quay on the south-east beach. Its own frame: x along the shore, z out to sea, the water at 0, the shore's line about z 0 ========
-const PIERQ = { y: 2.1, x: 5.5, a: -13.4, b: 5, jx: 2.6, head: [10, 38, 45], walls: [[-31, -5.5], [5.5, 47]], mole: [[39, -5], [42.6, 8], [40.5, 23], [32.5, 35.5], [23, 42.6]], light: [21.6, 43.3] };
+const PIERQ = { y: 2.1, x: 5.5, a: -13.4, b: 5, jx: 2.6, head: [9.5, 38, 45, -6.7], walls: [[-31, -5.5], [5.5, 47]], mole: [[39, -5], [42.6, 8], [40.5, 23], [32.5, 35.5], [23, 42.6]], light: [21.6, 43.3] };
 // the ground as it lies there, by z (the scene gives its own)
 const PIERLAND = [[-60, 6.1], [-50, 6], [-40, 5.6], [-35, 5], [-30, 4.1], [-25, 3.3], [-20, 2.75], [-15, 2.1], [-10, 1.4], [-5, 0.7], [0, -0.1], [5, -1], [10, -2.1], [15, -2.9], [20, -4.2], [25, -5.1], [30, -5.6], [35, -6.2], [40, -6.8], [45, -7.1], [60, -8.5]];
 const pierBed = (z) => { let i = 0; while (i < PIERLAND.length - 2 && z > PIERLAND[i + 1][0]) i++; const [a, b] = [PIERLAND[i], PIERLAND[i + 1]]; return mix(a[1], b[1], clamp((z - a[0]) / (b[0] - a[0]), 0, 1)); }, pierLand = (x, z) => pierBed(z);
@@ -6219,21 +6278,21 @@ function meshPierRoot(lod, land = pierLand) {
 }
 // the jetty of timber, its head across the end; piles down into the bed
 function meshPierJetty(lod, land = pierLand) {
-  const mb = new MB(1 << 17), { G, T } = pierTools(mb, lod), { y: Y, b, jx, head: [hx, h0, h1] } = PIERQ, low = lod > 1, from = T.poles.length, side = low ? 4 : lod ? 6 : 10;
+  const mb = new MB(1 << 17), { G, T } = pierTools(mb, lod), { y: Y, b, jx, head: [hx, h0, h1, hc] } = PIERQ, low = lod > 1, from = T.poles.length, side = low ? 4 : lod ? 6 : 10;
   const pile = (x, z, top, r = 0.24) => { const t = 70 + 50 * h2(round(x * 9 + 200), round(z * 7)), y0 = land(x, z) - 1.6; T.pole([x, y0, z], [x, 0.45, z], r * 1.08, t * 0.5, r * 1.02, side); T.pole([x, 0.45, z], [x, top, z], r, t + 30, r * 0.9, side); }, beam = (p, q, w, h, t) => G.K(p, q, w, h, t);
-  T.deck(-jx, jx, b + 0.1, h0, Y, 0, lod ? [] : [[-jx, -0.4, 13, 14], [0.6, jx, 27, 28]], 301, 0.12, 0.44, 96, 186); T.deck(-hx, hx, h0 + 0.02, h1, Y, 1, lod ? [] : [[-7, -5.4, h0, h0 + 2.4], [3.4, 5, h1 - 2.6, h1]], 303, 0.12, 0.46, 96, 186);
+  T.deck(-jx, jx, b + 0.1, h0, Y, 0, lod ? [] : [[-jx, -0.4, 13, 14], [0.6, jx, 27, 28]], 301, 0.12, 0.44, 96, 186); T.deck(hc - hx, hc + hx, h0 + 0.02, h1, Y, 1, lod ? [] : [[-13, -11.4, h0, h0 + 2.4], [-1.4, 0.2, h1 - 2.6, h1]], 303, 0.12, 0.46, 96, 186);
   // long beams under the boards, cross beams on the piles
-  for (const x of [-2.2, 0, 2.2]) beam([x, Y - 0.29, b - 0.05], [x, Y - 0.29, h0 + 0.3], 0.26, 0.3, 74 + 6 * x); for (const z of [h0 + 0.5, (h0 + h1) / 2, h1 - 0.5]) beam([-hx + 0.1, Y - 0.29, z], [hx - 0.1, Y - 0.29, z], 0.26, 0.3, 80);
+  for (const x of [-2.2, 0, 2.2]) beam([x, Y - 0.29, b - 0.05], [x, Y - 0.29, h0 + 0.3], 0.26, 0.3, 74 + 6 * x); for (const z of [h0 + 0.5, (h0 + h1) / 2, h1 - 0.5]) beam([hc - hx + 0.1, Y - 0.29, z], [hc + hx - 0.1, Y - 0.29, z], 0.26, 0.3, 80);
   const bent = (A, B, moor) => { const [u, v] = [A, B]; beam([u[0], Y - 0.58, u[1]], [v[0], Y - 0.58, v[1]], 0.3, 0.28, 66); if (low) return; const dx = v[0] - u[0], dz = v[1] - u[1]; const o = [dz, dx].map((q) => q / hypot(dx, dz) * 0.24); T.pole([u[0] + o[0], Y - 0.85, u[1] + o[1]], [v[0] + o[0], 0.1, v[1] + o[1]], 0.1, 76, 0.1, side); T.pole([u[0] - o[0], 0.1, u[1] - o[1]], [v[0] - o[0], Y - 0.85, v[1] - o[1]], 0.1, 84, 0.1, side); };
   const Z = [9, 14.6, 20.2, 25.8, 31.4]; Z.forEach((z, i) => { for (const s of [-1, 1]) pile(s * (jx + 0.27), z, Y + ((i + (s > 0)) % 2 ? 1.25 : 0.25)); bent([-jx - 0.5, z], [jx + 0.5, z]); });
-  const HX = [-hx + 0.2, -3.6, 3.6, hx - 0.2]; for (const x of HX) { pile(x, h0 - 0.28, Y + (abs(x) > 5 ? 1.25 : 0.25)); pile(x, h1 + 0.28, Y + 1.25); bent([x, h0 - 0.5], [x, h1 + 0.5]); }
+  const HX = [hc - hx + 0.2, -9.9, -3.6, hc + hx - 0.2]; for (const x of HX) { pile(x, h0 - 0.28, Y + (abs(x - hc) > 9 ? 1.25 : 0.25)); pile(x, h1 + 0.28, Y + 1.25); bent([x, h0 - 0.5], [x, h1 + 0.5]); }
   T.lash(from, 3, 0.045, 0.8, 4);
   // mooring ropes round the tall posts, bundles of rushes hung as fenders on both long sides
   const tall = [...Z.flatMap((z, i) => [-1, 1].filter((s) => (i + (s > 0)) % 2).map((s) => [s * (jx + 0.27), z])), ...HX.map((x) => [x, h1 + 0.28]), [HX[0], h0 - 0.28], [HX[3], h0 - 0.28]];
   if (!low) for (const [x, z] of tall) G.wrap([x, Y + 0.78, z], 0.25, 4);
-  const F = [...[-1, 1].flatMap((s) => [11.8, 17.4, 23, 28.6].map((z) => [s * (jx + 0.2), z])), ...[-6.7, 0, 6.7].map((x) => [x, h1 + 0.18])]; if (!low) for (const [x, z] of F) { T.pole([x, Y - 0.35, z], [x, 0.5, z], 0.17, 150, 0.17, lod ? 6 : 12); G.wrap([x, Y - 0.62, z], 0.19, 2); G.wrap([x, 0.85, z], 0.19, 2); if (!lod) T.rope([[x, Y - 0.35, z], [x * (abs(z - h1) < 1 ? 1 : 0.96), Y + 0.06, z - (abs(z - h1) < 1 ? 0.12 : 0)]], 0.03); }
+  const F = [...[-1, 1].flatMap((s) => [11.8, 17.4, 23, 28.6].map((z) => [s * (jx + 0.2), z])), ...[-6.7, 0, 6.7].map((x) => [hc + x, h1 + 0.18])]; if (!low) for (const [x, z] of F) { T.pole([x, Y - 0.35, z], [x, 0.5, z], 0.17, 150, 0.17, lod ? 6 : 12); G.wrap([x, Y - 0.62, z], 0.19, 2); G.wrap([x, 0.85, z], 0.19, 2); if (!lod) T.rope([[x, Y - 0.35, z], [x * (abs(z - h1) < 1 ? 1 : 0.96), Y + 0.06, z - (abs(z - h1) < 1 ? 0.12 : 0)]], 0.03); }
   // two ladders down to the boats
-  for (const [x, z, d] of [[jx + 0.16, 24.3, [1, 0]], [-5.2, h1 + 0.16, [0, 1]]]) { const p = [d[1], d[0]], q = (s, y) => [x + p[0] * s, y, z + p[1] * s]; for (const s of [-0.4, 0.4]) T.pole(q(s, -1.3), q(s, Y + 0.95), 0.075, 90, 0.065, low ? 4 : 7); if (!low) for (let y = -0.9; y < Y + 0.8; y += 0.36) T.pole(q(-0.5, y), q(0.5, y), 0.045, 120, 0.045, lod ? 4 : 6); }
+  for (const [x, z, d] of [[jx + 0.16, 24.3, [1, 0]], [hc - 4.4, h1 + 0.16, [0, 1]]]) { const p = [d[1], d[0]], q = (s, y) => [x + p[0] * s, y, z + p[1] * s]; for (const s of [-0.4, 0.4]) T.pole(q(s, -1.3), q(s, Y + 0.95), 0.075, 90, 0.065, low ? 4 : 7); if (!low) for (let y = -0.9; y < Y + 0.8; y += 0.36) T.pole(q(-0.5, y), q(0.5, y), 0.045, 120, 0.045, lod ? 4 : 6); }
   T.poles.length = from; mb.ea = mb.eb = mb.ec = 0; return mb.build();
 }
 // the mole's line at t 0..1: its place and the way it runs
@@ -6345,7 +6404,7 @@ function meshPierRacks(lod) {
 }
 // the boats' lines: from their posts to the jetty's, and the anchored one's down into the water
 function meshPierLines(lod) {
-  const mb = new MB(1 << 13), T = fisherTools(mb, lod).T, Y = PIERQ.y + 0.78, W = [[2.87, 9], [2.87, 20.2], [2.87, 31.4], [-2.87, 25.8], [-9.8, 37.72]]; if (lod > 1) { T.wood(90); T.pole([0, -9, 20], [0, -9.2, 20], 0.05, 90, 0.05, 3); mb.ea = mb.eb = mb.ec = 0; return mb.build(); }
+  const mb = new MB(1 << 13), T = fisherTools(mb, lod).T, Y = PIERQ.y + 0.78, W = [[2.87, 9], [2.87, 20.2], [2.87, 31.4], [-2.87, 25.8], [-9.9, 37.72]]; if (lod > 1) { T.wood(90); T.pole([0, -9, 20], [0, -9.2, 20], 0.05, 90, 0.05, 3); mb.ea = mb.eb = mb.ec = 0; return mb.build(); }
   PIERB.afloat.forEach(([x, z, a, v]) => { const H = PIER_HULLS[v]; for (const e of [1, -1]) { const l = H.L / 2 * 1.05 + 0.05, p = [x + cos(a) * l * e, H.D * (1 + (e > 0 ? 0.62 : 0.46)) + 0.34 - 0.34, z - sin(a) * l * e]; let q; if (v === 3) { if (e < 0) continue; q = [x + cos(a) * (l + 3.2), -0.9, z - sin(a) * (l + 3.2)]; } else { const w = W.reduce((m, c) => (hypot(c[0] - p[0], c[1] - p[2]) < hypot(m[0] - p[0], m[1] - p[2]) ? c : m)); q = [w[0], Y, w[1]]; } const n = lod ? 4 : 12; T.rope(Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [mix(p[0], q[0], t), mix(p[1], q[1], t) - 0.35 * 4 * t * (1 - t) * (v === 3 ? 0.4 : 1), mix(p[2], q[2], t)]; }), 0.034); } });
   mb.ea = mb.eb = mb.ec = 0; return mb.build();
 }

@@ -179,7 +179,7 @@ function meshTreeBed(lod) {
 }
 // water landing: steps from the coping down to the water between cheek walls (+z = water)
 function meshLanding(lod) {
-  const mb = new MB(1024), w = 2.6, n = 21, ze = 0.3 + n * 0.3, top = (z) => -max(z - 0.3, 0) * 0.6 + 0.3;
+  const mb = new MB(1024), w = 2.6, n = 24, ze = 0.3 + n * 0.3, top = (z) => -max(z - 0.3, 0) * 0.6 + 0.3;
   mb.mat = M.TRIM; mb.box(-w - 0.4, -0.3, -0.9, w + 0.4, 0.04, 0.3, 0.03);
   mb.box(-w - 0.4, -0.45, -1.36, w + 0.4, -0.1, -0.88, 0.03); // and a step up to it from the land
   mb.mat = M.STEP;
@@ -193,13 +193,15 @@ function meshLanding(lod) {
   mb.mat = M.QUAY; mb.quad(mb.v(-w - 0.4, -n * 0.18, ze, 0, 0, 1), mb.v(w + 0.4, -n * 0.18, ze, 0, 0, 1), mb.v(w + 0.4, -7.4, ze, 0, 0, 1, 0.6), mb.v(-w - 0.4, -7.4, ze, 0, 0, 1, 0.6));
   for (const sd of [-1, 1]) {
     const xi = sd * w, xo = sd * (w + 0.4);
-    for (let k = 0; k < 7; k++) {
-      const za = mix(0.3, ze, k / 7), zb = mix(0.3, ze, (k + 1) / 7), ya = top(za), yb = top(zb);
+    for (let k = 0; k < 8; k++) { // (as far as the post; beyond it no higher than the steps)
+      const e = ze - 0.75, za = k < 7 ? mix(0.3, e, k / 7) : e, zb = k < 7 ? mix(0.3, e, (k + 1) / 7) : ze, o = k < 7 ? 0 : 0.36, ya = top(za) - o, yb = top(zb) - o;
       mb.mat = M.QUAY; mb.quad(mb.v(xo, ya, za, sd, 0, 0), mb.v(xo, yb, zb, sd, 0, 0), mb.v(xo, -7.4, zb, sd, 0, 0, 0.6), mb.v(xo, -7.4, za, sd, 0, 0, 0.6));
       mb.mat = M.TRIM; mb.quad(mb.v(xi, ya, za, -sd, 0, 0), mb.v(xi, yb, zb, -sd, 0, 0), mb.v(xi, yb - 0.5, zb, -sd, 0, 0, 0.7), mb.v(xi, ya - 0.5, za, -sd, 0, 0, 0.7));
       mb.quad(mb.v(xi, ya, za, -sd * 0.3, 1, 0.3), mb.v(xi, yb, zb, -sd * 0.3, 1, 0.3), mb.v(xo, yb, zb, sd * 0.3, 1, 0.3), mb.v(xo, ya, za, sd * 0.3, 1, 0.3));
     }
   }
+  // each wall ends in a square post standing in the water, a flat stone on it
+  for (const sd of [-1, 1]) { const x = sd * (w + 0.2), z = ze - 0.75; mb.mat = M.QUAY; mb.box(x - 0.46, -7.4, z - 0.46, x + 0.46, -2.42, z + 0.46, 0.02); mb.mat = M.TRIM; mb.box(x - 0.56, -2.42, z - 0.56, x + 0.56, -2.2, z + 0.56, 0.04); if (!lod) mb.box(x - 0.52, -3.2, z - 0.52, x + 0.52, -3.02, z + 0.52, 0.03); }
   return mb.build();
 }
 function meshUrn() { const mb = new MB(256); mb.mat = M.TRIM; mb.lathe([[0.26, 0], [0.3, 0.05], [0.3, 0.1], [0.16, 0.2], [0.2, 0.34], [0.42, 0.62], [0.47, 0.84], [0.4, 0.98], [0.44, 1.04], [0.4, 1.08], [0.3, 1.02]], { seg: 12 }); return mb.build(); }

@@ -114,7 +114,8 @@ function buildWorld() {
   put(type([meshCascades()], K.CASCADE), 0, 0, 0);
 
   const hard = { domes: [], halls: [], villas: [], shapes: [], solids: [], groups: { bell: [], complex: [] } };
-  populate({ tPost, type, put, paint, MAP, LANDMAP, balRun, gH: land.heightAt, gD: land.drawnAt, look: land.lookAt, hard });
+  const onSheet = (f) => Object.assign((x, z, n) => (!n && onWalkSheet(x, z) ? max(f(x, z), walkBehind(x, z)) : f(x, z, n)), { raw: f }); // (behind the walks' walls)
+  populate({ tPost, type, put, paint, MAP, LANDMAP, balRun, gH: onSheet(land.heightAt), gD: onSheet(land.drawnAt), look: land.lookAt, hard });
   // once all is planted (what grows wild looks at the map as it was): the borders of the fields and the ground of the groves
   // are grass, never a strip of bare sand, and where fields lie in the desert the grass thins out round them, raggedly
   // (so too where the plain's green would stop short, within 16 m, the shore turning away from it: in long lobes there)

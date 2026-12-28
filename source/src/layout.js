@@ -654,9 +654,53 @@ const terrainH = (x, z) => {
     h = mix(h, d < 0 ? max(-6, d * 0.17) : d * 0.128, sstep(-952, -936, z) * sstep(-860, -882, z) * sstep(-40, -20, d) * sstep(38, 12, d));
   }
   if (eased && plotted) h = vilaRamp(x, z, h);
+  if (eased && plotted && grading > 98 && walksOn) h = walkLand(x, z, h);
   if (r > 4800) h = max(h, sstep(4800, 6000, r) * (1 - sstep(6300, 7100, r)) * (82 + 90 * fbm(x / 1400 + 3, z / 1400 + 6, 3) + dunes(x, z) * 0.6) - 12);
   return h;
 };
+// ---- the stone walks lie level from kerb to kerb and only climb along their length: the land under each is cut to its own line, a little below the hill's; it runs
+// out into the land by a bank, or, where the ground rises too steeply beside it, behind a wall (meshWalkWall, src/meshes.js) as high as the cut
+// walkOut: the ground behind those walls as it is seen (its fine sheet), not the trench the coarse land keeps clear of them
+let walksOn = true, walkOut = false, WLK = null;
+const WLK_G = LV > 1 ? 2.3 : 1.35, WLK_T = 0.55; // that trench beyond the wall, the wall's thickness
+const walkEdge = (K) => K.hw + 0.34; // (the kerb's outer side: the wall's face)
+const walkLines = () => {
+  if (WLK) return WLK; const was = walksOn; walksOn = false;
+  const H = hallWays(), all = [...H, way(), ...eastWays()];
+  WLK = [...[2, 3, 10, 13, 15, 16, 19, 20, 21, 22, 26, 27, 28, 31, 32].map((i) => [H[i], HALLW_HW]), [way(), WAY_HW]].map(([W, hw]) => {
+    const n = ceil(W.len / 3), e = hw + 3, A = [], sm = (Y, q, pin) => { for (; q--;) Y = Y.map((y, i) => (i && i < n ? mix(y, (Y[i - 1] + Y[i + 1]) / 2, 0.9) : pin ? y : mix(y, Y[i ? n - 1 : 1], 0.5))); return Y; };
+    for (let i = 0; i <= n; i++) { const s = i / n * W.len; let j = 1; while (j < W.P.length - 1 && W.P[j][2] < s) j++; const a = W.P[j - 1], b = W.P[j], l = b[2] - a[2] || 1, t = (s - a[2]) / l; A.push([mix(a[0], b[0], t), mix(a[1], b[1], t), -(b[1] - a[1]) / l, (b[0] - a[0]) / l]); }
+    const C = A.map((p) => terrainH(p[0], p[1])), off = (d) => A.map((p) => terrainH(p[0] + p[2] * d, p[1] + p[3] * d)), S = [off(e), off(-e)];
+    const Y = sm(C.map((c, i) => c - (i && i < n ? clamp(c - min(S[0][i], S[1][i]) - 0.45, 0, 0.9) : 0)), 12, true);
+    // how far each side is walled: not by its ends, nor where another way comes near
+    const V = S.map((T, q) => sm(A.map((p, i) => { const s = i / n * W.len, x = p[0] + p[2] * e * (q ? -1 : 1), z = p[1] + p[3] * e * (q ? -1 : 1); return sstep(0.7, 1.15, T[i] - Y[i]) * sstep(5, 9, min(s, W.len - s)) * sstep(2, 6, spokeLat(x, z) - KERB.road) * (all.some((O) => { if (O === W) return false; const w = wayNear(O, x, z); return w && w[0] < 7; }) ? 0 : 1); }), 2));
+    return { W, hw, n, Y, V, A };
+  });
+  walksOn = was; return WLK;
+};
+const walkAt = (F, u) => { const i = min(floor(u), F.length - 2); return mix(F[i], F[i + 1], u - i); };
+const walkLand = (x, z, h) => {
+  if (x > 720 || z > 460 || z < -1010 || x < -1050) return h;
+  let a = 0, sy = 0, sw = 0; const L = walkLines(), low = LV > 1;
+  for (const K of L) {
+    const w = wayNear(K.W, x, z); if (!w || w[0] > K.hw + 13) continue;
+    const u = clamp(w[1] / K.W.len * K.n, 0, K.n), y = walkAt(K.Y, u), v = walkAt(K.V[w[2] * -w[5] + w[3] * w[4] > 0 ? 0 : 1], u), f = w[0] - walkEdge(K);
+    let q = 1 - sstep(low ? 1.3 : 0.5, (low ? 2 : 1) + clamp(3 * abs(h - y), 3.5, 9), f);
+    if (v > 0.01) q = f < (walkOut ? WLK_T * 0.7 : WLK_T + WLK_G) ? 1 : q * (1 - v);
+    if (w[1] < 0.01 || w[1] > K.W.len - 0.01) q *= sstep(1.6, 0, w[0] * abs(w[2] * w[4] + w[3] * w[5])); // (nothing past its ends)
+    const g = q * q / (w[0] * w[0] + 4); a = max(a, q); sy += g * y; sw += g;
+  }
+  if (!a) return h;
+  // (they twist to an avenue's or another way's slope in the last steps before it)
+  a *= sstep(0, 3.5, hypot(x, z) < 775 ? spokeLat(x, z) - KERB.road : 9); if (a) for (const O of eastWays()) { const w = wayNear(O, x, z); if (w) a *= sstep(0, 3.5, w[0] - WAY_HW - 0.2); }
+  if (a && nearOasis(x, z)) a *= sstep(1.6, 0.8, sy / sw - h); // (the pond's bed stays under its own fine bank)
+  return a ? mix(h, sy / sw, a) : h;
+};
+// (whether a place is on that sheet)
+const onWalkSheet = (x, z) => x < 740 && z < 480 && z > -1030 && x > -1070 && walkLines().some((K) => { const w = wayNear(K.W, x, z); if (!w) return false; const f = w[0] - walkEdge(K); return f > WLK_T && f < WLK_G * 2.3 + WLK_T && walkAt(K.V[w[2] * -w[5] + w[3] * w[4] > 0 ? 0 : 1], clamp(w[1] / K.W.len * K.n, 0, K.n)) > 0.01; });
+const walkBehind = (x, z) => { walkOut = true; const h = terrainH(x, z); walkOut = false; return h; };
+// metres off the walks laid so (the land's squares are cut finer along them)
+const offWalkLines = (x, z) => (x > 740 || z > 480 || z < -1030 || x < -1070 ? 99 : walkLines().reduce((d, K) => { const w = wayNear(K.W, x, z); return w ? min(d, w[0] - K.hw) : d; }, 99));
 // the same without the eastern ways after the first
 const landUnplotted = (x, z) => { plotted = false; const h = terrainH(x, z); plotted = true; return h; };
 const landWas = (x, z) => { const g = grading, e = eased; grading = 1; eased = false; const h = terrainH(x, z); grading = g; eased = e; return h; };
