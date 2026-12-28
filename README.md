@@ -91,7 +91,7 @@ The prompt also tells Claude how to check its own work: a separate subagent that
 
 ### From Atlantis to Luxor
 
-Luxor is a transformation of [Atlantis](https://github.com/Noniv/atlantis) by Maksymilian Dendura (MIT), keeping its engine and following the same rules in [`prompt.txt`](prompt.txt): everything procedural in one HTML file, the same performance budget, and the same verification loop (an independent visual critic over the six review shots and the fly-through, plus GPU timing). Section 0 of [`artstyle.md`](artstyle.md) maps every Atlantis element onto its Luxor counterpart; the concept art still shows Atlantis and serves only as the bar for rendering quality.
+Luxor is a transformation of [Atlantis](https://github.com/Noniv/atlantis) by Maksymilian Dendura (MIT), keeping its engine and following the same rules in [`prompt.txt`](prompt.txt): everything procedural in one HTML file, the same performance budget, and the same verification loop (an independent visual critic over the six review shots and the fly-through, plus GPU timing). Section 0 of [`artstyle.md`](artstyle.md) maps every Atlantis element onto its Luxor counterpart; the concept art still shows Atlantis and serves only as the bar for rendering quality. The tilapia in the House of the Bee's pool swim after the fish of his [Abyssal Garden](https://github.com/Noniv/abyssal-garden) (MIT).
 
 Known limitations from the last review: some broadleaf hedges and shrubs still read as stippled leaf cards, and the electrum caps of the obelisks look dark from the review viewpoints.
 

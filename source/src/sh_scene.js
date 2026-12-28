@@ -139,6 +139,11 @@ fn transform(v: VI) -> VO {
     let go = far * (cos(a0) * vec3f(.31, .83, .37) * .7 + cos(a1) * vec3f(.87, 1.9, 1.03) * .3) + .05 * cos(a2) * vec3f(4.1, 5.3, 4.7); let d = normalize(vec2f(go.x, go.z) + vec2f(1e-4, 0.)); let wing = max(abs(l.z) - .03, 0.) * sin(view.cam.w * 61. + ph.x * 9.);
     lp = far * (sin(a0) * .7 + sin(a1) * .3) + .05 * sin(a2) + vec3f(l.x * d.x - l.z * d.y, l.y + wing, l.x * d.y + l.z * d.x); vn = vec3f(vn.x * d.x - vn.z * d.y, vn.y, vn.x * d.y + vn.z * d.x);
   }
+  if (mat == 2u && (it.tint >> 24u) == 248u) { // the pool's fish (meshPoolFish): each round it in an oval of its own, now slower, now quicker, its tail beating
+    let c = round(lp / 4.); let l = lp - c * 4.; let k = (c.x + 1.) + (c.z + 1.) * 3.; let t = view.cam.w * view.misc.w; let far = vec2f(vec2u(it.tint, it.tint >> 8u) & vec2u(255u)) / 16. * (.46 + .035 * ((k * 3.) % 7.) + .02 * sin(t * .19 + k * 2.));
+    let a = k * .9 + t * .1 + .32 * sin(t * .27 + k * 1.9); let d = normalize(vec2f(-far.x * sin(a), far.y * cos(a))); let z = l.z + sin(view.cam.w * 6.5 + k * 5. + l.x * 14.) * .16 * max(.06 - l.x, 0.) * view.misc.w;
+    lp = vec3f(far.x * cos(a) + l.x * d.x - z * d.y, l.y - f32((it.tint >> 16u) & 255u) * .01 + .035 * sin(t * .4 + k * 2.3), far.y * sin(a) + l.x * d.y + z * d.x); vn = vec3f(vn.x * d.x - vn.z * d.y, vn.y, vn.x * d.y + vn.z * d.x);
+  }
   var wp = org + qrot(q, lp); if (it.tint == 0xfcffffffu) { wp += deadSway(lp); }
   if (mat == 17u) {
     // the sea's rings follow the camera; each train fades where the rings get too coarse
