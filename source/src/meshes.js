@@ -6852,3 +6852,12 @@ function meshBees(n, seed, lod) {
     T.dye(246)(); for (const s of [-1, 1]) for (const u of [-1, 1]) T.face([[x + 0.022, y + 0.018, z + s * 0.008], [x + 0.03, y + 0.034, z + s * 0.062], [x - 0.004, y + 0.036, z + s * 0.07], [x - 0.012, y + 0.02, z + s * 0.012]], [0, u, 0]); }
   mb.ea = mb.eb = mb.ec = 0; return mb.build();
 }
+// ======== the east coast: the low mud kerb that holds the wheat's earth from the beach, along the line where the green ends, worn round at the top and at both ends. O: its middle; land: the ground's height
+const COSTA_KERB = { z0: -151, z1: -65.5, off: 3 };
+const costaKerbLine = () => { const G = costaL('G'), P = []; for (let i = 0; i < G.length; i++) { const [x, z] = G[i]; const a = G[max(0, i - 1)], b = G[min(G.length - 1, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]), X = x - (b[1] - a[1]) / l * COSTA_KERB.off, Z = z + (b[0] - a[0]) / l * COSTA_KERB.off; if (Z > COSTA_KERB.z0 && Z < COSTA_KERB.z1) P.push([X, Z, 0]); } return P; };
+function meshCostaKerb(lod, land, O) {
+  const mb = new MB(1 << 14), G = fisherTools(mb, lod), { T } = G, D = ditchLine(costaKerbLine().map(([x, z]) => [x - O[0], z - O[1], 0])), st = ditchStops(D.L, lod > 1 ? 6 : lod ? 2.4 : 1.1), g = (p) => land(p[0] + O[0], p[2] + O[1]);
+  const sec = (s) => { const e = sstep(0, 1.6, s) * sstep(0, 1.6, D.L - s), n = (k) => (lod > 1 ? 0 : 0.09 * (fbm(s * 0.8 + k * 7, k * 3.1, 2) - 0.5)), c = D.f(s, 0), y = g(c); return [[-0.62, -0.5], [-0.42, 0.06], [-0.27, 0.33], [0, 0.42], [0.27, 0.33], [0.42, 0.06], [0.62, -0.5]].map(([d, v], k) => { const p = D.f(s, d * mix(0.7, 1, e) + n(k)), q = !k || k === 6 ? min(g(p), y) - 0.35 : y + v * mix(0.1, 1, e) + n(k + 9) * e; return [p[0], q, p[2]]; }); };
+  let A = null; st.forEach((s, i) => { const B = sec(s), o = D.f(s, 1), c = D.f(s, 0), r = [o[0] - c[0], o[2] - c[2]]; if (A) for (let k = 0; k < 6; k++) { const u = [-1, -0.75, -0.35, 0.35, 0.75, 1][k]; T.mud(([70, 118, 140, 140, 118, 70][k] + (lod ? 0 : 22 * h2(i + k * 31, 5))) | 0); T.face([A[k], B[k], B[k + 1], A[k + 1]], [r[0] * u, 1 - abs(u) + 0.15, r[1] * u]); } A = B; });
+  mb.ea = mb.eb = mb.ec = 0; return mb.build();
+}

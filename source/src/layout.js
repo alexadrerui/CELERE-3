@@ -189,6 +189,25 @@ const caisLand = (x, z, h) => { if (!nearCais(x, z)) return h; const [u, v] = ca
 // (nothing planted there by the land; in the ditch's part of the field, its wheat only)
 const inCaisField = (u, v) => offRect(u, v, 7, 53, -65, -42) <= 0;
 const inCais = (x, z) => { if (!nearCais(x, z)) return false; const [u, v] = caisUV(x, z), C = CAISP; return offRect(u, v, -34, 50, -26.5, 6) <= 0 || offRect(u, v, -47, -30, -18, 0) <= 0 || offRect(u, v, -14, 47, 0, 50) <= 0 || offRect(u, v, C.house[0] - 11.8, C.house[0] + 11.8, C.house[1] - 8, C.house[1] + 11.8) <= 0 || offRect(u, v, 49.6, 60.4, -49, 16) <= 0 || inCaisField(u, v) || offRect(u, v, -32, -6, -36, -26) <= 0 || caisWays().some((W) => { const w = wayNear(W, x, z); return w && w[0] < HALLW_HW + 1.4; }); };
+// the east coast: the line of the water (two coves, two points) and where the green ends, both from north to south (z always growing); the land's height behind the beach along z; the foot path from the eastern lane to the shade on the
+// southern cove. costaD: metres inland of such a line
+const COSTA = { S: [[1078, -76], [1060, -63], [1046, -52], [1035, -40], [1023, -26], [1014, -9], [1019, 8], [1038, 17], [1050, 26], [1046, 37], [1026, 43], [1012, 55], [1009, 70], [1017, 84], [1036, 91], [1044, 101], [1036, 113], [1022, 126], [1014, 140], [1012, 156], [1014, 178]],
+  G: [[1012, -178], [1004, -160], [1010, -142], [1003, -126], [1006, -112], [1010, -94], [1003, -76], [1008, -60], [998, -44], [1000, -28], [990, -10], [993, 8], [1006, 20], [1009, 32], [998, 44], [986, 58], [984, 74], [992, 88], [1006, 98], [1004, 112], [994, 128], [992, 150], [1006, 178]],
+  Y: [[-80, 6], [-56, 5.9], [-42, 5.5], [-28, 5.1], [-8, 5.6], [14, 6.1], [28, 6.7], [42, 7.4], [70, 7.6], [112, 7.7], [140, 7.5], [180, 7]], hw: 1.35, P: [[771.5, 26.8], [784, 25.6], [800, 24.6], [820, 22.4], [836, 17.4], [850, 11.6], [870, 9], [890, 9], [925, 11], [960, 12.5], [977, 21], [986.5, 36], [993, 51], [995.5, 58]] };
+let COSTL = null, CPATH = null, CPY = null, costaPathOn = true; const costaL = (k) => (COSTL ||= { S: curveOf(COSTA.S, 7), G: curveOf(COSTA.G, 7) })[k], costaPath = () => (CPATH ||= wayOf(curveOf(COSTA.P, 8), [0, 0], [0, 0]));
+const costaD = (k, x, z) => { const L = costaL(k); let b = 1e9, X = null; for (let i = 0; i + 1 < L.length; i++) { const [ax, az] = L[i], [bx, bz] = L[i + 1], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), d = (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2; if (d < b) b = d; if (X === null && z <= bz) X = mix(ax, bx, max(0, (z - az) / (bz - az || 1))); } return sqrt(b) * (x < (X ?? L.at(-1)[0]) ? 1 : -1); };
+const costaBox = (x, z) => x > 930 && x < 1130 && z > -178 && z < 178, offCostaPath = (x, z) => { const w = x > 755 && x < 1015 && z > -10 && z < 80 && wayNear(costaPath(), x, z); return w ? w[0] : 99; }, nearCosta = (x, z) => (costaBox(x, z) && costaD('G', x, z) < 24) || offCostaPath(x, z) < 12;
+// (nothing planted there by the land: past the green's edge, on the path)
+const inCosta = (x, z) => offCostaPath(x, z) < COSTA.hw + 2.1 || (costaBox(x, z) && z > -166 && z < 166 && costaD('G', x, z) < 1.5);
+// (metres off the water's line and the path, where the land's squares are cut finer)
+const offCosta = (x, z) => min(x > 985 && x < 1090 && z > -82 && z < 172 ? abs(costaD('S', x, z)) + 6 : 99, offCostaPath(x, z) + 6);
+const costaTop = (s) => { const n = 60, L = costaPath(); if (!CPY) { costaPathOn = false; const Y = Array.from({ length: n + 1 }, (_, i) => { const l = L.len * i / n; let k = 0; while (k + 2 < L.P.length && L.P[k + 1][2] < l) k++; const a = L.P[k], b = L.P[k + 1], t = clamp((l - a[2]) / (b[2] - a[2] || 1), 0, 1); return terrainH(mix(a[0], b[0], t), mix(a[1], b[1], t)); }); costaPathOn = true; CPY = Y.map((_, i) => { const r = min(i, n - i, 3); let q = 0, w = 0; for (let k = -r; k <= r; k++) { q += Y[i + k] * (4 - abs(k)); w += 4 - abs(k); } return q / w; }); } const u = clamp(s / L.len * n, 0, n - 0.001), i = floor(u); return mix(CPY[i], CPY[i + 1], u - i); };
+const costaLand = (x, z, h) => {
+  if (costaBox(x, z) && z > -80) { const g = costaD('G', x, z); if (g < 22) { const s = costaD('S', x, z) + 2.4 * (fbm(x / 11 + 3, z / 11 + 8, 2) - 0.5); if (s > -50) {
+    const Y = COSTA.Y; let i = 0; while (i < Y.length - 2 && z > Y[i + 1][0]) i++; const top = mix(Y[i][1], Y[i + 1][1], clamp((z - Y[i][0]) / (Y[i + 1][0] - Y[i][0]), 0, 1)), n = s < 0 ? max(-6, s * 0.17) : top * (s / (s + max(0, 15 - g))) ** 1.35 + 0.5 * (fbm(x / 17, z / 17, 2) - 0.5) * sstep(2, 12, s);
+    h = mix(h, n, sstep(-79, -52, z) * sstep(176, 140, z) * sstep(21, 11, g) * sstep(-50, -24, s)); } } }
+  const w = costaPathOn && x > 755 && x < 1015 && z > -10 && z < 80 && wayNear(costaPath(), x, z); if (w && w[0] < 14) { const low = LV > 1 ? 1.4 : 0, t = costaTop(w[1]); h = mix(h, t, sstep(COSTA.hw + 0.5 + low + max(2.5, 2.8 * abs(t - h)), COSTA.hw + 0.5 + low, w[0])); }
+  return h; };
 // the House of the Bee by the north-west avenue: its frame (u out along the avenue, v away from it; the meshes' x and z), the levels of its garden, of the walk through its gate and of the work yard, where its ditch goes out under the quay (its angle)
 const BEESP = { x: -428.682, z: -247.5, yaw: 150 * DEG, g: 10.14, m: 10.52, y: 11.45, out: 212.955 }, BCOS = cos(BEESP.yaw), BSIN = sin(BEESP.yaw), beesUV = (x, z) => { const a = x - BEESP.x, b = z - BEESP.z; return [a * BCOS - b * BSIN, a * BSIN + b * BCOS]; }, beesXZ = (u, v) => [BEESP.x + u * BCOS + v * BSIN, BEESP.z - u * BSIN + v * BCOS];
 const beesBox = (x, z) => x > -490 && x < -350 && z > -345 && z < -212, nearBees = (x, z) => { if (!beesBox(x, z)) return false; const [u, v] = beesUV(x, z); return u > -53 && u < 35 && v > 4 && v < 67; };
@@ -672,6 +691,7 @@ const terrainH = (x, z) => {
   }
   if (eased && plotted) h = vilaRamp(x, z, h);
   if (eased && plotted && grading > 98 && walksOn) h = walkLand(x, z, h);
+  if (eased && plotted) h = costaLand(x, z, h);
   if (r > 4800) h = max(h, sstep(4800, 6000, r) * (1 - sstep(6300, 7100, r)) * (82 + 90 * fbm(x / 1400 + 3, z / 1400 + 6, 3) + dunes(x, z) * 0.6) - 12);
   return h;
 };
@@ -717,7 +737,7 @@ const walkLand = (x, z, h) => {
 const onWalkSheet = (x, z) => x < 740 && z < 480 && z > -1030 && x > -1070 && walkLines().some((K) => { const w = wayNear(K.W, x, z); if (!w) return false; const f = w[0] - walkEdge(K); return f > WLK_T && f < WLK_G * 2.3 + WLK_T && walkAt(K.V[w[2] * -w[5] + w[3] * w[4] > 0 ? 0 : 1], clamp(w[1] / K.W.len * K.n, 0, K.n)) > 0.01; });
 const walkBehind = (x, z) => { walkOut = true; const h = terrainH(x, z); walkOut = false; return h; };
 // metres off the walks laid so (the land's squares are cut finer along them)
-const offWalkLines = (x, z) => (offBees(x, z) <= 0 ? 0 : x > 740 || z > 480 || z < -1030 || x < -1070 ? 99 : walkLines().reduce((d, K) => { const w = wayNear(K.W, x, z); return w ? min(d, w[0] - K.hw) : d; }, offBees(x, z)));
+const offWalkLines = (x, z) => (offBees(x, z) <= 0 ? 0 : x > 755 && z > -90 && z < 180 ? offCosta(x, z) : x > 740 || z > 480 || z < -1030 || x < -1070 ? 99 : walkLines().reduce((d, K) => { const w = wayNear(K.W, x, z); return w ? min(d, w[0] - K.hw) : d; }, offBees(x, z)));
 // the same without the eastern ways after the first
 const landUnplotted = (x, z) => { plotted = false; const h = terrainH(x, z); plotted = true; return h; };
 const landWas = (x, z) => { const g = grading, e = eased; grading = 1; eased = false; const h = terrainH(x, z); grading = g; eased = e; return h; };
