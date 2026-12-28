@@ -216,7 +216,7 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
     put(...f); paint(x, z, 1.5, 0, 0, 1.2); paint(x, z, 1.5, 1, 255, 1.2);
   }
   // vines over the quay walls; here and there steps down to the water
-  const tLanding = type([meshLanding(0), meshLanding(1)], K.SOLID, 75, 1e9, 1500);
+  const tLanding = type([meshLanding(0), meshLanding(1)], K.SOLID, 75, 1e9, 1500), landings = [];
   for (const [f, land] of [[RB.moat, 1], [RB.civ, -1], [RB.mid, 1], [RB.chi, -1], [RB.cho, 1], [RB.gar, -1], [RB.out, 1]]) {
     let next = rr(10, 50);
     for (let t = 0; t < TAU;) {
@@ -225,7 +225,7 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
       const nx = tz / l * -land, nz = -tx / l * -land;
       next -= 2.7;
       if (f === RB.out && abs(angd(t, RIV_MOUTH.t)) * R < 16) { t += 2.7 / l; continue; } // river mouth: see below
-      if (next < 0 && f !== RB.moat && f !== RB.chi && f !== RB.cho && spokeLat(x, z) > 18) { put(tLanding, x + nx * 0.25, 10.3, z + nz * 0.25, 1, qYaw(atan2(nx, nz))); next = rr(45, 85); t += 6 / l; continue; }
+      if (next < 0 && f !== RB.moat && f !== RB.chi && f !== RB.cho && spokeLat(x, z) > 18) { put(tLanding, x + nx * 0.25, 10.3, z + nz * 0.25, 1, qYaw(atan2(nx, nz))); landings.push([x + nx * 0.25, z + nz * 0.25, atan2(nx, nz)]); next = rr(45, 85); t += 6 / l; continue; }
       // (Luxor's quay walls are bare stone: no vines hang over them)
       t += 2.7 / l;
     }
@@ -877,7 +877,10 @@ function populate({ tPost, type: typeAny, put: putAny, paint, MAP, LANDMAP, balR
     { const pom = [0, 1].map((v) => type(TL.map((l) => meshPom(v, l)), K.LEAF, ...QL([60, 150, 3400, 0, 0, 260], [80, 190, 3400, 0, 0, 330], [60, 160, 3400, 1500, 0, 400]))), red = [0, 1].map((v) => type([meshPomFruit(v, low ? 1 : 0), meshPomFruit(v, 1)], K.SOLID, low ? 1 : 45, 1e9, 220)); [[-16.3, 17.2], [-16.4, 21.8], [-16.3, 26.2]].forEach(([u, v], i) => { const [x, z] = beesXZ(u, v), n = i & 1, s = rr(0.72, 0.84), q = qYaw(rng() * TAU), g = rr(0.92, 1.1), y = land(u, v); putAny(pom[n], x, y, z, s, q, rgb(0.4 * g, 0.52 * g, 0.26 * g, 0.5)); putAny(red[n], x, y, z, s, q); }); }
     for (const [u, v] of [[25.2, 31.5], [25, 41.6], [24.6, 58], [15, 58.4], [5.5, 58.2], [-3, 57.4], [-10.5, 56.2], [-9.8, 49.6]]) { const n = (rng() * 2) | 0, [x, z] = beesXZ(u, v); putAny(trees.olive[n], x, land(u, v) - 0.1, z, rr(0.5, 0.62), qYaw(rng() * TAU), tintOf('olive', n), rr(0.95, 1.12)); }
     // the bees (tint: 249, and how far they stray along u, up and along v, in sixteenths of a metre): before the hives' mouths, over the flowers, by the pool
-    { const swarm = [9, 6].map((n, i) => type(low ? [meshBees(n, i * 5, 1)] : [meshBees(n, i * 5, 0), meshBees(n, i * 5, 1)], K.SOLID, low ? 1e9 : 14, 1e9, 75, 0, NO_MIRROR | NO_SHADOW | NO_BAKE | NO_NEAR)), stray = (a, b, c) => rgb(a * 16 / 255, b * 16 / 255, c * 16 / 255, 249 / 255); for (const v of [44.4, 51.1]) for (const u of [-37, -28.4, -19.8]) S(swarm[0], 0, 0, 0, u, v + (v > 50 ? 0.35 : 0), P.g + 2.2, 0, { hit: -1, tint: stray(4.6, 1, v > 50 ? 0.55 : 1.1) }); for (const [a, b, c, d] of BEE_BEDS) S(swarm[1], 0, 0, 0, (a + b) / 2, (c + d) / 2, P.g + 1.25, 0, { hit: -1, tint: stray((b - a) * 0.52, 0.38, (d - c) * 0.52) }); S(swarm[1], 0, 0, 0, BEE_POOL.u, BEE_POOL.v, P.g + 0.8, 0, { hit: -1, tint: stray(3.4, 0.4, 1.6) }); }
+    { const swarm = [9, 6].map((n, i) => type(low ? [meshBees(n, i * 5, 1)] : [meshBees(n, i * 5, 0), meshBees(n, i * 5, 1)], K.SOLID, low ? 1e9 : 14, 1e9, 75, 0, NO_MIRROR | NO_SHADOW | NO_BAKE | NO_NEAR)), stray = (a, b, c) => rgb(a * 16 / 255, b * 16 / 255, c * 16 / 255, 249 / 255); for (const v of [44.4, 51.1]) for (const u of [-37, -28.4, -19.8]) S(swarm[0], 0, 0, 0, u, v + (v > 50 ? 0.35 : 0), P.g + 2.2, 0, { hit: -1, tint: stray(4.6, 1, v > 50 ? 0.55 : 1.1) }); for (const [a, b, c, d] of BEE_BEDS) S(swarm[1], 0, 0, 0, (a + b) / 2, (c + d) / 2, P.g + 1.25, 0, { hit: -1, tint: stray((b - a) * 0.52, 0.38, (d - c) * 0.52) }); S(swarm[1], 0, 0, 0, BEE_POOL.u, BEE_POOL.v, P.g + 0.8, 0, { hit: -1, tint: stray(3.4, 0.4, 1.6) });
+      // the boat of the hives, at the canal's stair next to the garden's west way, some of its bees about it
+      const [gx, gz] = beesXZ(-50.5, 42.6), [lx, lz, a] = landings.reduce((m, q) => (hypot(q[0] - gx, q[1] - gz) < hypot(m[0] - gx, m[1] - gz) ? q : m)), at = (x, z) => [lx + x * cos(a) + z * sin(a), lz - x * sin(a) + z * cos(a)], [bx, bz] = HIVE_BOAT.moor, [X, Z] = at(bx, bz), w = a + PI, y = WATER + 0.02; putAny(type(L.map((l) => meshHiveBoat(l)), K.SOLID, 60, 190, 1500), X, y, Z, 1, qYaw(w), 0xfdffffff); hard.banks.push([meshHiveBoat(1), X, y, Z, w]); putAny(type(L.map((l) => meshHiveMoor(l)), K.SOLID, 50, 160, 600), lx, 10.3, lz, 1, qYaw(a)); hard.banks.push([meshHiveMoor(2), lx, 10.3, lz, a]);
+      { const [X, Z] = at(bx, bz + 1.7); putAny(swarm[0], X, y + 1.7, Z, 1, qYaw(a), stray(2.8, 0.9, 0.55)); } }
     rng = keep; }
   // the fishing village on the Nile's north bank: the dock with its ship and canoe afloat, six houses, the round square, nets, fish and boats along the beach, reeds, watered plots, palms behind
   { const keep = rng, L = low ? [1, 2] : [0, 1, 2], V = VILA, one = [0, 0, 0, 1], q0 = qYaw(V.yaw), solid = (m, x, y, z, yaw) => hard.banks.push([m, x, y, z, yaw]), set = (ty, s, n, dy, a, tint, k = 1) => { const [x, z] = vilaXZ(s, n), y = gD(x, z) + dy; putAny(ty, x, y, z, k, qYaw(V.yaw + a), tint); return [x, y, z, V.yaw + a]; }; rng = RNG(7121);
